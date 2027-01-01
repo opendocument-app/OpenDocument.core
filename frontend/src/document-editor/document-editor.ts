@@ -28,7 +28,6 @@ import { Presence } from "./presence.ts";
 import { Remote } from "./remote.ts";
 import { Removed } from "./removed.ts";
 import { Slides } from "./slides.ts";
-import { State } from "./state.ts";
 import { RunSteps } from "./run-steps.ts";
 import { PenStrokes } from "./strokes.ts";
 import { Styles } from "./styles.ts";
@@ -60,7 +59,6 @@ export class DocumentEditor extends Installed {
   readonly remote = new Remote(this);
   readonly removed = new Removed(this);
   readonly slides = new Slides(this);
-  readonly state = new State(this);
   readonly runSteps = new RunSteps(this);
   readonly strokes = new PenStrokes(this);
   readonly styles = new Styles(this);
@@ -118,8 +116,7 @@ export class DocumentEditor extends Installed {
       },
       operations: this.history.operations,
       connect: (id: number) => {
-        this.state.client = id;
-        this.model.mintPastShown();
+        this.model.mintAs(id);
         this.history.sent.clear();
         if (this.history.undone.length > 0) {
           this.history.undone.length = 0;
@@ -223,27 +220,27 @@ export class DocumentEditor extends Installed {
           this.tableGestures.insertTable(request ?? {}),
         ),
       insertTableRow: (request) =>
-        this.tableGestures.tableGesture(true, true, request),
-      removeTableRow: () => this.tableGestures.tableGesture(true, false, {}),
+        this.tableGestures.changeLines("row", "insert", request),
+      removeTableRow: () => this.tableGestures.changeLines("row", "remove"),
       insertTableColumn: (request) =>
-        this.tableGestures.tableGesture(false, true, request),
+        this.tableGestures.changeLines("column", "insert", request),
       removeTableColumn: () =>
-        this.tableGestures.tableGesture(false, false, {}),
+        this.tableGestures.changeLines("column", "remove"),
       insertImage: (request) =>
         this.composition.apart(() =>
           this.pictures.insertPicture(request || {}),
         ),
       // the names a sheet has for them
       insertRows: (where) =>
-        this.tableGestures.tableGesture(true, true, {
+        this.tableGestures.changeLines("row", "insert", {
           after: where === "below",
         }),
-      deleteRows: () => this.tableGestures.tableGesture(true, false, {}),
+      deleteRows: () => this.tableGestures.changeLines("row", "remove"),
       insertColumns: (where) =>
-        this.tableGestures.tableGesture(false, true, {
+        this.tableGestures.changeLines("column", "insert", {
           after: where === "right",
         }),
-      deleteColumns: () => this.tableGestures.tableGesture(false, false, {}),
+      deleteColumns: () => this.tableGestures.changeLines("column", "remove"),
       insertComment: (request) =>
         this.composition.apart(() =>
           this.comments.insertComment(request ?? {}),

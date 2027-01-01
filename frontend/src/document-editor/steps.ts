@@ -2,7 +2,6 @@
 // goes on the wire, and the two halves of doing it and taking it back.
 
 import type { Op } from "../odr.ts";
-import type { Place } from "./caret.ts";
 import { idOf, lineBoxOf, paragraphOf, refreshLineBox } from "./model.ts";
 import type { StepSelection } from "./model.ts";
 
@@ -14,8 +13,6 @@ export interface Step {
   gesture?: number;
   selectionBefore?: StepSelection | null;
   selectionAfter?: StepSelection | null;
-  /// Where undo puts the caret instead of `selectionBefore`.
-  caretBefore?: Place;
 }
 
 /// A step that makes an element.
@@ -44,9 +41,9 @@ export interface NodePlace {
   next: Node | null;
 }
 
-/// The step that puts @p nodes beside the run @p anchor, or last in the
-/// paragraph @p anchor where @p where is `"parent"`. @p op lacks only the
-/// place.
+/// The step that puts @p nodes, the element @p op names first, beside the run
+/// @p anchor, or last in the paragraph @p anchor where @p where is `"parent"`.
+/// @p op lacks only the place.
 export function insertedBeside(
   anchor: HTMLElement,
   where: Where,

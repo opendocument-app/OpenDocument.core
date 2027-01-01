@@ -74,10 +74,8 @@ function drawHandles(frame: HTMLElement, whole: boolean) {
 const tapSlop = 8;
 
 export class Frames extends Part<DocumentEditor> {
-  private get state() {
-    return this.owner.state;
-  }
-
+  /// The handles on the frame held whole or the caret is in, or null.
+  private handles: HTMLElement | null = null;
   /// Whether the handles are for a frame held whole.
   private whole = false;
   /// Whether a finger is what presses, as far as the page has seen.
@@ -135,28 +133,25 @@ export class Frames extends Part<DocumentEditor> {
       : held.tagName !== "BR" && held.tagName !== "TABLE"
         ? this.owner.model.shownOf(held)
         : null;
-    if (
-      (this.state.handles?.parentNode ?? null) === frame &&
-      this.whole === whole
-    ) {
+    if ((this.handles?.parentNode ?? null) === frame && this.whole === whole) {
       return;
     }
-    if (this.state.handles !== null) {
-      this.state.handles.parentNode!.removeChild(this.state.handles);
-      this.state.handles = null;
+    if (this.handles !== null) {
+      this.handles.parentNode!.removeChild(this.handles);
+      this.handles = null;
     }
     if (frame === null) {
       return;
     }
     this.whole = whole;
-    this.state.handles = drawHandles(frame, whole);
+    this.handles = drawHandles(frame, whole);
     this.sizeHandles();
-    frame.appendChild(this.state.handles);
+    frame.appendChild(this.handles);
   }
 
   /// Has the handles keep their size on screen, as `document.css` draws them.
   readonly sizeHandles = () => {
-    const handles = this.state.handles;
+    const handles = this.handles;
     if (handles !== null) {
       handles.classList.toggle("odr-frame-handles-touch", this.touch);
       handles.style.setProperty(
@@ -177,17 +172,14 @@ export class Frames extends Part<DocumentEditor> {
       this.sizeHandles();
     }
     const kind =
-      this.state.handles !== null && event.button === 0
+      this.handles !== null && event.button === 0
         ? (event.target as Element).getAttribute("data-odr-handle")
         : null;
-    if (
-      kind === null ||
-      !this.state.handles!.contains(event.target as Element)
-    ) {
+    if (kind === null || !this.handles!.contains(event.target as Element)) {
       return;
     }
     event.preventDefault();
-    const frame = this.state.handles!.parentNode as HTMLElement;
+    const frame = this.handles!.parentNode as HTMLElement;
     // the box as the renderer wrote it, which layout rounds to pixels
     const start = {
       x: event.clientX,
@@ -243,9 +235,9 @@ export class Frames extends Part<DocumentEditor> {
       end();
       const moved = box !== null && Object.keys(box).length > 0;
       if (ended.type === "pointerup" && moved) {
-        this.state.gesture += 1;
+        this.owner.history.beginGesture();
         if (this.api.editing.scope() === "paragraph") {
-          this.owner.model.refuse(null, "outOfScope", null);
+          this.owner.model.refuse("outOfScope", null);
           return;
         }
         this.owner.model.withView(() => {
@@ -260,8 +252,8 @@ export class Frames extends Part<DocumentEditor> {
         return;
       }
       if (ended.type === "pointerup" && kind === "move") {
-        this.state.handles!.parentNode!.removeChild(this.state.handles!);
-        this.state.handles = null;
+        this.handles!.parentNode!.removeChild(this.handles!);
+        this.handles = null;
         const at = caretAt(ended.clientX, ended.clientY);
         if (at !== null) {
           window.getSelection()!.collapse(...at);

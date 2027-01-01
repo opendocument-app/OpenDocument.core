@@ -227,7 +227,7 @@ export class Pictures extends Part<DocumentEditor> {
         this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
-      this.owner.state.gesture += 1;
+      this.owner.history.beginGesture();
       const placed = this.owner.history.perform(
         this.placeImageStep(page, image),
       );
@@ -237,18 +237,18 @@ export class Pictures extends Part<DocumentEditor> {
 
     const at = this.owner.caret.insertSpan();
     if (at === null || this.owner.model.outOfScope(at)) {
-      this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
+      this.owner.model.refuse(at === null ? "range" : "outOfScope", at);
       return false;
     }
     if (fits) {
       image = fitted(image, textWidthAt(at.start.paragraph));
     }
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const caret = this.owner.edits.insertAt(at, (anchor, where) =>
       this.insertImageStep(anchor, where, image),
     );
     if (caret === null) {
-      this.owner.model.refuse(null, "range", at);
+      this.owner.model.refuse("range", at);
       return false;
     }
     this.owner.edits.restore(caret);

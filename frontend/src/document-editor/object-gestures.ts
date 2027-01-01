@@ -2,8 +2,9 @@
 // the page it takes, and where the caret goes.
 
 import type { Refusal } from "../odr.ts";
+import { besideRuns, endOfText } from "./caret.ts";
 import type { Place } from "./caret.ts";
-import { paragraphOf, runsOf } from "./model.ts";
+import { paragraphOf } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
@@ -29,17 +30,11 @@ function placeBeside(element: Element): Place | null {
       element.compareDocumentPosition(paragraph) &
       Node.DOCUMENT_POSITION_FOLLOWING
     ) {
-      return { run: null, offset: 0, paragraph };
+      return besideRuns(paragraph);
     }
     before = paragraph;
   }
-  if (before === null) {
-    return null;
-  }
-  const last = runsOf(before).pop();
-  return last === undefined
-    ? { run: null, offset: 0, paragraph: before }
-    : { run: last, offset: last.textContent.length, paragraph: before };
+  return before === null ? null : endOfText(before);
 }
 
 export class ObjectGestures extends Part<DocumentEditor> {
@@ -74,7 +69,7 @@ export class ObjectGestures extends Part<DocumentEditor> {
   caretInto(element: Element) {
     const paragraph = element.querySelector<HTMLElement>("x-p[data-odr-id]");
     if (paragraph !== null) {
-      this.owner.edits.restore({ run: null, paragraph, offset: 0 });
+      this.owner.edits.restore(besideRuns(paragraph));
     }
   }
 
@@ -101,13 +96,13 @@ export class ObjectGestures extends Part<DocumentEditor> {
 
   /// Removes @p element, which the selection holds whole.
   removeWhole(element: HTMLElement) {
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     if (!this.api.editing.isEnabled()) {
-      this.owner.model.refuse(null, "readOnly", null);
+      this.owner.model.refuse("readOnly", null);
       return false;
     }
     if (this.api.editing.scope() === "paragraph") {
-      this.owner.model.refuse(null, "outOfScope", null);
+      this.owner.model.refuse("outOfScope", null);
       return false;
     }
     const parent = element.parentNode!;

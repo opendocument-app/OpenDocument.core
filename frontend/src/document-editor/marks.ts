@@ -3,13 +3,15 @@
 
 import {
   coversOnlyText,
+  endOf,
   isCollapsed,
   paragraphsBetween,
   samePlace,
+  startOf,
 } from "./caret.ts";
 import type { Place, RunPlace, Span } from "./caret.ts";
 import { properties } from "./format.ts";
-import { paragraphOf, runsOf } from "./model.ts";
+import { runsOf } from "./model.ts";
 import { copyKey } from "./styles.ts";
 import type { ShownTextStyle, TextStyle } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
@@ -18,7 +20,7 @@ import type { DocumentEditor } from "./document-editor.ts";
 /// A collapsed range grown to the word the caret sits in, as Word does;
 /// null at a word boundary. A range that is not collapsed is itself.
 export function wordAround(at: Span): Span | null {
-  if (at.start.run !== at.end.run || at.start.offset !== at.end.offset) {
+  if (!isCollapsed(at)) {
     return at;
   }
   const place = at.start;
@@ -49,7 +51,10 @@ export function wordAround(at: Span): Span | null {
 }
 
 export class Marks extends Part<DocumentEditor> {
-  // Where `state.pending` was set: it is dropped when the caret moves away.
+  /// A mark a toggle set on a collapsed caret, waiting for the next typed
+  /// text, or null.
+  pending: TextStyle | null = null;
+  // where it was set: it is dropped when the caret moves away
   private pendingAt: Place | null = null;
 
   /// What @p runs agree on: a key per property with one value across them,
@@ -162,18 +167,8 @@ export class Marks extends Part<DocumentEditor> {
       this.owner.history.perform(this.owner.styles.setRunStyle(run, style));
     }
     return {
-      start:
-        at.start.run === null
-          ? at.start
-          : { run: first, offset: 0, paragraph: paragraphOf(first)! },
-      end:
-        at.end.run === null
-          ? at.end
-          : {
-              run: last,
-              offset: last.textContent.length,
-              paragraph: paragraphOf(last)!,
-            },
+      start: at.start.run === null ? at.start : startOf(first),
+      end: at.end.run === null ? at.end : endOf(last),
     };
   }
 
@@ -194,13 +189,10 @@ export class Marks extends Part<DocumentEditor> {
       (run) => (place.paragraph.compareDocumentPosition(run) & side) !== 0,
     );
     const run = direction > 0 ? beyond[0] : beyond.pop();
-    return run === undefined
-      ? null
-      : {
-          run,
-          offset: direction > 0 ? 0 : run.textContent.length,
-          paragraph: paragraphOf(run)!,
-        };
+    if (run === undefined) {
+      return null;
+    }
+    return direction > 0 ? startOf(run) : endOf(run);
   }
 
   /// The runs @p at reaches, for what a toggle or a host's buttons read.
@@ -216,14 +208,14 @@ export class Marks extends Part<DocumentEditor> {
   }
 
   dropPending() {
-    this.owner.state.pending = null;
+    this.pending = null;
     this.pendingAt = null;
   }
 
   /// Whether @p at is a collapsed caret still where a pending mark was set.
   pendingApplies(at: Span | null) {
     return (
-      this.owner.state.pending !== null &&
+      this.pending !== null &&
       at !== null &&
       isCollapsed(at) &&
       samePlace(this.pendingAt, at.start)
@@ -232,14 +224,14 @@ export class Marks extends Part<DocumentEditor> {
 
   /// Has @p mark wait for the text typed next at @p at.
   setPending(mark: TextStyle, at: Place) {
-    this.owner.state.pending = mark;
+    this.pending = mark;
     this.pendingAt = at;
   }
 
   /// Marks @p typed, which `replaceRange` just put before @p caret, with the
   /// pending mark, and answers where the caret then sits.
   applyPending(caret: Place, typed: string): Place {
-    const mark = this.owner.state.pending!;
+    const mark = this.pending!;
     this.dropPending();
     const marked = this.markRange(
       {
@@ -252,13 +244,6 @@ export class Marks extends Part<DocumentEditor> {
       },
       mark,
     );
-    if (marked === null) {
-      return caret;
-    }
-    return {
-      run: marked.end.run!,
-      offset: marked.end.run!.textContent.length,
-      paragraph: marked.end.paragraph,
-    };
+    return marked === null ? caret : marked.end;
   }
 }

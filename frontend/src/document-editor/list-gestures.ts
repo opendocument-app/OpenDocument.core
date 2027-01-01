@@ -1,7 +1,7 @@
 // Making a list, and moving in one.
 
 import type { FormatStyle, ListType } from "../../page-api";
-import { isCollapsed, pointIn } from "./caret.ts";
+import { caretSpan, isCollapsed, pointIn, startOf } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import {
   deepestFor,
@@ -129,14 +129,14 @@ export class ListGestures extends Part<DocumentEditor> {
   /// where @p delta is -1, out of their list from the top level: Tab and
   /// Shift+Tab.
   shiftLevels(paragraphs: HTMLElement[], delta: number, at: Span) {
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const first = listOf(paragraphs[0]);
     if (
       delta > 0 &&
       deepestFor(paragraphs[0], styleNameOf(topListOf(paragraphs[0]))) <
         first!.level + 1
     ) {
-      this.owner.model.refuse(null, "range", at);
+      this.owner.model.refuse("range", at);
       return false;
     }
     paragraphs.forEach((paragraph) => {
@@ -189,7 +189,7 @@ export class ListGestures extends Part<DocumentEditor> {
     }
     const typed = caret.run.textContent.slice(0, caret.offset);
     const type = listMarkers[typed.slice(0, -1)];
-    const at = { start: caret, end: caret };
+    const at = caretSpan(caret);
     const first = this.owner.history.done.length;
     if (
       !typed.endsWith(" ") ||
@@ -200,8 +200,13 @@ export class ListGestures extends Part<DocumentEditor> {
       return null;
     }
     // in the gesture `format` opened, so one undo takes both back
-    this.owner.history.done[first].caretBefore = caret;
-    const marker = { run: caret.run, offset: 0, paragraph };
-    return this.owner.edits.replaceRange({ start: marker, end: caret }, "");
+    this.owner.history.done[first].selectionBefore = {
+      anchor: caret,
+      focus: caret,
+    };
+    return this.owner.edits.replaceRange(
+      { start: startOf(caret.run), end: caret },
+      "",
+    );
   }
 }

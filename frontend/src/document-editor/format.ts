@@ -18,7 +18,7 @@ import { cellAt } from "./table-gestures.ts";
 import { indentOf } from "./model.ts";
 import { alignments, alignOf, copyKey, setParagraphStyle } from "./styles.ts";
 import type { ParagraphStyle, TextKey, TextStyle } from "./styles.ts";
-import { centimetres, FIXED_LENGTH, pixels } from "./values.ts";
+import { centimetres, FIXED_LENGTH, isCount, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
@@ -139,6 +139,43 @@ const INDENT_STEP = 48;
 // 22in, the most Word takes
 const MAX_INDENT = 2112;
 
+const isColor = (value: string | null) =>
+  value === null ||
+  (typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value));
+
+const isFlag = (value: boolean) => typeof value === "boolean";
+
+/// Which values `format` takes, by key.
+const takes: {
+  [Key in Exclude<FormatKey, "fill">]: (
+    value: Required<FormatStyle>[Key],
+  ) => boolean;
+} = {
+  bold: isFlag,
+  italic: isFlag,
+  underline: isFlag,
+  strikethrough: isFlag,
+  highlight: isColor,
+  color: isColor,
+  size: (size) => FIXED_LENGTH.test(size) && parseFloat(size) > 0,
+  font: (font) => typeof font === "string" && font !== "",
+  position: (position) => ["normal", "super", "sub"].includes(position),
+  align: (align) => alignments.includes(align!),
+  indent: (indent) =>
+    FIXED_LENGTH.test(indent) &&
+    pixels(indent, -1) >= 0 &&
+    pixels(indent, -1) <= MAX_INDENT,
+  list: (list) => [null, "ordered", "unordered"].includes(list),
+  level: (level) => isCount(level, 0, Infinity),
+  listStart: (start) => start === null || isCount(start, 1, Infinity),
+  listLabel: knownLabel,
+};
+
+/// The value all of @p values are, undefined where they differ.
+function shared<T>(values: T[]): T | undefined {
+  return values.every((value) => value === values[0]) ? values[0] : undefined;
+}
+
 export class Format extends Part<DocumentEditor> {
   private get model() {
     return this.owner.model;
@@ -153,73 +190,18 @@ export class Format extends Part<DocumentEditor> {
     if (style === null || typeof style !== "object") {
       return false;
     }
-    let any = false;
-    for (const key of Object.keys(style) as (keyof FormatStyle)[]) {
-      if (!this.model.offers("data-odr-formats", key)) {
-        return false;
-      }
-      if (key === "color" || key === "highlight") {
-        if (
-          style[key] !== null &&
-          !(
-            typeof style[key] === "string" && /^#[0-9a-f]{6}$/i.test(style[key])
-          )
-        ) {
-          return false;
-        }
-      } else if (key === "size") {
-        if (!FIXED_LENGTH.test(style.size!) || !(parseFloat(style.size!) > 0)) {
-          return false;
-        }
-      } else if (toggles.includes(key)) {
-        if (typeof style[key as FormatKey] !== "boolean") {
-          return false;
-        }
-      } else if (key === "align") {
-        if (!alignments.includes(style.align!)) {
-          return false;
-        }
-      } else if (key === "indent") {
-        if (
-          !FIXED_LENGTH.test(style.indent!) ||
-          !(pixels(style.indent!, -1) >= 0) ||
-          pixels(style.indent!, -1) > MAX_INDENT
-        ) {
-          return false;
-        }
-      } else if (key === "list") {
-        if (![null, "ordered", "unordered"].includes(style.list!)) {
-          return false;
-        }
-      } else if (key === "level") {
-        if (!Number.isInteger(style.level) || style.level! < 0) {
-          return false;
-        }
-      } else if (key === "listStart") {
-        if (
-          style.listStart !== null &&
-          !(Number.isInteger(style.listStart) && style.listStart! > 0)
-        ) {
-          return false;
-        }
-      } else if (key === "listLabel") {
-        if (!knownLabel(style.listLabel)) {
-          return false;
-        }
-      } else if (key === "position") {
-        if (!["normal", "super", "sub"].includes(style.position!)) {
-          return false;
-        }
-      } else if (key === "font") {
-        if (typeof style.font !== "string" || style.font === "") {
-          return false;
-        }
-      } else if (!properties.includes(key as TextKey)) {
-        return false;
-      }
-      any = true;
-    }
-    return any;
+    const keys = Object.keys(style) as FormatKey[];
+    return (
+      keys.length > 0 &&
+      keys.every(
+        (key) =>
+          this.model.offers("data-odr-formats", key) &&
+          Object.prototype.hasOwnProperty.call(takes, key) &&
+          (takes[key as keyof typeof takes] as (value: unknown) => boolean)(
+            style[key],
+          ),
+      )
+    );
   }
 
   /// States @p style on @p at, for a host's `format` and for a chord. A
@@ -228,21 +210,21 @@ export class Format extends Part<DocumentEditor> {
   /// Scope `paragraph` holds the range, not the style: a mark inside one
   /// paragraph opens none.
   format(style: FormatStyle, at: Span | null) {
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     if (!this.api.editing.isEnabled()) {
-      this.model.refuse(null, "readOnly", at);
+      this.model.refuse("readOnly", at);
       return false;
     }
     if (!this.knownStyle(style)) {
-      this.model.refuse(null, "unsupportedEdit", at);
+      this.model.refuse("unsupportedEdit", at);
       return false;
     }
     if (at === null) {
-      this.model.refuse(null, "range", at);
+      this.model.refuse("range", at);
       return false;
     }
     if (this.model.outOfScope(at)) {
-      this.model.refuse(null, "outOfScope", at);
+      this.model.refuse("outOfScope", at);
       return false;
     }
     // every paragraph has to be nameable before any run is marked, or a
@@ -265,7 +247,7 @@ export class Format extends Part<DocumentEditor> {
         paragraphs === null ||
         (indents && (listed || paragraphs.some(listOf)))
       ) {
-        this.model.refuse(null, "range", at);
+        this.model.refuse("range", at);
         return false;
       }
     }
@@ -299,10 +281,10 @@ export class Format extends Part<DocumentEditor> {
             kindAfter(paragraph, style) === kindOfLabel(style.listLabel!),
         ))
     ) {
-      this.model.refuse(null, "range", at);
+      this.model.refuse("range", at);
       return false;
     }
-    const align = () => {
+    const applyParagraphKeys = () => {
       const own: ParagraphStyle = {};
       if (style.align !== undefined) {
         own.align = style.align!;
@@ -348,45 +330,37 @@ export class Format extends Part<DocumentEditor> {
     };
 
     const text = textKeysOf(style);
-    let caretInWord: number | null = null;
-    if (text === null) {
-      align();
+    const covered = wordAround(at);
+    if (text === null || covered === null) {
+      applyParagraphKeys();
       if (listed || restarting || relabelling) {
         this.owner.listGestures.reselect(at);
+      }
+      if (text !== null) {
+        this.owner.marks.setPending(
+          this.owner.marks.pendingApplies(at)
+            ? merged(this.owner.marks.pending!, text)
+            : text,
+          at.start,
+        );
       }
       this.reportSelection(true);
       return true;
     }
-    if (isCollapsed(at)) {
-      const word = wordAround(at);
-      if (word === null) {
-        align();
-        if (listed || restarting || relabelling) {
-          this.owner.listGestures.reselect(at);
-        }
-        this.owner.marks.setPending(
-          this.owner.marks.pendingApplies(at)
-            ? merged(this.owner.state.pending!, text)
-            : text,
-          at.start,
-        );
-        this.reportSelection(true);
-        return true;
-      }
-      caretInWord = at.start.offset - word.start.offset;
-      at = word;
-    }
-    const marked = this.owner.marks.markRange(at, text);
+    const marked = this.owner.marks.markRange(covered, text);
     if (marked === null) {
-      this.model.refuse(null, "range", at);
+      this.model.refuse("range", covered);
       return false;
     }
-    align();
-    if (caretInWord === null) {
-      this.owner.caret.selectRange(marked);
-    } else {
-      this.owner.caret.placeCaret(marked.start.run!, caretInWord);
+    applyParagraphKeys();
+    if (isCollapsed(at)) {
+      this.owner.caret.placeCaret(
+        marked.start.run!,
+        at.start.offset - covered.start.offset,
+      );
       this.reportSelection(true);
+    } else {
+      this.owner.caret.selectRange(marked);
     }
     return true;
   }
@@ -397,7 +371,7 @@ export class Format extends Part<DocumentEditor> {
     if (at === null) {
       return {};
     }
-    const covering = isCollapsed(at) ? (wordAround(at) ?? at) : at;
+    const covering = wordAround(at) ?? at;
     const summary: SelectionStyle = this.owner.marks.summaryOf(
       this.owner.marks.coveredRuns(covering),
     );
@@ -406,69 +380,59 @@ export class Format extends Part<DocumentEditor> {
     }
     const paragraphs = paragraphsAt(at);
     if (paragraphs !== null) {
-      let align = alignOf(paragraphs[0]);
-      for (let i = 1; i < paragraphs.length && align !== null; ++i) {
-        if (alignOf(paragraphs[i]) !== align) {
-          align = null;
-        }
-      }
-      if (align !== null) {
+      const align = shared(paragraphs.map(alignOf));
+      if (align) {
         summary.align = align;
       }
       const lists = paragraphs.map(listOf);
-      const indents = paragraphs.map(indentOf).map(centimetres);
-      if (
-        !lists.some(Boolean) &&
-        indents.every((indent) => indent === indents[0])
-      ) {
-        summary.indent = indents[0];
+      const indent = shared(paragraphs.map(indentOf).map(centimetres));
+      if (!lists.some(Boolean) && indent !== undefined) {
+        summary.indent = indent;
       }
-      const same = (key: "type" | "level") =>
-        lists.every((list) => list?.[key] === lists[0]?.[key]);
-      if (same("type")) {
-        summary.list = lists[0] === null ? null : lists[0].type;
-        if (lists[0] !== null && same("level")) {
-          summary.level = lists[0].level;
-        }
+      const type = shared(lists.map((list) => list?.type ?? null));
+      if (type !== undefined) {
+        summary.list = type;
+      }
+      const level = shared(lists.map((list) => list?.level));
+      if (type && level !== undefined) {
+        summary.level = level;
       }
       if (lists[0]?.type === "ordered" && lists[0].level === 0) {
         summary.listStart = listStartOf(paragraphs[0]);
       }
-      const labels = paragraphs.map((paragraph) =>
-        JSON.stringify(listLabelOf(paragraph)),
+      const label = shared(
+        paragraphs.map((paragraph) => JSON.stringify(listLabelOf(paragraph))),
       );
-      if (lists[0] !== null && labels.every((label) => label === labels[0])) {
+      if (label !== undefined) {
         summary.listLabel = listLabelOf(paragraphs[0]);
       }
     }
     return this.owner.marks.pendingApplies(at)
-      ? merged(summary, this.owner.state.pending!)
+      ? merged(summary, this.owner.marks.pending!)
       : summary;
   }
 
   /// Moves the paragraphs the selection reaches a step in, or out where
   /// @p out: a list by a level, any other by `INDENT_STEP`.
-  readonly shiftIndent = (out?: boolean) => {
-    this.owner.composition.finishComposition();
-    return this.model.withView(() => {
-      this.owner.composition.recordWritten();
+  readonly shiftIndent = (out?: boolean) =>
+    this.owner.composition.apart(() => {
       const at = this.owner.caret.spanOf({});
       if (!this.api.editing.isEnabled()) {
-        this.model.refuse(null, "readOnly", at);
+        this.model.refuse("readOnly", at);
         return false;
       }
       const paragraphs = at === null ? null : paragraphsAt(at);
       if (paragraphs === null) {
-        this.model.refuse(null, "range", at);
+        this.model.refuse("range", at);
         return false;
       }
       if (this.model.outOfScope(at!)) {
-        this.model.refuse(null, "outOfScope", at);
+        this.model.refuse("outOfScope", at);
         return false;
       }
       const listed = listOf(paragraphs[0]) !== null;
       if (!this.model.offers("data-odr-formats", listed ? "level" : "indent")) {
-        this.model.refuse(null, "unsupportedEdit", at);
+        this.model.refuse("unsupportedEdit", at);
         return false;
       }
       if (listed) {
@@ -480,7 +444,7 @@ export class Format extends Part<DocumentEditor> {
         this.reportSelection(shifted);
         return shifted;
       }
-      this.owner.state.gesture += 1;
+      this.owner.history.beginGesture();
       paragraphs.forEach((paragraph) => {
         const indent = indentOf(paragraph);
         const next = out
@@ -497,7 +461,6 @@ export class Format extends Part<DocumentEditor> {
       this.reportSelection(true);
       return true;
     });
-  };
 
   /// Flips @p property at @p at; a mixed selection turns on, as Word does.
   toggle(property: ToggleProperty, at: Span | null) {
@@ -512,7 +475,7 @@ export class Format extends Part<DocumentEditor> {
       style[property as TextToggle] =
         this.shownAt(at)[property as TextToggle] !== true;
     } else {
-      this.model.refuse(null, "unsupportedEdit", at);
+      this.model.refuse("unsupportedEdit", at);
       return false;
     }
     return this.format(style, at);
@@ -526,7 +489,7 @@ export class Format extends Part<DocumentEditor> {
     }
     const at = this.owner.caret.spanOf({});
     if (
-      this.owner.state.pending !== null &&
+      this.owner.marks.pending !== null &&
       !this.owner.marks.pendingApplies(at)
     ) {
       this.owner.marks.dropPending();

@@ -3,14 +3,17 @@
 
 import {
   besideOf,
+  besideRuns,
+  caretSpan,
   contentsOf,
   coversOnlyText,
   holdsField,
   paragraphsBetween,
   rangeBetween,
   removableWhole,
-  runAfter,
+  runBeside,
   showsNothing,
+  startOf,
 } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import {
@@ -47,10 +50,7 @@ function onlyBoundary(start: Place, end: Place) {
   ) {
     return false;
   }
-  const probe = document.createRange();
-  probe.setStartAfter(start.run);
-  probe.setEndBefore(end.run);
-  const fragment = contentsOf(probe, `${FIELD},${MARKER}`);
+  const fragment = contentsOf(rangeBetween(start, end), `${FIELD},${MARKER}`);
   if (/\S/.test(fragment.textContent)) {
     return false;
   }
@@ -107,9 +107,7 @@ export class Edits extends Part<DocumentEditor> {
 
     if (at.object !== undefined) {
       this.history.perform(this.owner.removed.removeElement(at.object));
-      return text === ""
-        ? start
-        : this.replaceRange({ start, end: start }, text);
+      return text === "" ? start : this.replaceRange(caretSpan(start), text);
     }
 
     // the boundary alone goes, so what either paragraph holds moves with it
@@ -120,12 +118,8 @@ export class Edits extends Part<DocumentEditor> {
       // an empty paragraph took the runs of the next, so the caret opens them
       const opened = runsOf(start.paragraph)[0];
       const joined: Place =
-        start.run === null && opened !== undefined
-          ? { run: opened, offset: 0, paragraph: start.paragraph }
-          : start;
-      return text === ""
-        ? joined
-        : this.replaceRange({ start: joined, end: joined }, text);
+        start.run === null && opened !== undefined ? startOf(opened) : start;
+      return text === "" ? joined : this.replaceRange(caretSpan(joined), text);
     }
 
     // Everything the range covers has to be expressible before any of it is
@@ -245,9 +239,7 @@ export class Edits extends Part<DocumentEditor> {
       offset: 0,
       paragraph: start.paragraph,
     } as Place;
-    return text === ""
-      ? caret
-      : this.replaceRange({ start: caret, end: caret }, text);
+    return text === "" ? caret : this.replaceRange(caretSpan(caret), text);
   }
 
   /// Removes what @p paragraph holds strictly between @p after and @p before;
@@ -283,7 +275,7 @@ export class Edits extends Part<DocumentEditor> {
       const empty = this.history.perform(
         this.owner.paragraphs.insertParagraph(paragraph),
       );
-      return { paragraph: empty.element, run: null, offset: 0 };
+      return besideRuns(empty.element);
     }
 
     let after: HTMLElement | null = caret.run;
@@ -306,12 +298,8 @@ export class Edits extends Part<DocumentEditor> {
     const split = this.history.perform(
       this.owner.paragraphs.splitParagraph(paragraph, after),
     );
-    const tailRuns = runsOf(split.tail!);
-    return {
-      paragraph: split.tail!,
-      run: tailRuns.length === 0 ? null : tailRuns[0],
-      offset: 0,
-    };
+    const first = runsOf(split.tail!)[0];
+    return first === undefined ? besideRuns(split.tail!) : startOf(first);
   }
 
   /// What the caret covers goes, and what `make(anchor, where)` makes goes
@@ -327,11 +315,11 @@ export class Edits extends Part<DocumentEditor> {
     }
     const run = caret.run;
     const paragraph = caret.paragraph;
-    const past = (element: HTMLElement): Place => ({
+    const past = (after: HTMLElement): Place => ({
       run: null,
       offset: 0,
       paragraph,
-      after: element,
+      after,
     });
     if (run === null) {
       return past(this.history.perform(make(paragraph, "parent")).element);
@@ -349,12 +337,12 @@ export class Edits extends Part<DocumentEditor> {
         this.runSteps.insertRun(run, "after", text.slice(caret.offset)),
       );
       this.history.perform(make(run, "after"));
-      return { run: tail.element, offset: 0, paragraph };
+      return startOf(tail.element);
     }
     const made = this.history.perform(make(run, "after"));
-    const next = runAfter(run);
+    const next = runBeside(run, 1);
     return next?.paragraph === paragraph
-      ? { run: next.run, offset: 0, paragraph }
+      ? startOf(next.run)
       : past(made.element);
   }
 

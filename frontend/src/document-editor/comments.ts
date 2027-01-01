@@ -2,7 +2,13 @@
 
 import type { Op } from "../odr.ts";
 import type { ElementId, InsertCommentRequest } from "../../page-api";
-import { gapOf, holdsContent, paragraphsAt } from "./caret.ts";
+import {
+  besideRuns,
+  caretSpan,
+  gapOf,
+  holdsContent,
+  paragraphsAt,
+} from "./caret.ts";
 import type { Span } from "./caret.ts";
 import { runsOf } from "./model.ts";
 import { insertedBeside } from "./steps.ts";
@@ -33,13 +39,9 @@ function caretAfter(at: Span): Span {
   const paragraphs = opens ? paragraphsAt(at) : null;
   if (paragraphs !== null && paragraphs.length > 1) {
     // no run is the paragraph's end, past a picture that closes it
-    end = {
-      run: null,
-      offset: 0,
-      paragraph: paragraphs[paragraphs.length - 2],
-    };
+    end = besideRuns(paragraphs[paragraphs.length - 2]);
   }
-  return { start: end, end };
+  return caretSpan(end);
 }
 
 export class Comments extends Part<DocumentEditor> {
@@ -127,7 +129,7 @@ export class Comments extends Part<DocumentEditor> {
     text = text.replace(/[\r\n\t]+/g, " ").trim();
     const at = this.owner.caret.insertSpan();
     if (at === null || this.owner.model.outOfScope(at)) {
-      this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
+      this.owner.model.refuse(at === null ? "range" : "outOfScope", at);
       return false;
     }
     const note = {
@@ -135,12 +137,12 @@ export class Comments extends Part<DocumentEditor> {
       date: `${new Date().toISOString().slice(0, 19)}Z`,
       text,
     };
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const caret = this.owner.edits.insertAt(caretAfter(at), (anchor, where) =>
       this.insertAnnotationStep(anchor, where, note),
     );
     if (caret === null) {
-      this.owner.model.refuse(null, "range", at);
+      this.owner.model.refuse("range", at);
       return false;
     }
     this.owner.edits.restore(caret);

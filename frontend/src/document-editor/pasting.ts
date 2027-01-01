@@ -7,7 +7,13 @@ import type {
   EditRefusedReason,
   PasteRequest,
 } from "../../page-api";
-import { holdsContent, pointIn, showsNothing } from "./caret.ts";
+import {
+  besideRuns,
+  caretSpan,
+  holdsContent,
+  pointIn,
+  showsNothing,
+} from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import { readHtml, withoutPictures, withoutTables } from "./clipboard-html.ts";
 import type {
@@ -26,10 +32,6 @@ import type { TextKey, TextStyle } from "./styles.ts";
 import { storable } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
-
-function caretSpan(caret: Place): Span {
-  return { start: caret, end: caret };
-}
 
 /// Whether the paragraph of @p caret holds something on that side of it.
 function holdsBeside(caret: Place, side: "before" | "after") {
@@ -86,11 +88,9 @@ export class Pasting extends Part<DocumentEditor> {
   }
 
   /// The host's `odr.editing.paste`.
-  readonly pasteRequest = (request: PasteRequest) => {
-    this.owner.composition.finishComposition();
-    return this.owner.model.withView(() => {
-      this.owner.composition.recordWritten();
-      this.owner.state.gesture += 1;
+  readonly pasteRequest = (request: PasteRequest) =>
+    this.owner.composition.apart(() => {
+      this.owner.history.beginGesture();
       const at = this.owner.caret.insertSpan();
       let refused: EditRefusedReason | null;
       if (!this.api.editing.isEnabled()) {
@@ -103,11 +103,10 @@ export class Pasting extends Part<DocumentEditor> {
         refused = this.paste(at, request);
       }
       if (refused !== null) {
-        this.owner.model.refuse(null, refused, at);
+        this.owner.model.refuse(refused, at);
       }
       return refused === null;
     });
-  };
 
   /// A paste is its lines: the first replaces the selection, each one after
   /// it opens a paragraph.
@@ -259,8 +258,8 @@ export class Pasting extends Part<DocumentEditor> {
     const columns = table.cells[0].length;
     return paragraphs.every((paragraph, index) => {
       const row = table.cells[Math.floor(index / columns)];
-      const start = { paragraph, run: null, offset: 0 };
-      return this.insertBlocks(caretSpan(start), row[index % columns]) !== null;
+      const start = caretSpan(besideRuns(paragraph));
+      return this.insertBlocks(start, row[index % columns]) !== null;
     });
   }
 

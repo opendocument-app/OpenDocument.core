@@ -12,6 +12,7 @@ import {
   lineBoxOf,
   MARKER,
   paragraphAfter,
+  paragraphBeside,
   paragraphOf,
   runOf,
   runsOf,
@@ -69,6 +70,30 @@ export function samePlace(a: Place | null, b: Place | null) {
     a.offset === b.offset &&
     a.paragraph === b.paragraph
   );
+}
+
+/// What a caret at @p place covers: nothing.
+export function caretSpan(place: Place): Span {
+  return { start: place, end: place };
+}
+
+export function startOf(run: HTMLElement): RunPlace {
+  return { run, offset: 0, paragraph: paragraphOf(run)! };
+}
+
+export function endOf(run: HTMLElement): RunPlace {
+  return { run, offset: run.textContent.length, paragraph: paragraphOf(run)! };
+}
+
+/// The place in @p paragraph that is in none of its runs.
+export function besideRuns(paragraph: HTMLElement): Place {
+  return { run: null, offset: 0, paragraph };
+}
+
+/// The end of the last run of @p paragraph, else the place beside its runs.
+export function endOfText(paragraph: HTMLElement): Place {
+  const last = runsOf(paragraph).pop();
+  return last === undefined ? besideRuns(paragraph) : endOf(last);
 }
 
 /// The text node of @p run a range can point into, made where it has none.
@@ -144,7 +169,7 @@ export function placeOf(
   }
   const runs = runsOf(paragraph);
   if (runs.length === 0 && !holdsField(gapOf(paragraph, null, null))) {
-    return { run: null, offset: 0, paragraph };
+    return besideRuns(paragraph);
   }
   const point = pointAt(container, offset, paragraph);
   let before = null;
@@ -163,23 +188,19 @@ export function placeOf(
   if (before !== null) {
     point.setStartAfter(before);
     if (!holdsContent(point)) {
-      return {
-        run: before,
-        offset: before.textContent.length,
-        paragraph,
-      };
+      return endOf(before);
     }
     point.collapse(false);
   }
   if (after !== null) {
     point.setEndBefore(after);
     if (!holdsContent(point)) {
-      return { run: after, offset: 0, paragraph };
+      return startOf(after);
     }
     point.collapse(true);
   }
   point.setEnd(paragraph, paragraph.childNodes.length);
-  return holdsContent(point) ? null : { run: null, offset: 0, paragraph };
+  return holdsContent(point) ? null : besideRuns(paragraph);
 }
 
 /// (@p container, @p offset) in @p paragraph as a collapsed range. Chrome
@@ -291,7 +312,7 @@ function shows(range: Range) {
 }
 
 /// Whether @p paragraph shows nothing but its marker and line box.
-export function showsNothing(paragraph: Element) {
+export function showsNothing(paragraph: HTMLElement) {
   // without a range, for the reason `trailingBreakOf` has
   if (paragraph.childNodes.length === 1 && lineBoxOf(paragraph) !== null) {
     return true;
@@ -301,7 +322,7 @@ export function showsNothing(paragraph: Element) {
 
 /// Whether nothing shows in @p paragraph ahead of the caret, which is in it
 /// and not in a run.
-export function leadsNothing(paragraph: Element) {
+export function leadsNothing(paragraph: HTMLElement) {
   const selection = window.getSelection()!;
   if (selection.rangeCount === 0 || !paragraph.contains(selection.focusNode)) {
     return showsNothing(paragraph);
@@ -345,22 +366,11 @@ export function pictureOf(node: Node, paragraph: Element) {
 /// What lies in @p paragraph between the runs @p before and @p after; a
 /// null one is the paragraph's edge.
 export function gapOf(
-  paragraph: Element,
-  before: Element | null,
-  after: Element | null,
+  paragraph: HTMLElement,
+  before: HTMLElement | null,
+  after: HTMLElement | null,
 ) {
-  const gap = document.createRange();
-  if (before === null) {
-    gap.setStart(paragraph, 0);
-  } else {
-    gap.setStartAfter(before);
-  }
-  if (after === null) {
-    gap.setEnd(paragraph, paragraph.childNodes.length);
-  } else {
-    gap.setEndBefore(after);
-  }
-  return gap;
+  return rangeBetween({ run: before, paragraph }, { run: after, paragraph });
 }
 
 /// What lies between @p run and the run beside it on the @p direction side,
@@ -441,24 +451,16 @@ function shownStart(start: Place, end: Place): Place {
     const shows = (run: HTMLElement) => !run.hidden;
     const next = runs.slice(at).find(shows);
     if (next !== undefined) {
-      return { run: next, offset: 0, paragraph: start.paragraph };
+      return startOf(next);
     }
     const last = runs.slice(0, at).filter(shows).pop();
-    return last === undefined
-      ? start
-      : {
-          run: last,
-          offset: last.textContent.length,
-          paragraph: start.paragraph,
-        };
+    return last === undefined ? start : endOf(last);
   }
   let step: RunEdge | null = start;
   while (step !== null && step.run.hidden && step.run !== end.run) {
-    step = runAfter(step.run);
+    step = runBeside(step.run, 1);
   }
-  return step === null || step.run.hidden
-    ? start
-    : { run: step.run, offset: 0, paragraph: step.paragraph };
+  return step === null || step.run.hidden ? start : startOf(step.run);
 }
 
 /// The line break @p stated covers with nothing else a reader sees, as
@@ -559,25 +561,28 @@ export function paragraphsBetween(first: HTMLElement, last: HTMLElement) {
   return result;
 }
 
-export function runAfter(run: HTMLElement): RunEdge | null {
+/// The run beside @p run on the @p direction side, in the paragraph beside
+/// where @p run is the last that way; null for none.
+export function runBeside(run: HTMLElement, direction: number): RunEdge | null {
   const paragraph = paragraphOf(run)!;
   const runs = runsOf(paragraph);
-  const at = runs.indexOf(run);
-  if (at + 1 < runs.length) {
-    return { run: runs[at + 1], paragraph };
+  const next = runs[runs.indexOf(run) + direction];
+  if (next !== undefined) {
+    return { run: next, paragraph };
   }
-  const next = paragraphAfter(paragraph);
-  if (next === null) {
+  const other = paragraphBeside(paragraph, direction, true);
+  if (other === null) {
     return null;
   }
-  const after = runsOf(next);
-  return after.length === 0 ? null : { run: after[0], paragraph: next };
+  const beyond = runsOf(other);
+  const nearest = direction < 0 ? beyond.pop() : beyond[0];
+  return nearest === undefined ? null : { run: nearest, paragraph: other };
 }
 
 /// @p place with the line break or picture @p object for a delete key to
 /// take.
 export function takingObject(place: Place, object: HTMLElement): Span {
-  return { start: place, end: place, object };
+  return { ...caretSpan(place), object };
 }
 
 /// The paragraph boundary between the last run @p from of one paragraph and
@@ -585,12 +590,8 @@ export function takingObject(place: Place, object: HTMLElement): Span {
 /// either paragraph holds beside it, a picture too, moves with the merge.
 export function paragraphBoundary(from: Edge, to: Edge): Span {
   return {
-    start: {
-      run: from.run,
-      offset: from.run === null ? 0 : from.run.textContent.length,
-      paragraph: from.paragraph,
-    },
-    end: { run: to.run, offset: 0, paragraph: to.paragraph },
+    start: from.run === null ? besideRuns(from.paragraph) : endOf(from.run),
+    end: to.run === null ? besideRuns(to.paragraph) : startOf(to.run),
     boundary: true,
   };
 }
@@ -640,8 +641,9 @@ export class Caret extends Part<DocumentEditor> {
       return null;
     }
     const place = placeOf(last.startContainer, last.startOffset, "start");
-    return place === null ? null : { start: place, end: place };
+    return place === null ? null : caretSpan(place);
   }
+
   placeCaret(run: HTMLElement, offset: number) {
     const range = document.createRange();
     range.setStart(...pointIn({ run, offset }));
@@ -753,7 +755,7 @@ export class Caret extends Part<DocumentEditor> {
     }
     const frame = element.parentElement!;
     const held = Array.from(frame.children).filter(
-      (child) => child !== this.owner.state.handles,
+      (child) => !child.matches(".odr-frame-handles"),
     );
     return frame.getAttribute("data-odr-id") !== null &&
       frame.tagName !== "X-P" &&

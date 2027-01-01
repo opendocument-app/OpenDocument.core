@@ -260,7 +260,7 @@ export class Slides extends Part<DocumentEditor> {
       return false;
     }
 
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const slide = this.owner.history.perform(
       this.insertSlideStep(index, layout),
     ).element;
@@ -310,7 +310,7 @@ export class Slides extends Part<DocumentEditor> {
       return false;
     }
 
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const after = all.indexOf(slides[slides.length - 1]) + 1;
     slides.forEach((slide) => {
       this.owner.history.perform(this.removeSlideStep(slide));
@@ -360,7 +360,7 @@ export class Slides extends Part<DocumentEditor> {
       return true;
     }
 
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     // last first, so each lands in front of the one that follows it
     [...slides].reverse().forEach((slide) => {
       const pages = this.model.pages();
@@ -415,7 +415,7 @@ export class Slides extends Part<DocumentEditor> {
       return false;
     }
 
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     this.objectGestures.caretInto(
       this.owner.history.perform(this.insertTextBoxStep(page, box as Box))
         .element,

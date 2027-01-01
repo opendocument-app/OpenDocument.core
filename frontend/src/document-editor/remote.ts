@@ -242,7 +242,7 @@ export class Remote extends Part<DocumentEditor> {
   readonly applyRemote = (ops: Op[]): boolean => {
     this.owner.marks.dropPending();
     // its offset may not hold any more
-    this.owner.state.composedMark = null;
+    this.owner.composition.composedMark = null;
     return this.owner.model.withView(() => {
       const applied: Step[] = [];
       try {

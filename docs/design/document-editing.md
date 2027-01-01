@@ -37,8 +37,7 @@ frames and comments are in [object editing](object-editing.md).
 | `document-editor` | owns the parts, adds the listeners and attaches to `odr.editing` |
 
 They import from one another, cycles among them included: nothing of another
-part is called while the modules load. What more than one part writes is in
-`state`. In a part that has gestures too, what
+part is called while the modules load. In a part that has gestures too, what
 only builds a step is named `…Step`. `numbering`, `inverse`, `coalesce`,
 `values` and `frame-geometry` touch no page, and `frontend/test` runs them on
 Node. `index` makes no editor on a page that holds nothing to edit.

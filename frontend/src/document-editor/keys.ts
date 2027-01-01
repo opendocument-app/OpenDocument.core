@@ -64,12 +64,10 @@ export class Keys extends Part<DocumentEditor> {
       return;
     }
     if (this.owner.model.outOfScope(at!)) {
-      this.owner.model.refuse(null, "outOfScope", at);
+      this.owner.model.refuse("outOfScope", at);
       return;
     }
-    this.owner.composition.finishComposition();
-    this.owner.model.withView(() => {
-      this.owner.composition.recordWritten();
+    this.owner.composition.apart(() => {
       if (list !== null) {
         this.owner.listGestures.shiftLevels(
           paragraphs,
@@ -78,10 +76,10 @@ export class Keys extends Part<DocumentEditor> {
         );
         return;
       }
-      this.owner.state.gesture += 1;
+      this.owner.history.beginGesture();
       const caret = this.owner.input.typeOver(at!, "\t", at!);
       if (caret === null) {
-        this.owner.model.refuse(null, "range", at);
+        this.owner.model.refuse("range", at);
         return;
       }
       this.owner.edits.restore(caret);

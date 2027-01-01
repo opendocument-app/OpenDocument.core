@@ -51,11 +51,11 @@ export class PenStrokes extends Part<DocumentEditor> {
       if (!model?.isConnected) {
         return;
       }
-      this.owner.state.gesture += 1;
+      this.owner.history.beginGesture();
       this.owner.history.perform(this.insertStrokeStep(model, stroke));
     },
     erase: (frames) => {
-      this.owner.state.gesture += 1;
+      this.owner.history.beginGesture();
       // one after the other, or an undo would put one ahead of a neighbour
       // still gone; the view may show others after the first
       this.model.withView(() => {

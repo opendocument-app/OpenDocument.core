@@ -4,13 +4,17 @@ import type {
   InsertTableLinesRequest,
   InsertTableRequest,
 } from "../../page-api";
-import { isCollapsed, leadsNothing } from "./caret.ts";
+import { besideRuns, isCollapsed, leadsNothing } from "./caret.ts";
 import type { Span } from "./caret.ts";
 import { listOf } from "./lists.ts";
 import { runsOf } from "./model.ts";
 import { deleteCellsAt, tableGrid } from "./tables.ts";
+import { isCount } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
+
+// the most rows and columns a table takes
+const MOST = { row: 1000, column: 63 };
 
 /// The cell @p at starts in and its table; null outside a table whose rows and
 /// columns can change, as on a slide.
@@ -37,20 +41,11 @@ export class TableGestures extends Part<DocumentEditor> {
     if (!this.owner.objectGestures.structureAllowed(detail, "table")) {
       return false;
     }
-    const counts = [
-      [rows, 1000],
-      [columns, 63],
-    ];
     const at = this.owner.caret.insertSpan();
     const paragraph = at === null ? null : at.start.paragraph;
     if (
-      !counts.every(
-        (count) =>
-          typeof count[0] === "number" &&
-          count[0] === Math.floor(count[0]) &&
-          count[0] >= 1 &&
-          count[0] <= count[1],
-      ) ||
+      !isCount(rows, 1, MOST.row) ||
+      !isCount(columns, 1, MOST.column) ||
       paragraph === null ||
       listOf(paragraph) !== null ||
       paragraph.closest("td, [data-odr-page], .odr-text-frame") !== null
@@ -58,7 +53,7 @@ export class TableGestures extends Part<DocumentEditor> {
       this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
     }
-    this.owner.state.gesture += 1;
+    this.owner.history.beginGesture();
     const runs = runsOf(paragraph);
     const opens =
       isCollapsed(at!) &&
@@ -69,7 +64,7 @@ export class TableGestures extends Part<DocumentEditor> {
     if (before === null) {
       const split = this.owner.edits.splitAt(at!);
       if (split === null) {
-        this.owner.model.refuse(null, "range", at);
+        this.owner.model.refuse("range", at);
         return false;
       }
       before = split.paragraph;
@@ -77,27 +72,24 @@ export class TableGestures extends Part<DocumentEditor> {
     const made = this.owner.history.perform(
       this.owner.tables.insertTableBefore(before, rows, columns),
     );
-    this.owner.edits.restore({
-      paragraph: made.element.querySelector<HTMLElement>("x-p")!,
-      run: null,
-      offset: 0,
-    });
+    this.owner.edits.restore(
+      besideRuns(made.element.querySelector<HTMLElement>("x-p")!),
+    );
     return true;
   }
 
-  /// Inserts rows (@p rows) or columns, `request.count` of them (1 by
-  /// default), before the caret's cell or after it with `request.after`; or
-  /// removes the rows or columns the caret's cell spans.
-  tableGesture(
-    rows: boolean,
-    inserts: boolean,
+  /// Inserts rows or columns, `request.count` of them (1 by default), before
+  /// the caret's cell or after it with `request.after`; or removes those the
+  /// caret's cell spans.
+  changeLines(
+    lines: "row" | "column",
+    change: "insert" | "remove",
     request?: InsertTableLinesRequest | null,
   ) {
-    this.owner.composition.finishComposition();
-    return this.owner.model.withView(() => {
-      this.owner.composition.recordWritten();
-      request ??= {};
-      const count = request.count ?? 1;
+    return this.owner.composition.apart(() => {
+      const rows = lines === "row";
+      const inserts = change === "insert";
+      const count = request?.count ?? 1;
       const detail = { rows, count };
       if (!this.owner.objectGestures.structureAllowed(detail, "table")) {
         return false;
@@ -106,13 +98,15 @@ export class TableGestures extends Part<DocumentEditor> {
       const cell = at?.cell;
       const table = at?.table;
       let grid = table === undefined ? null : tableGrid(table);
-      const limit = rows ? 1000 : 63;
       if (
         grid === null ||
-        typeof count !== "number" ||
-        count !== Math.floor(count) ||
-        count < 1 ||
-        (inserts && count > limit - (rows ? grid.length : grid[0].length))
+        !isCount(
+          count,
+          1,
+          inserts
+            ? MOST[lines] - (rows ? grid.length : grid[0].length)
+            : Infinity,
+        )
       ) {
         this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
@@ -134,7 +128,7 @@ export class TableGestures extends Part<DocumentEditor> {
             ? this.owner.tables.insertRowsAt
             : this.owner.tables.insertColumnsAt)(
             table!,
-            request.after ? start + span : start,
+            request?.after ? start + span : start,
             count,
           )
         : deleteCellsAt(table!, rows, start, span);
@@ -142,7 +136,7 @@ export class TableGestures extends Part<DocumentEditor> {
         this.parts.editing.refuse("unsupportedEdit", detail);
         return false;
       }
-      this.owner.state.gesture += 1;
+      this.owner.history.beginGesture();
       this.owner.history.perform(step);
       const made = step.ops[0].paragraphs;
       let landing: HTMLElement | null = null;
@@ -158,19 +152,17 @@ export class TableGestures extends Part<DocumentEditor> {
             ? this.owner.removed.byId(made[0])
             : cell!.querySelector<HTMLElement>("x-p");
       }
-      this.owner.edits.restore({ paragraph: landing!, run: null, offset: 0 });
+      this.owner.edits.restore(besideRuns(landing!));
       return true;
     });
   }
 
   /// Removes the table the caret is in, with the frame it is all of.
-  readonly removeTable = () => {
-    this.owner.composition.finishComposition();
-    return this.owner.model.withView(() => {
-      this.owner.composition.recordWritten();
+  readonly removeTable = () =>
+    this.owner.composition.apart(() => {
       const table = this.owner.caret.selectedIn("table[data-odr-id]");
       if (table === null) {
-        this.owner.model.refuse(null, "range", null);
+        this.owner.model.refuse("range", null);
         return false;
       }
       const range = document.createRange();
@@ -179,7 +171,6 @@ export class TableGestures extends Part<DocumentEditor> {
         this.owner.caret.wholeIn(range)!,
       );
     });
-  };
 
   /// Puts the caret into the cell after @p cell, or before it with @p back;
   /// past the last cell a row is added, as Word does.
@@ -198,17 +189,15 @@ export class TableGestures extends Part<DocumentEditor> {
     const next = cells[at];
     if (next === undefined) {
       if (!back) {
-        this.tableGesture(true, true, { after: true });
+        this.changeLines("row", "insert", { after: true });
       }
       return;
     }
     this.owner.composition.finishComposition();
     this.owner.model.withView(() => {
-      this.owner.edits.restore({
-        paragraph: next.querySelector<HTMLElement>("x-p")!,
-        run: null,
-        offset: 0,
-      });
+      this.owner.edits.restore(
+        besideRuns(next.querySelector<HTMLElement>("x-p")!),
+      );
       return true;
     });
   }
