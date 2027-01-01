@@ -367,7 +367,7 @@ export class Installed {
   }
 }
 
-/// A piece of a feature with state of its own. The others are on @p owner.
+/// A piece of a feature. The others are on @p owner.
 export class Part<Owner extends Installed> extends Installed {
   readonly owner: Owner;
 
