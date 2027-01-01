@@ -33,6 +33,9 @@ namespace {
 
 // Paragraph mark (end of paragraph).
 constexpr char paragraph_mark = '\r'; // 0x0D
+// End of a table cell and of a table row ([MS-DOC] 2.4.3); each ends a
+// paragraph.
+constexpr char cell_mark = '\x07';
 // Manual line break (Shift+Enter); a vertical tab in the .doc text stream.
 constexpr char line_break_mark = '\x0B';
 // End-of-section / manual page break ([MS-DOC] 2.8.26); surfaced as page_break.
@@ -157,7 +160,8 @@ DecodedBody decode_body(std::istream &document_stream,
       const std::u16string units = text::read_string_utf16(
           document_stream, chunk_cp, entry.is_compressed);
       for (std::size_t i = 0; i < units.size(); ++i) {
-        if (units[i] == paragraph_mark || units[i] == page_break_mark) {
+        if (units[i] == paragraph_mark || units[i] == page_break_mark ||
+            units[i] == cell_mark) {
           result.paragraph_end_fcs.push_back(
               fc + static_cast<std::uint32_t>(i * bytes_per_cp));
         }
@@ -367,7 +371,7 @@ ElementIdentifier text::parse_tree(ElementRegistry &registry,
   for (const StyledRun &run : body.runs) {
     std::size_t at = 0;
     while (at <= run.text.size()) {
-      const std::size_t control = run.text.find_first_of("\r\x0B\x0C", at);
+      const std::size_t control = run.text.find_first_of("\a\r\x0B\x0C", at);
       const std::size_t segment_end =
           control == std::string::npos ? run.text.size() : control;
 
@@ -392,6 +396,11 @@ ElementIdentifier text::parse_tree(ElementRegistry &registry,
       switch (run.text[control]) {
       case paragraph_mark:
         end_paragraph(run.chpx_index);
+        break;
+      // one without text, as the one that ends a row, shows nothing
+      case cell_mark:
+        paragraph_id = null_element_id;
+        ++paragraph_number;
         break;
       case page_break_mark: {
         end_paragraph(run.chpx_index);

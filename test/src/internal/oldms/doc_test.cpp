@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <utility>
@@ -759,6 +760,61 @@ TEST(OldMs, doc_paragraph_formatting) {
         std::make_shared<internal::oldms::text::Document>(truncated));
     EXPECT_EQ(collect_text(readable.root_element()), "Head\nBody text");
   }
+}
+
+// A cell mark ends a paragraph as a paragraph mark does ([MS-DOC] 2.4.3); the
+// one that ends the row holds no text and shows nothing.
+TEST(OldMs, doc_cell_marks_end_paragraphs) {
+  const std::string body = "One\aTwo\a\aAfter\r";
+  constexpr std::uint32_t text_fc = 1536;
+  const auto end_fc = static_cast<std::uint32_t>(text_fc + body.size());
+
+  // PapxFkp at pn 2: the row is Normal, "After\r" is right aligned.
+  std::string fkp;
+  append_u32(fkp, text_fc);
+  append_u32(fkp, end_fc - 6);
+  append_u32(fkp, end_fc);
+  fkp.resize(512, '\0');
+  const std::string right = istd_and(0, doc_prl(0x2461, "\x02"));
+  fkp[12 + 13] = static_cast<char>(220);
+  fkp[440] = static_cast<char>((right.size() + 1) / 2);
+  fkp.replace(441, right.size(), right);
+  fkp[511] = 2; // cpara
+
+  // Table stream: the Clx, then the PlcBtePapx.
+  std::string table("\x02", 1);
+  append_u32(table, 16);
+  append_u32(table, 0);
+  append_u32(table, static_cast<std::uint32_t>(body.size()));
+  append_u16(table, 0);
+  append_u32(table, (1u << 30) | (text_fc * 2u));
+  append_u16(table, 0);
+  const auto clx_size = static_cast<std::uint32_t>(table.size());
+  append_u32(table, text_fc);
+  append_u32(table, end_fc);
+  append_u32(table, 2);
+
+  std::string word_document =
+      make_fib(static_cast<std::uint32_t>(body.size()), {0, clx_size}, {}, {},
+               {{13, {clx_size, 12}}});
+  word_document.resize(1024, '\0');
+  word_document += fkp + body;
+
+  auto files = std::make_shared<internal::VirtualFilesystem>();
+  files->copy(std::make_shared<internal::MemoryFile>(word_document),
+              internal::AbsPath("/WordDocument"));
+  files->copy(std::make_shared<internal::MemoryFile>(table),
+              internal::AbsPath("/1Table"));
+  const Document document(
+      std::make_shared<internal::oldms::text::Document>(files));
+
+  EXPECT_EQ(collect_text(document.root_element()), "One\nTwo\nAfter");
+  std::vector<std::optional<TextAlign>> aligned;
+  for (const Element child : document.root_element().children()) {
+    aligned.push_back(child.as_paragraph().style().text_align);
+  }
+  EXPECT_EQ(aligned, (std::vector<std::optional<TextAlign>>{
+                         std::nullopt, std::nullopt, TextAlign::right}));
 }
 
 TEST(OldMs, doc_fib_versions_respect_counted_arrays) {
