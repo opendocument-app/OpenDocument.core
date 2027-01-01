@@ -171,7 +171,12 @@
 
       (async function () {
         transform = (await createOdrPage()).transform;
-        for (var seed = FIRST; seed < FIRST + RUNS; ++seed) {
+        var seeds = Array.from({ length: RUNS }, (_, i) => FIRST + i);
+        if (!asked.has("seed")) {
+          // what a refused merge parts again lies next to what the other put in
+          seeds = [1051, 1280, 1389, 1618].concat(seeds);
+        }
+        for (var seed of seeds) {
           var wrong = await play(seed);
           check("seed " + seed + " ends the same on both pages", wrong === null, wrong);
           document.getElementById("pages").textContent = "";

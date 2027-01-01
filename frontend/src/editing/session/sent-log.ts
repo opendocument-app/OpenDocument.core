@@ -10,6 +10,10 @@ interface SentEntry {
   invertible: boolean;
 }
 
+function opsOf(entries: SentEntry[]) {
+  return entries.reduce<Op[]>((ops, entry) => ops.concat(entry.ops), []);
+}
+
 /// The ops that take @p ops back, last first; null where @p invert answers
 /// null for one.
 export function inverseOf(ops: Op[], invert: (op: Op) => Op | null) {
@@ -28,12 +32,14 @@ export function inverseOf(ops: Op[], invert: (op: Op) => Op | null) {
 /// each with how to take it back should the session refuse it: `takeBack`
 /// puts the page back, until another participant's edit lands after it; then
 /// the inverse of `ops`, which are rewritten past that edit. @p invert answers
-/// the op that takes one back, or null; @p apply runs ops on the page and answers whether it could; @p takenBack
-/// hears of the ops a rollback took back.
+/// the op that takes one back, or null; @p apply runs ops on the page and
+/// answers whether it could; @p takenBack hears of the ops a rollback took
+/// back, @p rewritten of ops and what they became.
 export function sentLog(
   invert: (op: Op) => Op | null,
   apply: (ops: Op[]) => boolean,
   takenBack: (inverse: Op[]) => void,
+  rewritten: (before: Op[], now: Op[]) => void = () => {},
 ): SentLog {
   let sent: SentEntry[] = [];
   const inverseNow = (entry: SentEntry) =>
@@ -67,6 +73,9 @@ export function sentLog(
         invertible: inverseOf(ops, invert) !== null,
       });
     },
+    unanswered() {
+      return opsOf(sent);
+    },
     /// Whether an unanswered transaction puts in the element @p id.
     inserted(id) {
       return sent.some((entry) =>
@@ -88,6 +97,10 @@ export function sentLog(
       }
       const invertible = sent.every(
         (entry) => entry.transaction !== transaction || entry.invertible,
+      );
+      rewritten(
+        opsOf(sent.filter((entry) => entry.transaction === transaction)),
+        event.ops,
       );
       sent = sent.filter((entry) => entry.transaction !== transaction);
       sent.splice(at, 0, {

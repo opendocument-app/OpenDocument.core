@@ -22,6 +22,11 @@ function log() {
     (ops) => {
       events.push("moved " + names(ops));
     },
+    (before, now) => {
+      events.push(
+        before.map((op) => op.name) + " now " + now.map((op) => op.name),
+      );
+    },
   );
   const remember = (transaction: number, name: string) => {
     sent.remember(transaction, [{ op: "edit", name }], () => {
@@ -46,8 +51,9 @@ test("past another's edit a transaction is taken back by its inverse", () => {
   remember(1, "a");
   remember(1, "b");
   sent.rebase({ transaction: 1, ops: [{ op: "edit", name: "c" }] });
+  assert.deepEqual(sent.unanswered(), [{ op: "edit", name: "c" }]);
   assert.equal(sent.rollback([1]), true);
-  assert.deepEqual(events, ["apply c", "moved c"]);
+  assert.deepEqual(events, ["a,b now c", "apply c", "moved c"]);
 });
 
 test("an op without an inverse cannot be taken back past another's edit", () => {
