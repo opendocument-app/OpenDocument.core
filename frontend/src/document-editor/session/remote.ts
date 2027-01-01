@@ -1,7 +1,8 @@
 // The edits of the other participants.
 
-import type { Op, Stroke } from "../../odr.ts";
+import type { Boundary, Op, Stroke } from "../../odr.ts";
 import type { ElementId } from "../../../page-api";
+import { selectUnfocused } from "../caret.ts";
 import type { Note } from "../comments.ts";
 import type { Box } from "../frames.ts";
 import { paragraphAfter } from "../model.ts";
@@ -16,6 +17,12 @@ function attached(element: HTMLElement) {
     throw new Error("the page took that element away already");
   }
   return element;
+}
+
+/// @p offset in @p node, or its end where that has become shorter.
+function boundaryIn(node: Node, offset: number): Boundary {
+  const length = node instanceof Text ? node.length : node.childNodes.length;
+  return [node, Math.min(offset, length)];
 }
 
 export class Remote extends Part<DocumentEditor> {
@@ -251,7 +258,10 @@ export class Remote extends Part<DocumentEditor> {
       focus?.isConnected &&
       (selection!.anchorNode !== anchor || selection!.focusNode !== focus)
     ) {
-      selection!.setBaseAndExtent(anchor, anchorOffset!, focus, focusOffset!);
+      selectUnfocused(
+        boundaryIn(anchor, anchorOffset!),
+        boundaryIn(focus, focusOffset!),
+      );
     }
   }
 

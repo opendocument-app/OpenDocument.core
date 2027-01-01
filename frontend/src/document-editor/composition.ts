@@ -6,6 +6,7 @@
 
 import { elementOf } from "../dom.ts";
 import type { Op } from "../odr.ts";
+import type { ElementId } from "../../page-api";
 import {
   besideText,
   caretSpan,
@@ -763,14 +764,16 @@ export class Composition extends Part<DocumentEditor> {
     if (!this.composing || this.model.viewAdapter() || run === null) {
       return false;
     }
+    const holds = (name: string, id?: ElementId) =>
+      id !== undefined &&
+      this.context.find(`[${name}="${String(id)}"]`)?.contains(run) === true;
     const moves = ops.some(
       (op) =>
-        !keepsRuns(op) &&
-        [op.id, op.paragraph, op.next].some(
-          (id) =>
-            id !== undefined &&
-            this.context.find(`[data-odr-id="${String(id)}"]`)?.contains(run),
-        ),
+        (!keepsRuns(op) &&
+          [op.id, op.paragraph, op.next].some((id) =>
+            holds("data-odr-id", id),
+          )) ||
+        (/^(move|remove)Slide$/.test(op.op) && holds("data-odr-page", op.page)),
     );
     if (moves) {
       this.waiting = then;

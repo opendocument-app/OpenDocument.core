@@ -328,6 +328,47 @@ async function checkWaiting(page, cdp, comes) {
   console.log(`PASS another's Enter waits ${name}`);
 }
 
+/// Another participant moves the slide while a composition is in it.
+async function checkSlideWaits(page, cdp) {
+  await page.goto("http://127.0.0.1:8734/composition.html");
+  await page.evaluate(async () => {
+    flow.innerHTML =
+      '<div class="odr-pages"><div data-odr-page="1"><x-p data-odr-id="20"><x-s data-odr-id="21">ab</x-s></x-p></div><div data-odr-page="2"></div></div>';
+    odr.editing.committed();
+    odr.editing.enable();
+    odr.editing.connect({ client: 1, revision: 0, submit() {} });
+    await odrFrontend.home.parts.editing.module();
+    document.body.focus();
+    window.getSelection().collapse(byId(21).firstChild, 1);
+  });
+  await cdp.send("Input.imeSetComposition", {
+    text: "ni",
+    selectionStart: 2,
+    selectionEnd: 2,
+  });
+  const first = () =>
+    page.evaluate(() => flow.querySelector("[data-odr-page]").dataset.odrPage);
+  await page.evaluate(() =>
+    odr.editing.receive({
+      type: "transaction",
+      client: 2,
+      revision: 1,
+      ops: [{ op: "moveSlide", page: 1, from: 0, index: 1 }],
+    }),
+  );
+  assert.equal(await first(), "1", "it waits");
+  await cdp.send("Input.insertText", { text: "你" });
+  await page.waitForFunction(
+    () => flow.querySelector("[data-odr-page]").dataset.odrPage === "2",
+  );
+  assert.equal(
+    await page.evaluate(() => byId(20).textContent),
+    "a你b",
+    "the text lands where it was composed",
+  );
+  console.log("PASS another's move of the slide waits");
+}
+
 run(
   async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
@@ -436,6 +477,7 @@ run(
     }
     await checkWaiting(page, cdp, true);
     await checkWaiting(page, cdp, false);
+    await checkSlideWaits(page, cdp);
   },
   { chromiumOnly: true },
 );

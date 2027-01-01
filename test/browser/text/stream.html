@@ -243,6 +243,11 @@
             "with the caret in the text it moved",
             window.getSelection().anchorNode === run("9:1").firstChild && window.getSelection().anchorOffset === 2
           );
+          // up to the end of the paragraph, which gets shorter
+          var joined = document.querySelector('x-p[data-odr-id="10"]');
+          select(run("9:1").firstChild, 2, joined, joined.childNodes.length);
+          var button = document.body.appendChild(document.createElement("button"));
+          button.focus();
           odr.editing.receive({
             type: "transaction",
             revision: 21,
@@ -255,6 +260,8 @@
               window.getSelection().anchorNode === run("9:1").firstChild,
             texts()
           );
+          check("and leaves the focus where it is", document.activeElement === button, document.activeElement.tagName);
+          button.remove();
           odr.editing.receive({
             type: "transaction",
             revision: 22,

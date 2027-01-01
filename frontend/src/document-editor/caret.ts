@@ -38,6 +38,16 @@ export function samePlace(a: Place | null, b: Place | null) {
   );
 }
 
+/// Selects from @p anchor to @p focus and leaves the focus where it is: Chrome
+/// focuses what the selection is in.
+export function selectUnfocused(anchor: Boundary, focus: Boundary) {
+  const focused = document.activeElement as HTMLElement | null;
+  window.getSelection()!.setBaseAndExtent(...anchor, ...focus);
+  if (focused !== document.activeElement) {
+    focused?.focus({ preventScroll: true });
+  }
+}
+
 /// What a caret at @p place covers: nothing.
 export function caretSpan(place: Place): Span {
   return { start: place, end: place };
