@@ -34,7 +34,8 @@ function revert(records: MutationRecord[]) {
 
 export class RevertedEdit extends Part<DocumentEditor> {
   private finish: (() => Edit) | null = null;
-  private stop = () => {};
+  /// Ends a watch: the browser asks for the edit after all.
+  stop = () => {};
 
   /// Whether the browser writes what the `beforeinput` @p event announces, and
   /// more than text inside a run, which is recorded as it stands.

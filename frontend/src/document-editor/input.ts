@@ -80,6 +80,7 @@ export class Input extends Part<DocumentEditor> {
   };
 
   private readonly onBeforeInput = (event: InputEvent) => {
+    this.owner.revertedEdit.stop();
     if (
       this.api.editing.isEnabled() &&
       this.owner.revertedEdit.reshapes(event)
