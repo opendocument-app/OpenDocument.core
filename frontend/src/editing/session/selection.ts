@@ -1,12 +1,12 @@
 // A selection as it travels, moved past the edits of others.
 
-import type { Op, Point } from "../odr.ts";
+import type { Op, Point } from "../../odr.ts";
 import type {
   CellPosition,
   EditSelection,
   ElementId,
   SelectionRange,
-} from "../../page-api";
+} from "../../../page-api";
 
 /// A cell as `transformPosition` takes it.
 interface SheetCell extends CellPosition {

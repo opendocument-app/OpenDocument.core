@@ -1,11 +1,11 @@
 // The session while one is connected, and the transactions on their way to it. See
 // `docs/design/collaborative-editing.md` decision 3.
 
-import type { Op, Transform } from "../odr.ts";
-import type { EditHost, RemotePresenceMessage } from "../../page-api";
+import type { Op, Transform } from "../../odr.ts";
+import type { EditHost, RemotePresenceMessage } from "../../../page-api";
 import type { MovePosition } from "./selection.ts";
-import { Part } from "../lifecycle.ts";
-import type { Editing } from "./editing.ts";
+import { Part } from "../../lifecycle.ts";
+import type { Editing } from "../editing.ts";
 
 interface Transaction {
   id: number;
