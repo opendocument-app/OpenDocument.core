@@ -1,6 +1,6 @@
 // The keys and clicks of a sheet, and the policy a host sets for them.
 
-import { typingIn } from "../dom.ts";
+import { coarsePointer, typingIn } from "../dom.ts";
 import type { SheetOptions } from "../../page-api";
 import type { CellWriter } from "./cell-writes.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
@@ -223,6 +223,9 @@ export class Gestures {
     }
     if (this.tapEdits()) {
       this.overlay.edit(at.column, at.row, null);
+    } else {
+      // the press took the focus, also where the cell was selected already
+      this.overlay.wait();
     }
   }
 
@@ -234,9 +237,6 @@ export class Gestures {
     if (this.options.editOnClick != null) {
       return !!this.options.editOnClick;
     }
-    return (
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(pointer: coarse)").matches
-    );
+    return coarsePointer();
   }
 }

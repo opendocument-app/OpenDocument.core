@@ -142,7 +142,9 @@ A page holds one `.odr-sheet`, except `sheets.html`, which holds two.
 - `stream-editor.html`: another participant's edits around an open editor,
   undos a session cannot be told, and a computed cell whose row went.
 - `composition.html`: the page of `check-composition.cjs`, which composes in a
-  cell (see [`../README.md`](../README.md)).
+  cell, on a selected cell and on the empty grid, cancels a composition, and
+  checks where the field that waits for one takes the focus (see
+  [`../README.md`](../README.md)).
 - `sorting.html`: the same questions after the sort control moved every row.
   Nothing is merged, because a merged sheet gets no sort control. A row is
   found by its label, not by its position.

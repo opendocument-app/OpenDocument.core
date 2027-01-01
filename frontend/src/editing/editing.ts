@@ -2,6 +2,7 @@
 // format attaches to it. See `docs/design/editing.md` decisions 9 to 12.
 
 import type { EditGesture, EditingScope, OdrEditing } from "../../page-api";
+import { isFormField } from "../dom.ts";
 import type { Editor } from "../odr.ts";
 import { loadModule, runsModule } from "./module.ts";
 import { inverseOf, sentLog } from "./session/sent-log.ts";
@@ -118,8 +119,7 @@ export class Editing extends Installed {
     ) {
       return;
     }
-    const target = event.target as Element | null;
-    if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) {
+    if (isFormField(event.target)) {
       return;
     }
     const chord = event.key.toLowerCase();

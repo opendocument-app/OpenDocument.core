@@ -69,6 +69,15 @@ The editor is a `textarea` overlay placed over the cell, so the sheet's DOM
 stays untouched until the commit. Alt or Ctrl with Enter breaks a line
 (`\n` in the value; a `text:p` per line in ods, `wrapText` in xlsx).
 
+Typing on a selected cell opens the editor over what it held. An input method
+composes only in a field that has the focus, so while editing is on an unseen
+`textarea` (`odr-sheet-waiting`) lies on the selected cell with the focus, and
+becomes the editor once a composition starts. Its keys stay the sheet's.
+There is none on a locked cell, none where the host keeps the navigation keys,
+and none under a coarse pointer, where a tap opens the editor and a focus could
+raise the keyboard. It takes no focus from a field of the host. A composition
+cancelled at the start closes the editor without an edit.
+
 A sheet cut by `spreadsheet_limit` states its whole extent in `data-odr-cut`;
 enabling the mode, or moving past the rendered extent, refuses with
 `sheetCut`.

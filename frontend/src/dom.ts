@@ -9,12 +9,28 @@ export function elementOf(node: Node | null | undefined): Element | null {
     : (node?.parentElement ?? null);
 }
 
+/// Whether a key at @p target is for a form field. The one that waits on a
+/// selected cell leaves its keys to the sheet.
+export function isFormField(target: EventTarget | null) {
+  return (
+    target !== null &&
+    /^(INPUT|TEXTAREA|SELECT)$/.test((target as Element).tagName) &&
+    !(target as Element).classList.contains("odr-sheet-waiting")
+  );
+}
+
 /// Whether a key at @p target types into a field the page or the host owns.
 export function typingIn(target: EventTarget | null) {
   return (
-    target !== null &&
-    ((target as HTMLElement).isContentEditable ||
-      /^(INPUT|TEXTAREA|SELECT)$/.test((target as HTMLElement).tagName))
+    isFormField(target) || !!(target as HTMLElement | null)?.isContentEditable
+  );
+}
+
+/// Whether the page is used by touch first. An android WebView can deny it.
+export function coarsePointer() {
+  return (
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches
   );
 }
 

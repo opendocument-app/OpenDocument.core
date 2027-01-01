@@ -82,6 +82,7 @@ export class SheetEditor {
   enable() {
     this.formulas.load();
     this.selection.report(true);
+    this.overlay.wait();
     this.sheet.refuseWholeCut();
   }
 }

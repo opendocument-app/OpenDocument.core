@@ -2,11 +2,13 @@
 // holds, and how it is committed.
 
 import type { CellPosition, EditRefusedReason } from "../../page-api";
+import type { Stop } from "../lifecycle.ts";
 import type { MadeCells, Op } from "../odr.ts";
 import type { CellWriter, WrittenValue } from "./cell-writes.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formulas } from "./formulas.ts";
 import { movedPosition } from "./ranges.ts";
+import { WaitingField } from "./waiting-field.ts";
 
 /// Resumes an editor past the ops that ran, null for ones not known.
 export type Resume = (ops: Op[] | null) => void;
@@ -17,6 +19,8 @@ export class CellOverlay {
   private readonly sheet: EditedSheet;
   private readonly formulas: Formulas;
   private readonly writer: CellWriter;
+  private readonly waiting: WaitingField;
+  private waits: Stop | null = null;
   private overlay: HTMLTextAreaElement | null = null;
   /// The rows and columns an edit past the content made for its cell, until
   /// a write takes them into its history or the edit ends without one.
@@ -31,7 +35,13 @@ export class CellOverlay {
     this.sheet = sheet;
     this.formulas = formulas;
     this.writer = writer;
-    sheet.page.context.port.onResize(() => {
+    this.waiting = new WaitingField(sheet, writer, (field) => {
+      this.compose(field);
+    });
+    const context = sheet.page.context;
+    context.listen(sheet.element, "odr-sheet-select", this.waitSoon);
+    context.listen(window, "focus", this.waitSoon);
+    context.port.onResize(() => {
       if (this.overlay !== null) {
         this.place(
           sheet.api.cellAt(this.editingAt!.column, this.editingAt!.row)!,
@@ -42,6 +52,44 @@ export class CellOverlay {
 
   isOpen() {
     return this.overlay !== null;
+  }
+
+  /// Has a field wait on the selected cell for an input method, while no
+  /// editor is open.
+  readonly wait = () => {
+    if (this.isOpen()) {
+      this.waiting.leave();
+    } else {
+      this.waiting.follow();
+    }
+  };
+
+  /// The same once the focus has settled: a blur tells before it has.
+  private readonly waitSoon = () => {
+    this.waits?.();
+    this.waits = this.sheet.page.context.timeout(this.wait, 0);
+  };
+
+  /// Opens the editor in the @p field an input method types into.
+  private compose(field: HTMLTextAreaElement) {
+    const at = this.sheet.api.pinned()!;
+    if (!this.edit(at.column!, at.row!, "", field)) {
+      field.remove();
+      return;
+    }
+    // A cancelled composition leaves the cell as it was. Later, as WebKit
+    // tells of the end ahead of the text and the key.
+    field.addEventListener(
+      "compositionend",
+      () => {
+        this.sheet.page.context.timeout(() => {
+          if (this.overlay === field && field.value === "") {
+            this.close();
+          }
+        }, 0);
+      },
+      { once: true },
+    );
   }
 
   // Offsets, not rects: blink scales a rect by the body zoom `viewport_js`
@@ -85,9 +133,15 @@ export class CellOverlay {
     overlay.style.height = `${Math.max(least, overlay.scrollHeight)}px`;
   };
 
-  /// Opens the editor over a cell, holding @p typed or the cell's own string.
+  /// Opens the editor over a cell, holding @p typed or the cell's own string,
+  /// or in a @p field that has the focus and what is typed already.
   /// The raise is put back down: the overlay shows what it would have.
-  edit(column: number, row: number, typed: string | null) {
+  edit(
+    column: number,
+    row: number,
+    typed: string | null,
+    field: HTMLTextAreaElement | null = null,
+  ) {
     this.finish();
     if (!this.sheet.mode.isEnabled() || this.writer.refuseAt(column, row)) {
       return false;
@@ -122,16 +176,19 @@ export class CellOverlay {
     }
     const value = this.sheet.api.valueAt(column, row);
     this.editingAt = { column, row };
-    this.overlay = document.createElement("textarea");
+    this.overlay = field ?? document.createElement("textarea");
     this.overlay.className = "odr-sheet-editor";
-    this.overlay.value =
-      typed ??
-      (stated !== null
-        ? `=${this.sheet.page.typedInput.localized(input!)}`
-        : this.sheet.page.typedInput.spell(value!));
+    this.overlay.removeAttribute("style");
+    if (field === null) {
+      this.overlay.value =
+        typed ??
+        (stated !== null
+          ? `=${this.sheet.page.typedInput.localized(input!)}`
+          : this.sheet.page.typedInput.spell(value!));
+      // in the page first, so `place` can measure the lines it holds
+      this.sheet.page.context.root.appendChild(this.overlay);
+    }
     this.opened = typed === null ? this.overlay.value : null;
-    // in the page first, so `place` can measure the lines it holds
-    this.sheet.page.context.root.appendChild(this.overlay);
     this.place(cell);
     this.overlay.addEventListener("keydown", (event) => {
       this.key(event);
@@ -157,6 +214,7 @@ export class CellOverlay {
     if (input !== null) {
       input.remove();
     }
+    this.waitSoon();
     if (this.created !== null) {
       this.sheet.api.unmaterialize(this.created);
       this.created = null;
@@ -343,5 +401,7 @@ export class CellOverlay {
       return;
     }
     event.preventDefault();
+    // ahead of a key that follows at once
+    this.wait();
   }
 }
