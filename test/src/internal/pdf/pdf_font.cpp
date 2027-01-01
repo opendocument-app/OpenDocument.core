@@ -13,6 +13,7 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -204,6 +205,26 @@ TEST(PdfFont, simple_font_glyph_for_code_via_font_charset) {
   // `A` in StandardEncoding, which the font does not carry: the code-as-GID
   // fallback stands.
   EXPECT_EQ(font.glyph_for_code(65), 65);
+}
+
+TEST(PdfFont, simple_font_without_encoding_uses_the_built_in_one) {
+  const std::string endchar("\x0e", 1);
+  const std::array<font::cff::BuilderGlyph, 3> glyphs = {
+      font::cff::BuilderGlyph{".notdef", endchar},
+      font::cff::BuilderGlyph{"fi", endchar},
+      font::cff::BuilderGlyph{"quoteright", endchar}};
+  const std::string cff = font::cff::build_cff(
+      "Subset", glyphs, /*default_width=*/0, /*nominal_width=*/0,
+      odr::FontBBox{0, -200, 600, 800});
+  Font font;
+  font.embedded_font = std::make_shared<font::cff::CffFont>(cff);
+  EXPECT_EQ(font.glyph_for_code(39), 2); // StandardEncoding
+  EXPECT_EQ(font.to_unicode("'"), "’");
+
+  font.embedded_font = std::make_shared<font::cff::CffFont>(
+      cff, std::map<std::int32_t, std::string>{{12, "fi"}});
+  EXPECT_EQ(font.glyph_for_code(12), 1);
+  EXPECT_EQ(font.to_unicode("\x0c"), "ﬁ");
 }
 
 TEST(PdfFont, no_font_yields_no_glyph) {

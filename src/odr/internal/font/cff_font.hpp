@@ -3,6 +3,7 @@
 #include <odr/internal/abstract/font.hpp>
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,7 +19,10 @@ public:
   [[nodiscard]] static bool is_cff(std::string_view data);
 
   /// Parse the facts from an in-memory CFF blob (retained for `data()`).
-  explicit CffFont(std::string data);
+  /// @p encoding (code -> glyph name) stands in for an `Encoding` the blob does
+  /// not state.
+  explicit CffFont(std::string data,
+                   std::map<std::int32_t, std::string> encoding = {});
 
   [[nodiscard]] FontFormat format() const noexcept override;
   [[nodiscard]] std::string name() const override;
@@ -33,6 +37,8 @@ public:
   code_point_for_glyph(std::uint16_t glyph) const override;
   [[nodiscard]] std::uint16_t
   glyph_for_name(std::string_view name) const override;
+  [[nodiscard]] std::string_view
+  encoded_glyph_name(std::uint8_t code) const override;
 
   // --- CFF-specific facts, for the OTF wrap and PDF wiring ---
 
@@ -81,6 +87,8 @@ private:
   [[nodiscard]] const PrivateDict &
   private_dict_for_glyph(std::uint16_t glyph) const;
   void parse_charset(std::uint32_t offset);
+  /// Parse a custom `Encoding` (Adobe TN #5176 §12); needs the charset.
+  void parse_encoding(std::uint32_t offset);
   /// Materialize a predefined charset (id 0 ISOAdobe / 1 Expert / 2
   /// ExpertSubset) into `m_charset`, used when `/charset` is a predefined id or
   /// omitted (Adobe TN #5176 §13, Appendix C).
@@ -111,6 +119,9 @@ private:
   std::vector<Range> m_strings;         // String INDEX members (SID 391+)
   std::vector<Range> m_global_subrs;    // Global Subr INDEX members
   std::vector<std::uint16_t> m_charset; // glyph -> SID (or CID, CID-keyed)
+
+  /// The built-in encoding, code -> glyph name; empty for `StandardEncoding`.
+  std::map<std::int32_t, std::string> m_encoding;
 
   PrivateDict m_private;                 // Top DICT Private DICT
   std::vector<PrivateDict> m_fd_private; // per FDArray entry, CID-keyed only

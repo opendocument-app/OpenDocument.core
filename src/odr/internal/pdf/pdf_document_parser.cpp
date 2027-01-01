@@ -261,10 +261,12 @@ std::optional<std::uint32_t> font_code(const Object &object,
 }
 
 /// Parse a simple-font `/Encoding` (ISO 32000-1 9.6.6): a base-encoding name,
-/// or a dictionary overlaying `/Differences` onto `/BaseEncoding`. `nullopt`
-/// for an encoding we cannot represent.
+/// or a dictionary overlaying `/Differences` onto `/BaseEncoding`, else onto
+/// the built-in encoding of @p program, which may be null. `nullopt` for an
+/// encoding we cannot represent.
 std::optional<Encoding> parse_encoding(DocumentParser &parser,
-                                       const Object &encoding_object) {
+                                       const Object &encoding_object,
+                                       const abstract::Font *program) {
   const Object resolved = parser.resolve_object_copy(encoding_object);
 
   if (resolved.is_name()) {
@@ -283,16 +285,16 @@ std::optional<Encoding> parse_encoding(DocumentParser &parser,
 
   const Dictionary &dictionary = resolved.as_dictionary();
 
-  // No `/BaseEncoding` means "the font's built-in encoding"; reading that from
-  // the font program is not wired here. Default to StandardEncoding, the right
-  // base for the non-symbolic Latin fonts this path targets.
+  // StandardEncoding fills the codes a built-in encoding leaves out.
   auto base = BaseEncoding::standard;
+  bool built_in = program != nullptr;
   if (dictionary.has_key("BaseEncoding")) {
     const Object &base_object = dictionary["BaseEncoding"];
     if (base_object.is_name()) {
       if (const auto named = base_encoding_from_name(base_object.as_name());
           named.has_value()) {
         base = *named;
+        built_in = false;
       } else {
         // An explicitly named base we cannot represent: bail out rather than
         // silently translating every byte through the wrong (Standard) table.
@@ -304,6 +306,13 @@ std::optional<Encoding> parse_encoding(DocumentParser &parser,
   }
 
   Encoding encoding(base);
+  for (std::uint32_t code = 0; built_in && code <= 0xFF; ++code) {
+    const auto byte = static_cast<std::uint8_t>(code);
+    if (const std::string_view name = program->encoded_glyph_name(byte);
+        !name.empty()) {
+      encoding.set_difference(byte, std::string(name));
+    }
+  }
 
   if (dictionary.has_key("Differences")) {
     const Object differences =
@@ -440,8 +449,8 @@ void load_embedded_font(DocumentParser &parser, const Dictionary &descriptor,
       // Type1 (`/FontFile`): translate the font to a CFF, then read it as a
       // CffFont so the whole CFF path (re-encode / wrap / reverse map) applies.
       const font::type1::Type1Font type1_font(data);
-      program =
-          std::make_shared<font::cff::CffFont>(font::type1::to_cff(type1_font));
+      program = std::make_shared<font::cff::CffFont>(
+          font::type1::to_cff(type1_font), type1_font.encoding());
     }
     font.embedded_font = program;
     embedded_fonts.emplace(std::move(program_key), std::move(program));
@@ -740,7 +749,8 @@ void parse_font_dictionary(State &state, const Dictionary &dictionary,
       // `/BaseEncoding` + `/Differences`. The text-extraction fallback for
       // fonts without a `ToUnicode` CMap. Type3 fonts map codes to their
       // `/CharProcs` glyph names through the same `/Differences` mechanism.
-      font.encoding = parse_encoding(parser, dictionary["Encoding"]);
+      font.encoding = parse_encoding(parser, dictionary["Encoding"],
+                                     font.embedded_font.get());
     }
     if (is_type3) {
       // Type3 glyphs are drawn by their char procs, not substituted; the

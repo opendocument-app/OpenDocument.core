@@ -11,6 +11,7 @@
 #include <test_util.hpp>
 
 #include <internal/font/sfnt_test_util.hpp>
+#include <internal/font/type1_test_util.hpp>
 #include <internal/pdf/pdf_test_file_builder.hpp>
 
 #include <cstdint>
@@ -1322,6 +1323,33 @@ TEST(DocumentParser, identical_font_programs_are_read_once) {
   EXPECT_EQ(f1->embedded_font, f2->embedded_font);
   EXPECT_NE(f1->embedded_font, f3->embedded_font);
   EXPECT_NE(f1->embedded_font, f4->embedded_font);
+}
+
+// Without a `/BaseEncoding`, `/Differences` change the program's own encoding.
+TEST(DocumentParser, differences_extend_the_built_in_encoding) {
+  std::string program = font::build_type1();
+  const std::string original = "dup 66 /B put";
+  program.replace(program.find(original), original.size(), "dup 12 /B put");
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+              "/Resources << /Font << /F1 4 0 R >> >> >>")
+      .object("<< /Type /Font /Subtype /Type1 /FontDescriptor 5 0 R "
+              "/Encoding << /Differences [1 /A] >> >>")
+      .object("<< /Type /FontDescriptor /FontFile 6 0 R >>")
+      .stream_object("", program)
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const std::unique_ptr<Document> document = parser.parse_document();
+  const Font *font = first_page_font(*document, "F1");
+  ASSERT_NE(font, nullptr);
+  ASSERT_NE(font->embedded_font, nullptr);
+  EXPECT_EQ(font->glyph_for_code(1), 1);
+  EXPECT_EQ(font->glyph_for_code(12), 2);
+  EXPECT_EQ(font->glyph_for_code(65), 1);
+  EXPECT_EQ(font->to_unicode("\x01\x0c\x41"), "ABA");
 }
 
 TEST(DocumentParser, a_page_tree_node_named_again_is_skipped) {

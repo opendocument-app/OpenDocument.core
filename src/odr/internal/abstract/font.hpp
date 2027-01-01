@@ -51,6 +51,13 @@ public:
   [[nodiscard]] virtual std::uint16_t glyph_for_name(std::string_view) const {
     return 0;
   }
+
+  /// The glyph name the font's built-in encoding gives a code, empty when it
+  /// gives none or the format carries no glyph names (ISO 32000-1 9.6.6.2).
+  [[nodiscard]] virtual std::string_view
+  encoded_glyph_name(std::uint8_t) const {
+    return {};
+  }
 };
 
 } // namespace odr::internal::abstract
