@@ -4,13 +4,13 @@ import type {
   AnnotationColor,
   AnnotationStyle,
   AnnotationTool,
-} from "../../page-api";
+} from "../../../page-api";
 import { joined, overInk } from "./line-boxes.ts";
-import { toBox } from "./page-boxes.ts";
-import { known, rgbOf, takesPointer } from "./tools.ts";
-import type { Box, ClientBox } from "./types.ts";
-import { Part } from "../lifecycle.ts";
-import type { Annotations } from "./annotations.ts";
+import { toBox } from "../page-boxes.ts";
+import { known, rgbOf, takesPointer } from "../tools.ts";
+import type { Box, ClientBox } from "../types.ts";
+import { Part } from "../../lifecycle.ts";
+import type { Annotations } from "../annotations.ts";
 
 /// The selection-layer nodes a range touches. The gap spacers count: a word
 /// break is inside what the reader marked, and leaving it out breaks one
@@ -176,8 +176,7 @@ export class TextMarks extends Part<Annotations> {
       if (!keep) {
         window.getSelection()!.removeAllRanges();
       }
-      this.owner.redraw.redraw();
-      this.owner.events.changed();
+      this.owner.refresh();
     }
     return added;
   }

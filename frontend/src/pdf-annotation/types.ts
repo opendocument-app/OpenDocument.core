@@ -1,4 +1,4 @@
-// The marks of a pdf, the pages of it, and the gestures that change them.
+// The marks of a pdf and the pages of it.
 
 import type { InkAnnotation, MarkupAnnotation } from "../../page-api";
 
@@ -76,27 +76,4 @@ export interface StampShape {
   strokes: number[][];
   width: number;
   height: number;
-}
-
-interface Gesture {
-  page: HTMLElement;
-  pointer: number;
-}
-
-export interface Placing extends Gesture {
-  annotation: PendingInk;
-  from: Point;
-}
-
-export interface Erasing extends Gesture {
-  at: Point;
-  saved: SavedMark[];
-  erased: boolean;
-}
-
-export interface Adjusting extends Gesture {
-  mark: PendingInk | SavedInk;
-  strokes: number[][] | null;
-  corner: string | null;
-  from: Point;
 }

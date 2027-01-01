@@ -18,13 +18,13 @@ function foldCharacter(character: string) {
     .toLowerCase());
 }
 
-// A character as `fold` takes it: a surrogate pair is one.
+// A character as `foldWithMap` takes it: a surrogate pair is one.
 const characters = /[\ud800-\udbff][\udc00-\udfff]|[^\x00-\x7f]/g;
 
-// `fold` with no map, for the text of a chunk: an ASCII character folds by
+// The folded `text` of a chunk, without a map: an ASCII character folds by
 // `toLowerCase` of the whole text, which is far faster. A `\n` is where the
 // text of a block ends, so it stays.
-export function foldText(text: string) {
+export function fold(text: string) {
   return text
     .replace(characters, foldCharacter)
     .replace(/\t/g, " ")
@@ -37,28 +37,20 @@ const ascii = /^[\x00-\x7f]*$/;
 // sentinel), so a match maps back onto the source string. Folding per
 // character is what keeps that map right when a character folds to none or
 // to several. ASCII folds one to one, so its map is null, the identity.
-export function fold(text: string): Folded {
+export function foldWithMap(text: string): Folded {
   if (ascii.test(text)) {
     return { text: text.replace(/[\t\n]/g, " ").toLowerCase(), map: null };
   }
   let folded = "";
   const map: number[] = [];
-  for (let i = 0; i < text.length; ++i) {
-    const unit = text.charCodeAt(i);
-    const pair =
-      unit >= 0xd800 &&
-      unit <= 0xdbff &&
-      i + 1 < text.length &&
-      text.charCodeAt(i + 1) >= 0xdc00 &&
-      text.charCodeAt(i + 1) <= 0xdfff;
-    const character = foldCharacter(pair ? text.substr(i, 2) : text[i]);
-    for (let j = 0; j < character.length; ++j) {
+  let i = 0;
+  for (const character of text) {
+    const each = foldCharacter(character);
+    for (let j = 0; j < each.length; ++j) {
       map.push(i);
     }
-    folded += character;
-    if (pair) {
-      ++i;
-    }
+    folded += each;
+    i += character.length;
   }
   map.push(text.length);
   return { text: folded, map };

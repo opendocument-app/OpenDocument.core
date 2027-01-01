@@ -1,22 +1,38 @@
 // Placing a stamp, selecting a placed one by a tap, and dragging it by its
 // handles.
 
-import type { AnnotationColor } from "../../page-api";
-import { extentOf } from "./geometry.ts";
-import { frameSize, toBox, toShown, unturn } from "./page-boxes.ts";
+import type { AnnotationColor } from "../../../page-api";
+import { extentOf } from "../geometry.ts";
+import { frameSize, pointUnturned } from "../page-boxes.ts";
 import { inkPath } from "./paths.ts";
 import { adjusted, adjustment, placement } from "./stamp-shape.ts";
-import type { Entry, PendingInk, Point, SavedMark } from "./types.ts";
-import { Part } from "../lifecycle.ts";
-import type { Annotations } from "./annotations.ts";
+import type {
+  Entry,
+  PendingInk,
+  Point,
+  SavedInk,
+  SavedMark,
+} from "../types.ts";
+import { Part } from "../../lifecycle.ts";
+import type { Annotations } from "../annotations.ts";
+
+interface Adjusting {
+  mark: PendingInk | SavedInk;
+  /// Where the drag has them, null before it moves.
+  strokes: number[][] | null;
+  page: HTMLElement;
+  /// The one held, null for the stamp itself.
+  corner: string | null;
+  from: Point;
+}
 
 export class Stamps extends Part<Annotations> {
   private get history() {
     return this.owner.history;
   }
 
-  private get live() {
-    return this.owner.live;
+  private get gesture() {
+    return this.owner.gesture;
   }
 
   private get pageBoxes() {
@@ -35,7 +51,7 @@ export class Stamps extends Part<Annotations> {
     return this.owner.tools.stamp!.strokes.map((s) => {
       const out: number[] = [];
       for (let i = 0; i < s.length; i += 2) {
-        const p = unturn(page, [
+        const p = pointUnturned(page, [
           at.x + s[i] * at.scale,
           at.y + s[i + 1] * at.scale,
         ]);
@@ -45,21 +61,8 @@ export class Stamps extends Part<Annotations> {
     });
   }
 
-  startStamp(event: PointerEvent) {
-    const scale = this.pageBoxes.layoutScale(this.pageBoxes.shownPage());
-    const page = this.pageBoxes.pageAt(
-      event.clientX * scale,
-      event.clientY * scale,
-    );
-    if (!page) {
-      return;
-    }
-    event.preventDefault();
-    if (this.live.placing) {
-      // its pointerup was lost
-      this.history.add(this.live.placing.annotation);
-    }
-    const from = toShown(page, event.clientX * scale, event.clientY * scale);
+  startStamp(page: HTMLElement, event: PointerEvent) {
+    const from = this.pageBoxes.pointOn(page, event, true);
     const annotation: PendingInk = {
       id: this.history.newId(),
       page: +page.getAttribute("data-odr-page")!,
@@ -69,47 +72,29 @@ export class Stamps extends Part<Annotations> {
       color: this.owner.tools.color.slice() as AnnotationColor,
       width: this.owner.tools.width,
     };
-    this.live.placing = {
-      annotation,
+    this.gesture.start({
       page,
-      from,
       pointer: event.pointerId,
-    };
-    this.live.node = this.owner.overlay.draw(annotation);
-    page.setPointerCapture(event.pointerId);
-  }
-
-  moveStamp(event: PointerEvent) {
-    const placing = this.live.placing!;
-    const scale = this.pageBoxes.layoutScale(placing.page);
-    const to = toShown(
-      placing.page,
-      event.clientX * scale,
-      event.clientY * scale,
-    );
-    placing.annotation.strokes = this.stampStrokes(
-      placing.page,
-      placing.from,
-      to,
-    );
-    this.live.data = inkPath(placing.annotation.strokes);
-    this.live.scheduleFlush();
+      node: () => this.owner.overlay.draw(annotation),
+      move: (move) => {
+        const to = this.pageBoxes.pointOn(page, move, true);
+        annotation.strokes = this.stampStrokes(page, from, to);
+        this.gesture.data = inkPath(annotation.strokes);
+        this.gesture.scheduleFlush();
+      },
+      end: (up) => this.endStamp(annotation, up),
+      lost: () => this.history.add(annotation),
+    });
   }
 
   /// A cancelled gesture places nothing and keeps what redo would bring back;
   /// a placed stamp disarms the tool.
-  endStamp(event: PointerEvent) {
-    const annotation = this.live.placing!.annotation;
-    if (event.type === "pointerup") {
-      this.moveStamp(event);
-      this.live.flushStroke();
-    }
-    this.live.placing = null;
-    this.live.node = null;
-    if (event.type !== "pointerup") {
-      this.owner.redraw.redraw();
+  private endStamp(annotation: PendingInk, up: boolean) {
+    if (!up) {
+      this.owner.overlay.redraw();
       return;
     }
+    this.gesture.flush();
     this.history.add(annotation);
     // first, since a host may arm another tool as it hears of this one going
     this.owner.handles.select(annotation.id);
@@ -119,12 +104,8 @@ export class Stamps extends Part<Annotations> {
 
   /// Selects the topmost stamp a tap is on, or none.
   selectAt(event: PointerEvent) {
-    const scale = this.pageBoxes.layoutScale(this.pageBoxes.shownPage());
-    const page = this.pageBoxes.pageAt(
-      event.clientX * scale,
-      event.clientY * scale,
-    );
-    const p = page && toBox(page, event.clientX * scale, event.clientY * scale);
+    const page = this.pageBoxes.pageUnder(event);
+    const p = page && this.pageBoxes.pointOn(page, event);
     const marks: (SavedMark | Entry)[] = page
       ? [...this.owner.overlay.savedMarks(page), ...this.history.pending]
       : [];
@@ -155,63 +136,59 @@ export class Stamps extends Part<Annotations> {
     }
     const mark = this.owner.handles.selectedMark()!;
     const page = this.pageBoxes.pageOf(mark.page)!;
-    const scale = this.pageBoxes.layoutScale(page);
     event.preventDefault();
-    this.live.adjusting = {
+    const adjusting: Adjusting = {
       mark,
       strokes: null,
       page,
-      pointer: event.pointerId,
       corner: (event.target as Element).getAttribute("data-odr-corner"),
-      from: toBox(page, event.clientX * scale, event.clientY * scale),
+      from: this.pageBoxes.pointOn(page, event),
     };
-    this.live.node = this.owner.overlay.nodeOf(mark);
-    page.setPointerCapture(event.pointerId);
+    this.gesture.start({
+      page,
+      pointer: event.pointerId,
+      node: () =>
+        mark.saved && adjusting.strokes !== null
+          ? this.owner.overlay.drawInPlace(page, mark)
+          : this.owner.overlay.nodeOf(mark),
+      move: (move) => this.adjust(adjusting, move),
+      end: (up) => this.endAdjusting(adjusting, up),
+    });
     return true;
   }
 
   /// Moves the stamp with the pointer, or sizes it from the corner opposite
   /// the one held.
-  adjust(event: PointerEvent) {
-    const adjusting = this.live.adjusting!;
-    const scale = this.pageBoxes.layoutScale(adjusting.page);
-    const p = toBox(
-      adjusting.page,
-      event.clientX * scale,
-      event.clientY * scale,
-    );
+  private adjust(adjusting: Adjusting, event: PointerEvent) {
+    const mark = adjusting.mark;
+    const p = this.pageBoxes.pointOn(adjusting.page, event);
     const size = frameSize(adjusting.page).map((length) => length * 0.75);
-    const box = extentOf(adjusting.mark.strokes);
+    const box = extentOf(mark.strokes);
     const by = [p[0] - adjusting.from[0], p[1] - adjusting.from[1]];
-    if (adjusting.strokes === null && by[0] === 0 && by[1] === 0) {
+    const first = adjusting.strokes === null;
+    if (first && by[0] === 0 && by[1] === 0) {
       return;
     }
     const change = adjustment(box, size, by, adjusting.corner);
     if (change === null) {
       return;
     }
-    if (adjusting.strokes === null && adjusting.mark.saved) {
-      this.live.node = this.owner.overlay.drawInPlace(adjusting.mark);
+    if (first && mark.saved) {
+      this.gesture.node = this.owner.overlay.drawInPlace(adjusting.page, mark);
     }
-    adjusting.strokes = adjusted(adjusting.mark.strokes, change);
-    this.live.data = inkPath(adjusting.strokes);
-    this.live.scheduleFlush();
+    adjusting.strokes = adjusted(mark.strokes, change);
+    this.gesture.data = inkPath(adjusting.strokes);
+    this.gesture.scheduleFlush();
     if (this.owner.handles.grips) {
       this.owner.handles.placeHandles(adjusting.page, adjusting.strokes);
     }
   }
 
   /// One drag is one step of the history; a cancelled one is none.
-  endAdjusting(event: PointerEvent) {
-    if (event.type === "pointerup") {
-      this.adjust(event);
-    }
-    const adjusting = this.live.adjusting!;
+  private endAdjusting(adjusting: Adjusting, up: boolean) {
     const mark = adjusting.mark;
     const strokes = adjusting.strokes;
-    this.live.adjusting = null;
-    this.live.node = null;
-    if (event.type === "pointerup" && strokes !== null) {
+    if (up && strokes !== null) {
       const moved = { ...mark, strokes } as PendingInk;
       if (mark.saved) {
         delete moved.saved;
@@ -226,7 +203,6 @@ export class Stamps extends Part<Annotations> {
         );
       }
     }
-    this.owner.redraw.redraw();
-    this.owner.events.changed();
+    this.owner.refresh();
   }
 }

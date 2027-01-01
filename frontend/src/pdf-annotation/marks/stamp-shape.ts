@@ -1,7 +1,7 @@
 // The strokes of a stamp: where it goes and how a drag of it changes them.
 
-import { extentOf } from "./geometry.ts";
-import type { Box, Point, Size, StampShape } from "./types.ts";
+import { extentOf } from "../geometry.ts";
+import type { Box, Point, Size, StampShape } from "../types.ts";
 
 interface Placement {
   x: number;

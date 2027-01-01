@@ -2,7 +2,7 @@
 
 import { typingIn } from "../dom.ts";
 import type { Boundary } from "../odr.ts";
-import type { PartPiece, Spoken } from "./parts.ts";
+import type { UtterancePiece, Utterance } from "./utterances.ts";
 import { Part } from "../lifecycle.ts";
 import type { Stop } from "../lifecycle.ts";
 import type { Port } from "../port.ts";
@@ -16,7 +16,7 @@ interface PlacedRect {
 // the reader's own scroll wins over following the voice for this long
 const SCROLLED_AWAY = 5000;
 
-function cellOf(utterance: Spoken) {
+function cellOf(utterance: Utterance) {
   const owner = utterance.block.owners[0];
   return owner !== null && owner.closest(".odr-sheet") !== null
     ? owner.closest("td")
@@ -73,7 +73,7 @@ export class Painting extends Part<ReadAloud> {
     return point === null ? null : view.viewPoint(point);
   }
 
-  private edge(piece: PartPiece, at: number) {
+  private edge(piece: UtterancePiece, at: number) {
     const node = piece.node!;
     if (node.nodeType === Node.TEXT_NODE) {
       return this.shown(node, piece.offset + at - piece.begin);
@@ -86,7 +86,7 @@ export class Painting extends Part<ReadAloud> {
   /// The DOM ranges `[begin, end)` of @p utterance covers, as shown: one
   /// for each node it came from, so what lies between, a list's marker or
   /// the space between two lines, is not painted.
-  rangesOf(utterance: Spoken, begin: number, end: number) {
+  rangesOf(utterance: Utterance, begin: number, end: number) {
     const ranges: Range[] = [];
     utterance.pieces.forEach((piece) => {
       if (

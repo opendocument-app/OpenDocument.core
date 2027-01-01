@@ -2,8 +2,8 @@
 
 import type { WalkerOptions } from "../odr.ts";
 import { append, blockOf, hidden, textOf, walker } from "../text-blocks.ts";
-import { LIMIT, part, SENTENCE_END } from "./parts.ts";
-import type { Spoken, ReadBlock } from "./parts.ts";
+import { LIMIT, utteranceFrom, SENTENCE_END } from "./utterances.ts";
+import type { Utterance, ReadBlock } from "./utterances.ts";
 import { Part } from "../lifecycle.ts";
 import type { ReadAloud } from "./read-aloud.ts";
 
@@ -127,10 +127,8 @@ function resume(root: Element, block: ReadBlock) {
 
 export class Blocks extends Part<ReadAloud> {
   private loadChunk(chunk: Element): Promise<void> {
-    if (
-      this.api.chunks === undefined ||
-      typeof this.api.chunks.load !== "function"
-    ) {
+    const chunks = this.parts.chunks;
+    if (chunks === undefined) {
       return Promise.resolve();
     }
     return new Promise<void>((resolve) => {
@@ -139,7 +137,7 @@ export class Blocks extends Part<ReadAloud> {
         timer();
         resolve();
       }
-      this.api.chunks.load(chunk).then(finished, finished);
+      chunks.load(chunk).then(finished, finished);
     });
   }
 
@@ -316,10 +314,10 @@ export class Blocks extends Part<ReadAloud> {
   }
 
   /// The utterance after @p utterance, null at the end.
-  after(root: Element, utterance: Spoken): Promise<Spoken | null> {
+  after(root: Element, utterance: Utterance): Promise<Utterance | null> {
     const block = utterance.block;
     if (block.text.slice(utterance.to).trim() !== "") {
-      return Promise.resolve(part(block, utterance.to));
+      return Promise.resolve(utteranceFrom(block, utterance.to));
     }
     const from = resume(root, block);
     if (from === undefined) {
@@ -327,6 +325,6 @@ export class Blocks extends Part<ReadAloud> {
     }
     return this.blockAfter(root, from)
       .then((next) => this.grow(root, next))
-      .then((next) => (next === null ? null : part(next, 0)));
+      .then((next) => (next === null ? null : utteranceFrom(next, 0)));
   }
 }

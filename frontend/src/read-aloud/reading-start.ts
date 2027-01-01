@@ -64,7 +64,7 @@ function shows(rect: DOMRect, port: Shown) {
   );
 }
 
-export class Place extends Part<ReadAloud> {
+export class ReadingStart extends Part<ReadAloud> {
   /// What is read: the sheet shown, of a workbook; the source of a
   /// paginated view, which holds all of the text and never changes for a
   /// relayout; else the page.

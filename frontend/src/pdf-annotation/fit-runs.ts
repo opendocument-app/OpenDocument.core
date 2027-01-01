@@ -58,7 +58,7 @@ export class FitRuns extends Part<Annotations> {
     }
   }
 
-  startFitRuns() {
+  start() {
     if (CSS.supports("text-justify", "inter-character")) {
       return;
     }

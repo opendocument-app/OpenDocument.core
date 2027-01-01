@@ -5,6 +5,11 @@ import { Part } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
 export class ChunkCalls extends Part<Viewport> {
+  private readonly load = (element: Element): Promise<void> => {
+    const chunk = element.closest(".odr-chunk");
+    return chunk === null ? Promise.resolve() : this.owner.chunks.load(chunk);
+  };
+
   start() {
     // `window.odr` has what the chunk scripts call there already
     const given = this.api.chunks;
@@ -33,14 +38,7 @@ export class ChunkCalls extends Part<Viewport> {
           },
         );
       },
-      // Loads the chunk @p element is, or is in, without showing it. Resolves
-      // once its script has filled it, at once where there is nothing to load.
-      load: (element: Element) => {
-        const chunk = element.closest(".odr-chunk");
-        return chunk === null
-          ? Promise.resolve()
-          : this.owner.chunks.load(chunk);
-      },
+      load: this.load,
     };
     this.parts.chunkScripts = {
       // Puts the content of chunk @p index in, which its script states.
@@ -64,6 +62,7 @@ export class ChunkCalls extends Part<Viewport> {
         this.owner.seeker.interrupted();
         this.owner.turns.showElement(element);
       },
+      load: this.load,
       pending: this.owner.texts.pendingChunks,
       observe: this.owner.chunks.observe,
     };

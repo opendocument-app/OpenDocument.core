@@ -2,15 +2,16 @@
 
 import type { BlankPage, KeptPage } from "../../page-api";
 import { named } from "../indices.ts";
-import { isOwn } from "./arrangement.ts";
+import { isOwn } from "./pages/arrangement.ts";
 import { isPageOp } from "./history.ts";
 import { toUserSpace } from "./page-boxes.ts";
 import type { Erasure, PendingMark } from "./types.ts";
 import { Part } from "../lifecycle.ts";
 import type { Annotations } from "./annotations.ts";
 
-/// What `PdfFile::annotate` reads.
+/// What `PdfFile::annotate` reads, in pdf user space.
 interface Annotated {
+  /// 2 with `pages`, 3 with pages of other pdfs among them.
   version: number;
   annotations: object[];
   pages?: (KeptPage | BlankPage)[];

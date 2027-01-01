@@ -1,13 +1,12 @@
 // The document's pages, laid out as the page ops arrange them.
 
 import { arranged, changes, takesLast } from "./arrangement.ts";
-import { quarterTurns } from "./geometry.ts";
-import { isPageOp } from "./history.ts";
-import { turnBox } from "./overlay.ts";
-import { frameOf, sizeOf, turnOf } from "./page-boxes.ts";
-import type { PageChange, Slot } from "./types.ts";
-import { Part } from "../lifecycle.ts";
-import type { Annotations } from "./annotations.ts";
+import { quarterTurns } from "../geometry.ts";
+import { isPageOp } from "../history.ts";
+import { frameOf, sizeOf, turnBox, turnOf } from "../page-boxes.ts";
+import type { PageChange, Slot } from "../types.ts";
+import { Part } from "../../lifecycle.ts";
+import type { Annotations } from "../annotations.ts";
 
 interface SourcePage {
   page: number;
@@ -236,8 +235,7 @@ export class PageLayout extends Part<Annotations> {
         type: "page" as const,
       }),
     );
-    this.owner.redraw.redraw();
-    this.owner.events.changed();
+    this.owner.refresh();
     return true;
   }
 }

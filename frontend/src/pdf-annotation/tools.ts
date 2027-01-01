@@ -9,7 +9,7 @@ import type {
   Stamp,
 } from "../../page-api";
 import { copyArrays } from "./copy.ts";
-import { stampOf } from "./stamp-shape.ts";
+import { stampOf } from "./marks/stamp-shape.ts";
 import type { StampShape } from "./types.ts";
 import { Part } from "../lifecycle.ts";
 import type { Annotations } from "./annotations.ts";
@@ -58,7 +58,6 @@ export class Tools extends Part<Annotations> {
   // what `setStamp` holds: strokes moved to the origin, and their extent
   stamp: StampShape | null = null;
 
-  /// Gesture policy, the viewer's to set. `inkPointerTypes` null takes any.
   readonly options: AnnotationOptions = {
     markOnSelection:
       this.context.root.getAttribute(
@@ -67,9 +66,7 @@ export class Tools extends Part<Annotations> {
     inkPointerTypes: null,
     touchAction: "none",
     overscrollBehavior: "contain",
-    /// How wide the eraser reaches, in points.
     eraserWidth: 12,
-    /// The width in points a stamp takes where a tap places it.
     stampWidth: 144,
   };
 

@@ -1,11 +1,11 @@
 // The drawing of the marks over a page, and the marks the file has.
 
-import { turnTransform } from "./geometry.ts";
-import { frameOf, frameSize, turnOf } from "./page-boxes.ts";
+import { isMark } from "../history.ts";
+import { frameOf, frameSize, turnBox, turnOf } from "../page-boxes.ts";
 import { barPath, css, inkPath } from "./paths.ts";
-import type { PendingMark, SavedInk, SavedMark } from "./types.ts";
-import { Part } from "../lifecycle.ts";
-import type { Annotations } from "./annotations.ts";
+import type { PendingMark, SavedInk, SavedMark } from "../types.ts";
+import { Part } from "../../lifecycle.ts";
+import type { Annotations } from "../annotations.ts";
 
 const SVG = "http://www.w3.org/2000/svg";
 
@@ -30,21 +30,26 @@ function overlay(page: HTMLElement, multiply: boolean): SVGSVGElement {
   return svg;
 }
 
-/// Turns @p element, @p width by @p height, about the corner of its page.
-export function turnBox(
-  element: HTMLElement | SVGElement,
-  q: number,
-  width: string,
-  height: string,
-) {
-  const style = element.style;
-  style.width = q === 0 ? "" : width;
-  style.height = q === 0 ? "" : height;
-  style.transformOrigin = q === 0 ? "" : "0 0";
-  style.transform = turnTransform(q, width, height);
-}
-
 export class Overlay extends Part<Annotations> {
+  /// Draws all there is anew.
+  readonly redraw = () => {
+    this.owner.pageLayout.layOut();
+    this.showSaved();
+    this.owner.pageBoxes.pages().forEach((page) => {
+      frameOf(page)
+        .querySelectorAll(":scope > svg.an")
+        .forEach((svg) => {
+          svg.textContent = "";
+        });
+    });
+    this.owner.history.pending.filter(isMark).forEach(this.draw);
+    // this throws away the node a gesture draws into
+    const gesture = this.owner.gesture;
+    gesture.node = gesture.held?.node() ?? null;
+    this.owner.addedPages.mirror();
+    this.owner.handles.drawHandles();
+  };
+
   readonly draw = (
     annotation: PendingMark | SavedInk,
   ): SVGPathElement | null => {
@@ -98,7 +103,7 @@ export class Overlay extends Part<Annotations> {
     }).filter((mark) => !this.owner.history.isErased(mark.page, mark.saved));
   }
 
-  showSaved() {
+  private showSaved() {
     // a page that cannot be placed on has no index
     const nodes = this.context.findAll<HTMLElement | SVGElement>(
       "[data-odr-page] [data-odr-mark]",
@@ -114,8 +119,9 @@ export class Overlay extends Part<Annotations> {
   }
 
   /// Hides the file's own drawing of @p mark for one that can follow a drag.
-  drawInPlace(mark: SavedInk): SVGPathElement | null {
-    this.owner.live.adjusting!.page.querySelector<HTMLElement | SVGElement>(
+  /// @p page may have left the document since the drag began.
+  drawInPlace(page: HTMLElement, mark: SavedInk): SVGPathElement | null {
+    page.querySelector<HTMLElement | SVGElement>(
       `[data-odr-saved="${mark.saved}"]`,
     )!.style.display = "none";
     return this.draw(mark);

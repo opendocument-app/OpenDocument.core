@@ -1,6 +1,6 @@
 // The pages on screen, and points on them.
 
-import { unturned } from "./geometry.ts";
+import { turnTransform, unturned } from "./geometry.ts";
 import type { Point, Size } from "./types.ts";
 import { Part } from "../lifecycle.ts";
 import type { Annotations } from "./annotations.ts";
@@ -25,6 +25,20 @@ export function turnOf(page: HTMLElement): number {
   return Number(page.getAttribute("data-odr-turn")) || 0;
 }
 
+/// Turns @p element, @p width by @p height, about the corner of its page.
+export function turnBox(
+  element: HTMLElement | SVGElement,
+  q: number,
+  width: string,
+  height: string,
+) {
+  const style = element.style;
+  style.width = q === 0 ? "" : width;
+  style.height = q === 0 ? "" : height;
+  style.transformOrigin = q === 0 ? "" : "0 0";
+  style.transform = turnTransform(q, width, height);
+}
+
 /// The size of a page's content before any turn.
 export function frameSize(page: HTMLElement): Size {
   const frame = frameOf(page);
@@ -47,13 +61,13 @@ export function toShown(page: HTMLElement, x: number, y: number): Point {
 
 /// Page-box points of the page as shown to those of the page as rendered
 /// (y-down, the unit the overlay draws in), undoing a turn made here.
-export function unturn(page: HTMLElement, p: Point): Point {
+export function pointUnturned(page: HTMLElement, p: Point): Point {
   const size = frameSize(page);
   return unturned(p, turnOf(page), size[0] * 0.75, size[1] * 0.75);
 }
 
 export function toBox(page: HTMLElement, x: number, y: number): Point {
-  return unturn(page, toShown(page, x, y));
+  return pointUnturned(page, toShown(page, x, y));
 }
 
 /// Page-box points to pdf user space, through the page's own inverse.
@@ -86,9 +100,21 @@ export class PageBoxes extends Part<Annotations> {
     );
   }
 
-  /// Any page that shows, for `layoutScale`.
-  shownPage(): HTMLElement | undefined {
-    return this.pages().find((page) => page.offsetWidth > 0);
+  /// The page @p event is on, null beside every page.
+  pageUnder(event: PointerEvent): HTMLElement | null {
+    // any page that shows has the scale of all
+    const scale = this.layoutScale(
+      this.pages().find((page) => page.offsetWidth > 0),
+    );
+    return this.pageAt(event.clientX * scale, event.clientY * scale);
+  }
+
+  /// Where @p event is on @p page as rendered, or as @p shown.
+  pointOn(page: HTMLElement, event: PointerEvent, shown = false): Point {
+    const scale = this.layoutScale(page);
+    const x = event.clientX * scale;
+    const y = event.clientY * scale;
+    return shown ? toShown(page, x, y) : toBox(page, x, y);
   }
 
   /// What an event's point is scaled by to reach the space the rects report,
