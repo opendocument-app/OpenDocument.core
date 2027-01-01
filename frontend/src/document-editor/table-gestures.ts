@@ -5,29 +5,15 @@ import type {
   InsertTableRequest,
 } from "../../page-api";
 import { besideRuns, isCollapsed, leadsNothing } from "./caret.ts";
-import type { Span } from "./caret.ts";
 import { listOf } from "./lists.ts";
 import { runsOf } from "./model.ts";
-import { deleteCellsAt, tableGrid } from "./tables.ts";
+import { cellAt, deleteCellsAt, tableGrid } from "./tables.ts";
 import { isCount } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
 // the most rows and columns a table takes
 const MOST = { row: 1000, column: 63 };
-
-/// The cell @p at starts in and its table; null outside a table whose rows and
-/// columns can change, as on a slide.
-export function cellAt(at: Span | null) {
-  const cell = at?.start.paragraph?.closest("td") ?? null;
-  const table = cell?.closest("table") ?? null;
-  return cell === null ||
-    table === null ||
-    !table.hasAttribute("data-odr-id") ||
-    table.closest("[data-odr-page]") !== null
-    ? null
-    : { cell, table };
-}
 
 export class TableGestures extends Part<DocumentEditor> {
   /// A table of @p request `{rows, columns}` (2 by 2) at the caret, as Word
@@ -194,7 +180,7 @@ export class TableGestures extends Part<DocumentEditor> {
       return;
     }
     this.owner.composition.finishComposition();
-    this.owner.model.withView(() => {
+    this.owner.history.withView(() => {
       this.owner.edits.restore(
         besideRuns(next.querySelector<HTMLElement>("x-p")!),
       );

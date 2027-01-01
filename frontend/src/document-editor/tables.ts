@@ -3,6 +3,7 @@
 import type { Op } from "../odr.ts";
 import type { ElementId } from "../../page-api";
 import { idOf } from "./model.ts";
+import type { Span } from "./model.ts";
 import type { ElementStep, NodePlace, Step } from "./steps.ts";
 import { FIRST_LINE } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
@@ -13,6 +14,19 @@ interface TableSlot {
   cell: HTMLTableCellElement;
   row: number;
   column: number;
+}
+
+/// The cell @p at starts in and its table; null outside a table whose rows and
+/// columns can change, as on a slide.
+export function cellAt(at: Span | null) {
+  const cell = at?.start.paragraph?.closest("td") ?? null;
+  const table = cell?.closest("table") ?? null;
+  return cell === null ||
+    table === null ||
+    !table.hasAttribute("data-odr-id") ||
+    table.closest("[data-odr-page]") !== null
+    ? null
+    : { cell, table };
 }
 
 /// The `col` of each column of @p table.

@@ -9,8 +9,8 @@ import {
   holdsContent,
   paragraphsAt,
 } from "./caret.ts";
-import type { Span } from "./caret.ts";
 import { runsOf } from "./model.ts";
+import type { Span } from "./model.ts";
 import { insertedBeside } from "./steps.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";

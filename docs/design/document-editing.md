@@ -18,29 +18,38 @@ frames and comments are in [object editing](object-editing.md).
 
 ## The parts
 
-| Part | Holds |
-|---|---|
-| `model`, `caret` | runs, paragraphs, pages and their ids; the caret and the selection as places in runs |
-| `steps`, `run-steps` | what a step is, `{ops, apply, revert}`; the steps on runs, their text and line breaks |
-| `paragraphs`, `styles`, `tables`, `pictures`, `comments`, `slides`, `strokes`, `frames` | the steps on each; from `pictures` on also the gestures |
-| `lists`, `numbering` | what is in a list, its labels and numbers |
-| `list-changes`, `list-gestures` | the steps on lists; making one and moving in one |
-| `removed` | what the page took away, which a restore puts back |
-| `edits`, `deleting` | a range replaced, a split, an object at the caret; what a delete key takes |
-| `input`, `composition`, `reverted-edit`, `keys` | typing; what the browser writes itself; what it writes and we take back; Escape and Tab |
-| `pasting`, `clipboard-html`, `image-size` | a paste; reading the HTML of a clipboard, and how large a picture in it is |
-| `format`, `marks` | the style of the selection; marks on a range, and the one that waits at the caret |
-| `table-gestures`, `object-gestures` | inserting and removing tables, rows and columns; what such gestures share |
-| `history`, `inverse`, `coalesce` | the log and undo; what takes an op back; what a save carries |
-| `remote`, `presence` | the edits of others; the selections of others and the page's own |
-| `values`, `frame-geometry` | CSS lengths and colours; the box of a dragged frame |
-| `document-editor` | owns the parts, adds the listeners and attaches to `odr.editing` |
+In layers, from the bottom up:
 
-They import from one another, cycles among them included: nothing of another
-part is called while the modules load. In a part that has gestures too, what
-only builds a step is named `…Step`. `numbering`, `inverse`, `coalesce`,
-`values` and `frame-geometry` touch no page, and `frontend/test` runs them on
-Node. `index` makes no editor on a page that holds nothing to edit.
+| Layer | Part | Holds |
+|---|---|---|
+| values | `values`, `frame-geometry` | CSS lengths and colours; the box of a dragged frame |
+| | `numbering`, `coalesce`, `image-size` | the numbers of a list; what a save carries; how large a picture file is |
+| model | `model`, `caret` | runs, paragraphs, pages, their ids and the places in them; the caret and the selection as such places |
+| | `step-selection`, `empty-frames` | the selection undo goes back to; the marks of empty frames |
+| steps | `steps`, `run-steps` | what a step is, `{ops, apply, revert}`; the steps on runs, their text and line breaks |
+| | `styles`, `lists`, `paragraphs`, `tables`, `list-changes` | reading each and the steps on it |
+| | `removed` | what the page took away, which a restore puts back |
+| log | `history` | the log, undo and redo; `withView`, which an edit runs in |
+| | `session/inverse`, `session/sending` | what takes an op back; what the session gets of the page's own edits |
+| text | `edits`, `deleting` | a range replaced, a split, an object at the caret; what a delete key takes |
+| | `marks`, `format`, `list-gestures` | marks on a range, and the one that waits at the caret; the style of the selection; moving in a list |
+| | `composition` | what the browser writes itself |
+| objects | `object-gestures`, `table-gestures` | what such gestures share; inserting and removing tables, rows and columns |
+| | `frames`, `comments`, `pictures`, `slides`, `strokes` | the steps on each, and the gestures |
+| input | `input`, `reverted-edit`, `keys` | typing; what the browser writes and we take back; Escape and Tab |
+| | `pasting`, `clipboard-html` | a paste; reading the HTML of a clipboard |
+| session | `session/remote`, `session/restore`, `session/presence` | the edits of others; putting back what the page took away; the selections of others and the page's own |
+| editor | `document-editor` | owns the parts, adds the listeners and attaches to `odr.editing` |
+
+A part uses only what is below it, by an import or through `owner`, and within
+a layer only what comes before it. `frontend/test/document-editor-layers.test.ts`
+has the full order and checks it. Where a part below has to call one above,
+`document-editor` hands it a function, as `sending` gets `applyRemote`.
+
+How typing works can be read without `session/`. In a part that has gestures
+too, what only builds a step is named `…Step`. The layer `values` and
+`session/inverse` touch no page, and `frontend/test` runs them on Node. `index`
+makes no editor on a page that holds nothing to edit.
 
 ## Text
 

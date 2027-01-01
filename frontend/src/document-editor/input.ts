@@ -1,15 +1,30 @@
 // What the reader types, deletes and pastes, turned into steps.
 
 import { elementOf } from "../dom.ts";
-import type { EditRefusedReason } from "../../page-api";
-import { besideRuns, gapOf, holdsContent, isCollapsed } from "./caret.ts";
-import type { Place, Span } from "./caret.ts";
+import type { EditRefusedReason, ListType } from "../../page-api";
+import {
+  besideRuns,
+  caretSpan,
+  gapOf,
+  holdsContent,
+  isCollapsed,
+  startOf,
+} from "./caret.ts";
 import { extending } from "./deleting.ts";
 import { aligning, toggling } from "./format.ts";
 import { isBare, listOf } from "./lists.ts";
 import { runsOf } from "./model.ts";
+import type { Place, Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
+
+// a marker that a space typed after it, at a paragraph's start, makes a list
+const listMarkers: Record<string, ListType> = {
+  "-": "unordered",
+  "*": "unordered",
+  "1.": "ordered",
+  "1)": "ordered",
+};
 
 function empty() {
   return "";
@@ -90,7 +105,7 @@ export class Input extends Part<DocumentEditor> {
 
   /// Does what @p event, which can be cancelled, asks for.
   private edit(event: InputEvent, at?: Span | null) {
-    this.model.withView(() => {
+    this.owner.history.withView(() => {
       this.beforeInput(event, at);
     });
     if (event.defaultPrevented) {
@@ -294,9 +309,7 @@ export class Input extends Part<DocumentEditor> {
     }
     const caret = this.typeOver(covering, typed, at);
     const listed =
-      caret !== null && type === "insertText"
-        ? this.owner.listGestures.listShortcut(caret)
-        : null;
+      caret !== null && type === "insertText" ? this.listShortcut(caret) : null;
     return this.land(listed ?? caret);
   }
 
@@ -317,6 +330,45 @@ export class Input extends Part<DocumentEditor> {
       return caret;
     }
     return this.owner.marks.applyPending(caret, typed);
+  }
+
+  /// Makes the paragraph a list item where @p caret follows a marker and the
+  /// space just typed after it, as markdown and Word do, and answers the
+  /// caret then; null where it does not. Undo brings the marker back.
+  private listShortcut(caret: Place): Place | null {
+    const paragraph = caret.paragraph;
+    if (
+      caret.run === null ||
+      listOf(paragraph) !== null ||
+      runsOf(paragraph)[0] !== caret.run ||
+      !this.context.takesKeys("shortcuts") ||
+      !this.model.offers("data-odr-formats", "list") ||
+      this.api.editing.scope() === "paragraph"
+    ) {
+      return null;
+    }
+    const typed = caret.run.textContent.slice(0, caret.offset);
+    const type = listMarkers[typed.slice(0, -1)];
+    const at = caretSpan(caret);
+    const first = this.owner.history.done.length;
+    if (
+      !typed.endsWith(" ") ||
+      type === undefined ||
+      this.owner.listGestures.listTargets([paragraph], { list: type }, at) ===
+        null ||
+      !this.owner.format.format({ list: type }, at)
+    ) {
+      return null;
+    }
+    // in the gesture `format` opened, so one undo takes both back
+    this.owner.history.done[first].selectionBefore = {
+      anchor: caret,
+      focus: caret,
+    };
+    return this.edits.replaceRange(
+      { start: startOf(caret.run), end: caret },
+      "",
+    );
   }
 
   listenToInput() {

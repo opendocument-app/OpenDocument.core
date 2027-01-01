@@ -96,7 +96,9 @@ class Pointer extends Part<PdfAnnotation> {
 
 - One class for each piece of state with its own rules (a history, a selection,
   a zoom), not one for each bundle.
-- What holds no state stays a function, and takes what it reads as arguments.
+- What needs the document or another `Part` is a `Part` too, with state or
+  without: it reaches them through `context` and `owner`.
+- What needs only its arguments is a function.
 - Module level keeps constants, those functions, and the wasm module, which is
   loaded once for the window.
 

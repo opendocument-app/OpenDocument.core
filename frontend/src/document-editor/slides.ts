@@ -228,7 +228,7 @@ export class Slides extends Part<DocumentEditor> {
       apply: () => {
         page.insertBefore(
           frame,
-          given === undefined ? null : this.owner.history.unordered(page),
+          given === undefined ? null : this.owner.sending.unordered(page),
         );
       },
       revert() {

@@ -7,33 +7,45 @@
 // the ids that name them.
 
 import { elementOf } from "../dom.ts";
-import type { Boundary, SourceSelection } from "../odr.ts";
 import type { EditRefusedReason, ElementId } from "../../page-api";
-import { placeOf, pointIn } from "./caret.ts";
-import type { Place, Span } from "./caret.ts";
 import { pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
-/// A selection between places of the document's own elements.
-interface PlaceSelection {
-  anchor: Place;
-  focus: Place;
+/// A run and the paragraph it is in; without a run, the paragraph's edge.
+export interface Edge {
+  run: HTMLElement | null;
+  paragraph: HTMLElement;
 }
 
-/// The selection a step goes back to, as the view or `plainView` took it.
-export type StepSelection = SourceSelection | PlaceSelection;
-
-/// What an edit asks of the view, or of `plainView` without one.
-export interface SelectionView {
-  begin(): void;
-  end(): void;
-  capture(): StepSelection | null;
-  restore(selection?: StepSelection | null): void;
+export interface RunEdge extends Edge {
+  run: HTMLElement;
 }
 
-function sourcePointOf(place: Place) {
-  return { element: place.run ?? place.paragraph, offset: place.offset };
+/// A place in a run: an offset into its text.
+export interface RunPlace extends RunEdge {
+  offset: number;
+  after?: undefined;
+}
+
+/// A place in a paragraph and in none of its runs.
+interface ParagraphPlace extends Edge {
+  run: null;
+  offset: number;
+  /// What an edit put in, right after which the caret goes.
+  after?: HTMLElement;
+}
+
+export type Place = RunPlace | ParagraphPlace;
+
+/// What an edit covers.
+export interface Span {
+  start: Place;
+  end: Place;
+  /// Set where it is a paragraph boundary alone. See `paragraphBoundary`.
+  boundary?: true;
+  /// The line break or picture it takes, and nothing else.
+  object?: HTMLElement;
 }
 
 /// The id @p text spells: a number the render wrote, else a created id.
@@ -250,40 +262,6 @@ export function indentOf(paragraph: Element) {
 export class Model extends Part<DocumentEditor> {
   readonly root = this.context.root;
 
-  // gestures under way, and whether one changed the log: a host hears of a
-  // gesture once, as reading the log takes in all of it
-  private held = 0;
-  private unheard = false;
-
-  inGesture() {
-    return this.held > 0;
-  }
-
-  // the selection in the document's own elements, where no view projects them
-  readonly plainView: SelectionView = {
-    begin() {},
-    end() {},
-    capture: () => {
-      const at = this.context.selection();
-      if (at === null || at.anchorNode === null) {
-        return null;
-      }
-      const anchor = placeOf(at.anchorNode, at.anchorOffset, "start");
-      const focus = placeOf(at.focusNode!, at.focusOffset, "end");
-      return anchor && focus ? { anchor, focus } : null;
-    },
-    restore(at: PlaceSelection | null | undefined) {
-      if (!at) {
-        return;
-      }
-      const point = (place: Place): Boundary =>
-        place.run === null ? [place.paragraph, 0] : pointIn(place);
-      const a = point(at.anchor);
-      const f = point(at.focus);
-      window.getSelection()!.setBaseAndExtent(a[0], a[1], f[0], f[1]);
-    },
-  };
-
   // ---------------------------------------------------------------- address
 
   // ids for the elements this page creates, `<client>:<n>`; the render wrote
@@ -300,64 +278,6 @@ export class Model extends Part<DocumentEditor> {
 
   viewAdapter() {
     return this.parts.documentView?.active() ? this.parts.documentView : null;
-  }
-
-  withView<T>(action: () => T): T {
-    let view: SelectionView | null = this.viewAdapter();
-    view ??= this.plainView;
-    const before = view.capture();
-    const first = this.owner.history.done.length;
-    ++this.held;
-    view.begin();
-    try {
-      return action();
-    } finally {
-      if (this.held === 1) {
-        this.owner.lists.settle();
-      }
-      const after = view.capture();
-      for (let i = first; i < this.owner.history.done.length; ++i) {
-        if (!this.owner.history.done[i].selectionBefore) {
-          this.owner.history.done[i].selectionBefore = before;
-          this.owner.history.done[i].selectionAfter = after;
-        }
-      }
-      view.end();
-      --this.held;
-      if (this.held === 0 && this.unheard) {
-        this.logChanged();
-      }
-    }
-  }
-
-  logChanged() {
-    this.unheard = this.held > 0;
-    if (!this.unheard) {
-      this.parts.editing.changed();
-      this.owner.frames.markFrames(this.selectedPage());
-    }
-  }
-
-  /// Puts the selection back to @p at. The page may have been paginated or
-  /// not when it was taken, whatever it is now.
-  restoreSelection(at: StepSelection | null | undefined) {
-    if (!at) {
-      return;
-    }
-    if (!("run" in at.anchor)) {
-      this.parts.documentView!.restore(at as SourceSelection);
-      return;
-    }
-    const places = at as PlaceSelection;
-    const view = this.viewAdapter();
-    if (view) {
-      view.restore({
-        anchor: sourcePointOf(places.anchor),
-        focus: sourcePointOf(places.focus),
-      });
-    } else {
-      this.plainView.restore(places);
-    }
   }
 
   /// The page the selection starts in, or null.

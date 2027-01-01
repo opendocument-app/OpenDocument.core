@@ -1,7 +1,7 @@
 // An edit the browser writes although the editor does it: an old Chrome lets
 // no key be cancelled.
 
-import type { Span } from "./caret.ts";
+import type { Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 

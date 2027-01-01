@@ -58,7 +58,7 @@ export class PenStrokes extends Part<DocumentEditor> {
       this.owner.history.beginGesture();
       // one after the other, or an undo would put one ahead of a neighbour
       // still gone; the view may show others after the first
-      this.model.withView(() => {
+      this.owner.history.withView(() => {
         frames.map(this.model.modelOf).forEach((frame) => {
           this.owner.history.perform(this.owner.removed.removeElement(frame!));
         });
@@ -94,7 +94,7 @@ export class PenStrokes extends Part<DocumentEditor> {
       ops: [op],
       apply: () => {
         const own =
-          given === undefined ? null : this.owner.history.unordered(layer);
+          given === undefined ? null : this.owner.sending.unordered(layer);
         let next: Node | null = onPage ? own : layer.firstChild;
         // past the lines drawn before, to lie over them
         while (

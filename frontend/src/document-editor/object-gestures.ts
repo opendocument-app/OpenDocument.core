@@ -3,8 +3,8 @@
 
 import type { Refusal } from "../odr.ts";
 import { besideRuns, endOfText } from "./caret.ts";
-import type { Place } from "./caret.ts";
 import { paragraphOf } from "./model.ts";
+import type { Place } from "./model.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 

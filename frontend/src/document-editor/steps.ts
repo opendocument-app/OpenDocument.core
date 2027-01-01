@@ -2,8 +2,9 @@
 // goes on the wire, and the two halves of doing it and taking it back.
 
 import type { Op } from "../odr.ts";
+import type { ElementId } from "../../page-api";
 import { idOf, lineBoxOf, paragraphOf, refreshLineBox } from "./model.ts";
-import type { StepSelection } from "./model.ts";
+import type { StepSelection } from "./step-selection.ts";
 
 export interface Step {
   ops: Op[];
@@ -19,6 +20,12 @@ export interface Step {
 export interface ElementStep extends Step {
   element: HTMLElement;
 }
+
+// the run a merge's paragraph ended with, which its inverse splits after
+export const merges = new WeakMap<Op, ElementId | null>();
+// `setListStart`s that make a list continue another, whose style it takes
+// and which it may join; as in the core, no op takes that back
+export const continuations = new WeakSet<Op>();
 
 export type Undo = () => void;
 

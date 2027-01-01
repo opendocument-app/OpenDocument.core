@@ -20,6 +20,19 @@ export type TextKey =
   | "font"
   | "position";
 
+// the properties `setTextStyle` carries (`docs/design/document-editing.md`)
+export const properties: TextKey[] = [
+  "bold",
+  "italic",
+  "underline",
+  "strikethrough",
+  "highlight",
+  "color",
+  "size",
+  "font",
+  "position",
+];
+
 /// The `style` of a `setTextStyle`.
 export type TextStyle = Pick<FormatStyle, TextKey>;
 

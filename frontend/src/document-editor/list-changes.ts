@@ -2,7 +2,6 @@
 // labelled.
 
 import type { Op } from "../odr.ts";
-import { continuations } from "./inverse.ts";
 import {
   countOf,
   counts,
@@ -31,7 +30,7 @@ import type {
 import { idOf, putBack, shellCopy } from "./model.ts";
 import { isOrdered } from "./numbering.ts";
 import type { ListLevel } from "./numbering.ts";
-import { undoAll } from "./steps.ts";
+import { continuations, undoAll } from "./steps.ts";
 import type { Step, Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";

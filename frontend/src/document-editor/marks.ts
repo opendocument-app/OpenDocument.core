@@ -9,10 +9,9 @@ import {
   samePlace,
   startOf,
 } from "./caret.ts";
-import type { Place, RunPlace, Span } from "./caret.ts";
-import { properties } from "./format.ts";
 import { runsOf } from "./model.ts";
-import { copyKey } from "./styles.ts";
+import type { Place, RunPlace, Span } from "./model.ts";
+import { copyKey, properties } from "./styles.ts";
 import type { ShownTextStyle, TextStyle } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";

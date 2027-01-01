@@ -9,31 +9,18 @@ import type {
   ToggleProperty,
 } from "../../page-api";
 import { isCollapsed, paragraphsAt } from "./caret.ts";
-import type { Span } from "./caret.ts";
 import { merged } from "./coalesce.ts";
 import { listLabelOf, listOf, listStartOf } from "./lists.ts";
 import type { LevelLabel } from "./lists.ts";
 import { wordAround } from "./marks.ts";
-import { cellAt } from "./table-gestures.ts";
+import { cellAt } from "./tables.ts";
 import { indentOf } from "./model.ts";
+import type { Span } from "./model.ts";
 import { alignments, alignOf, copyKey, setParagraphStyle } from "./styles.ts";
 import type { ParagraphStyle, TextKey, TextStyle } from "./styles.ts";
 import { centimetres, FIXED_LENGTH, isCount, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
-
-// the properties `setTextStyle` carries (`docs/design/document-editing.md`)
-export const properties: TextKey[] = [
-  "bold",
-  "italic",
-  "underline",
-  "strikethrough",
-  "highlight",
-  "color",
-  "size",
-  "font",
-  "position",
-];
 
 type TextToggle = "bold" | "italic" | "underline" | "strikethrough";
 

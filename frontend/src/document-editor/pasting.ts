@@ -14,7 +14,7 @@ import {
   pointIn,
   showsNothing,
 } from "./caret.ts";
-import type { Place, Span } from "./caret.ts";
+import type { Place, Span } from "./model.ts";
 import { readHtml, withoutPictures, withoutTables } from "./clipboard-html.ts";
 import type {
   PastedBlock,

@@ -1,15 +1,15 @@
 // The edits of the other participants.
 
-import type { Op, Stroke } from "../odr.ts";
-import type { ElementId } from "../../page-api";
-import type { Note } from "./comments.ts";
-import type { Box } from "./frames.ts";
-import { paragraphAfter } from "./model.ts";
-import type { Picture } from "./pictures.ts";
-import type { Side, Step, Where } from "./steps.ts";
-import { setParagraphStyle } from "./styles.ts";
-import { Part } from "../lifecycle.ts";
-import type { DocumentEditor } from "./document-editor.ts";
+import type { Op, Stroke } from "../../odr.ts";
+import type { ElementId } from "../../../page-api";
+import type { Note } from "../comments.ts";
+import type { Box } from "../frames.ts";
+import { paragraphAfter } from "../model.ts";
+import type { Picture } from "../pictures.ts";
+import type { Side, Step, Where } from "../steps.ts";
+import { setParagraphStyle } from "../styles.ts";
+import { Part } from "../../lifecycle.ts";
+import type { DocumentEditor } from "../document-editor.ts";
 
 function attached(element: HTMLElement) {
   if (element.parentNode === null) {
@@ -107,7 +107,7 @@ export class Remote extends Part<DocumentEditor> {
       case "removeElement":
         return this.removed.removeElement(attached(this.removed.byId(op.id)));
       case "restoreElement":
-        return this.removed.restoreStep(op.id);
+        return this.owner.restore.restoreStep(op.id);
       case "insertParagraph":
         return this.owner.paragraphs.insertParagraph(
           this.removed.byId(op.after),
@@ -120,7 +120,7 @@ export class Remote extends Part<DocumentEditor> {
         const back = this.removed.elements.get(String(op.id));
         return back === undefined
           ? this.owner.paragraphs.splitParagraph(paragraph, after, op.id)
-          : this.owner.paragraphs.unmergeParagraph(paragraph, after, back);
+          : this.owner.restore.unmergeParagraph(paragraph, after, back);
       }
       case "mergeParagraph": {
         const merged = this.removed.byId(op.paragraph);
@@ -243,7 +243,7 @@ export class Remote extends Part<DocumentEditor> {
     this.owner.marks.dropPending();
     // its offset may not hold any more
     this.owner.composition.composedMark = null;
-    return this.owner.model.withView(() => {
+    return this.owner.history.withView(() => {
       const applied: Step[] = [];
       try {
         for (const op of ops) {
@@ -261,7 +261,7 @@ export class Remote extends Part<DocumentEditor> {
       }
       this.owner.history.done.length = 0;
       this.owner.history.undone.length = 0;
-      this.owner.frames.markFrames();
+      this.owner.emptyFrames.mark();
       return true;
     });
   };
