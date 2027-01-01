@@ -499,6 +499,9 @@ odr::TextStyle text_style_from_java(JNIEnv *env, const jobject style) {
            [&](const jobject value) {
              return enum_from_java<odr::FontPosition>(env, value);
            });
+  result.hidden =
+      take(field("hidden", "Ljava/lang/Boolean;"),
+           [&](const jobject value) { return boolean_from_java(env, value); });
 
   env->DeleteLocalRef(cls);
   return result;

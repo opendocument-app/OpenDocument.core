@@ -27,7 +27,7 @@ namespace odr::apple {
 
 /// Real UTF-8 <-> UTF-16, the way `odr_jni::to_string` does it. Never route
 /// strings through `-UTF8String` into a `char *` that outlives the autorelease
-/// pool.
+/// pool. An unpaired surrogate throws `std::invalid_argument`.
 std::string to_string(NSString *string);
 NSString *to_nsstring(const std::string &string);
 NSString *to_nsstring(std::string_view string);

@@ -526,6 +526,14 @@ class DocumentTest {
     assertNull(styled.fontStyle);
   }
 
+  @Test
+  void setStyleRefusesHidden() throws IOException {
+    Text run = firstText(openDocument().rootElement());
+    TextStyle style = new TextStyle();
+    style.hidden = true;
+    assertThrows(OdrException.UnsupportedOperation.class, () -> run.setStyle(style));
+  }
+
   private static Paragraph firstParagraph(Element element) {
     if (element.type() == ElementType.PARAGRAPH) {
       return element.asParagraph();

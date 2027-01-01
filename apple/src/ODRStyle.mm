@@ -158,7 +158,10 @@ odr::Color unbox_color(NSValue *const value) {
   if ((self = [super init]) == nil) {
     return nil;
   }
-  _handle = odr::Measure(magnitude, odr::DynamicUnit(to_string(unit)));
+  _handle = odr::Measure(
+      magnitude,
+      guarded_value([&] { return odr::DynamicUnit(to_string(unit)); },
+                    odr::DynamicUnit()));
   return self;
 }
 

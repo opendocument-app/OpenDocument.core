@@ -202,7 +202,7 @@ NS_SWIFT_NAME(TextStyle)
 /// `ODRFontPosition`, boxed.
 @property(nonatomic, nullable) NSNumber *fontPosition;
 /// `BOOL`, boxed: whether the document hides the text. Read only: `setStyle:`
-/// does not write it.
+/// refuses it.
 @property(nonatomic, nullable) NSNumber *hidden;
 
 /// Every property `nil`.

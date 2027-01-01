@@ -102,7 +102,8 @@ private:
 + (instancetype)stdioWithName:(NSString *)name level:(ODRLogLevel)level {
   return [ODRLogger
       loggerWithHandle:odr::Logger::create_stdio(
-                           to_string(name), static_cast<odr::LogLevel>(level))];
+                           guarded_value([&] { return to_string(name); }, ""),
+                           static_cast<odr::LogLevel>(level))];
 }
 
 + (instancetype)loggerWithSink:(id<ODRLogSink>)sink {

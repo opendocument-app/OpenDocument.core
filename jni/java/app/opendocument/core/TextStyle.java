@@ -17,7 +17,7 @@ public final class TextStyle {
   /** An alpha of 0 takes a highlight away. */
   public Color backgroundColor;
   public FontPosition fontPosition;
-  /** Whether the document hides the text. Read only: {@link Text#setStyle} does not write it. */
+  /** Whether the document hides the text. Read only: {@link Text#setStyle} refuses it. */
   public Boolean hidden;
 
   /** Every field {@code null}. */

@@ -288,8 +288,14 @@ NSString *_Nullable to_nsstring(const std::optional<std::string> &value) {
   if ((self = [super init]) == nil) {
     return nil;
   }
+  // a name cut inside a character is repaired, as in the jni bindings
+  NSString *const repaired =
+      [name stringByReplacingOccurrencesOfString:@"\\p{Cs}"
+                                      withString:@"\uFFFD"
+                                         options:NSRegularExpressionSearch
+                                           range:NSMakeRange(0, name.length)];
   const bool ok = guarded(error, [&] {
-    _handle = odr::File::from_disk(to_string(path), to_string(name));
+    _handle = odr::File::from_disk(to_string(path), to_string(repaired));
     return true;
   });
   return ok ? self : nil;

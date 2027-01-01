@@ -17,7 +17,7 @@ public final class Text extends Element {
   /**
    * States the non-null fields of {@code style} on the run and leaves the rest; a {@code
    * backgroundColor} with alpha 0 removes a highlight, a {@code fontColor} with alpha 0 is
-   * automatic. {@code fontShadow} is refused.
+   * automatic. {@code fontShadow} and {@code hidden} are refused.
    */
   public void setStyle(TextStyle style) {
     setStyleNative(handle(), style);
