@@ -1,7 +1,7 @@
 // Streaming the page's edits to a session, and taking what it answers and
 // what the others did. See `docs/design/collaborative-editing.md` decision 3.
 
-import type { Op } from "../odr.ts";
+import type { Op } from "../../odr.ts";
 import type {
   AckMessage,
   EditHost,
@@ -10,9 +10,9 @@ import type {
   RemoteTransactionMessage,
   SessionMessage,
   TransactionMessage,
-} from "../../page-api";
-import { Part } from "../lifecycle.ts";
-import type { Editing } from "./editing.ts";
+} from "../../../page-api";
+import { Part } from "../../lifecycle.ts";
+import type { Editing } from "../editing.ts";
 
 /// What `rebase` answers: `conflict` is -1 for none.
 interface Rebased {

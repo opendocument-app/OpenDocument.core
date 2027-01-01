@@ -4,17 +4,17 @@
 import type { EditGesture, EditingScope, OdrEditing } from "../../page-api";
 import type { Editor } from "../odr.ts";
 import { loadModule, runsModule } from "./module.ts";
-import { inverseOf, sentLog } from "./sent-log.ts";
+import { inverseOf, sentLog } from "./session/sent-log.ts";
 import { strokeFrame } from "./strokes.ts";
 import { characterOffset, insertedText, textDifference } from "./text.ts";
 import { Installed } from "../lifecycle.ts";
 import { Colors } from "./colors.ts";
-import { Outbox } from "./outbox.ts";
+import { Outbox } from "./session/outbox.ts";
 import { HostCallbacks } from "./host-callbacks.ts";
 import { Mode } from "./mode.ts";
 import { Pen } from "./pen.ts";
-import { Presence } from "./presence.ts";
-import { Streaming } from "./streaming.ts";
+import { Presence } from "./session/presence.ts";
+import { Streaming } from "./session/streaming.ts";
 
 /// What a document may take, in the order a host hears of it.
 const gestures: readonly EditGesture[] = [

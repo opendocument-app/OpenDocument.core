@@ -1,6 +1,6 @@
 // What was sent to the session, and how it is taken back.
 
-import type { Op, SentLog } from "../odr.ts";
+import type { Op, SentLog } from "../../odr.ts";
 
 interface SentEntry {
   transaction: number;

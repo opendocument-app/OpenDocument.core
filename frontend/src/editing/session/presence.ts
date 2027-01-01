@@ -1,17 +1,17 @@
 // Where the other participants are, and telling them where this page is. See
 // `docs/design/collaborative-editing.md`.
 
-import { elementOf } from "../dom.ts";
-import type { Editor, Op, ShownSelection } from "../odr.ts";
+import { elementOf } from "../../dom.ts";
+import type { Editor, Op, ShownSelection } from "../../odr.ts";
 import type {
   EditSelection,
   Peer,
   PeerLeftMessage,
   RemotePresenceMessage,
-} from "../../page-api";
+} from "../../../page-api";
 import { caretAfter, moved } from "./selection.ts";
-import { Part } from "../lifecycle.ts";
-import type { Editing } from "./editing.ts";
+import { Part } from "../../lifecycle.ts";
+import type { Editing } from "../editing.ts";
 
 interface PeerState extends Peer {
   /// The revision of its own edit that last moved it.

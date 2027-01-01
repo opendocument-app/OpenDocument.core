@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { caretAfter, moved } from "../src/editing/selection.ts";
-import type { MovePosition } from "../src/editing/selection.ts";
-import { sentLog } from "../src/editing/sent-log.ts";
+import { caretAfter, moved } from "../src/editing/session/selection.ts";
+import type { MovePosition } from "../src/editing/session/selection.ts";
+import { sentLog } from "../src/editing/session/sent-log.ts";
 import { touches } from "../src/editing/strokes.ts";
 import type { Op, Transform } from "../src/odr.ts";
 
