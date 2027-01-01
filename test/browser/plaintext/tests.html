@@ -181,6 +181,42 @@
       lineNodes()[0].textContent = "first line";
       odr.editing.committed();
 
+      note("A character of several code points goes whole, as the browser states it");
+      ["👨‍👩‍👧", "🇦🇹"].forEach(function (whole) {
+        ["deleteContentBackward", "deleteContentForward"].forEach(function (type) {
+          lineNodes()[0].textContent = "A" + whole + "B";
+          odr.editing.committed();
+          caretAt(0, type === "deleteContentBackward" ? 1 + whole.length : 1);
+          var node = lineNodes()[0].firstChild;
+          var target = new StaticRange({
+            startContainer: node,
+            startOffset: 1,
+            endContainer: node,
+            endOffset: 1 + whole.length,
+          });
+          input(type, null, { targetRanges: [target] });
+          check(type + " removes " + whole, lineNodes()[0].textContent === "AB");
+          odr.editing.undo();
+          check("and undo restores it", lineNodes()[0].textContent === "A" + whole + "B");
+        });
+      });
+      lineNodes()[0].textContent = "first line";
+      odr.editing.committed();
+
+      note("Typing over a selection is one undo");
+      caretAt(0, 0);
+      window.getSelection().extend(lineNodes()[0].firstChild, 5);
+      input("insertText", "X");
+      check("the text takes its place", lineNodes()[0].textContent === "X line");
+      odr.editing.undo();
+      check("one undo brings it back", lineNodes()[0].textContent === "first line");
+      check("with nothing more to undo", odr.editing.undo() === false);
+      odr.editing.redo();
+      check("one redo types it again", lineNodes()[0].textContent === "X line");
+      check("with nothing more to redo", odr.editing.redo() === false);
+      odr.editing.undo();
+      odr.editing.committed();
+
       note("What a browser deletes or breaks another way is taken too");
       function selectIn(lineNr, from, to) {
         caretAt(lineNr, from);

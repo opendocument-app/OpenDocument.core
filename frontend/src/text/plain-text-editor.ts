@@ -34,6 +34,8 @@ export class PlainTextEditor extends Installed {
   );
 
   private composing = false;
+  // whether the composition took the place of what was selected
+  private replacing = false;
   // the text the file holds, which `setContent` replaces: read when editing
   // starts, and again at every save
   private base: string | null = null;
@@ -104,7 +106,7 @@ export class PlainTextEditor extends Installed {
       }
       this.recordWritten();
       if (!window.getSelection()!.isCollapsed) {
-        this.removeTextAction("backward");
+        this.replacing = this.removeTextAction("backward");
       }
       this.composing = true;
       this.watch();
@@ -157,8 +159,10 @@ export class PlainTextEditor extends Installed {
       ) {
         this.insertTextAction("\n");
       } else if (event.inputType === "deleteContentBackward") {
+        this.selectCharacter(event);
         this.removeTextAction("backward");
       } else if (event.inputType === "deleteContentForward") {
+        this.selectCharacter(event);
         this.removeTextAction("forward");
       } else if (
         event.inputType === "deleteSoftLineForward" ||
@@ -178,6 +182,7 @@ export class PlainTextEditor extends Installed {
         // is refused rather than swallowed
         this.parts.editing.refuse("unsupportedEdit", null);
       }
+      this.parts.editing.revealCaret();
     });
 
     this.context.listen(this.textBody, "paste", (event) => {
@@ -190,6 +195,7 @@ export class PlainTextEditor extends Installed {
       this.insertTextAction(
         event.clipboardData!.getData("text/plain").replace(/\r\n?/g, "\n"),
       );
+      this.parts.editing.revealCaret();
     });
 
     this.context.listen(this.textBody, "drop", (event) => {
@@ -212,6 +218,21 @@ export class PlainTextEditor extends Installed {
     range.setEnd(target.endContainer, target.endOffset);
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
+  }
+
+  /// Selects the character @p event deletes at the caret, which may be several
+  /// code points, as a family or a flag. Only within a line: past its end
+  /// browsers state different ranges.
+  private selectCharacter(event: InputEvent) {
+    const target = event.getTargetRanges()[0];
+    if (
+      target !== undefined &&
+      target.startContainer === target.endContainer &&
+      target.startContainer.nodeType === 3 &&
+      window.getSelection()!.isCollapsed
+    ) {
+      this.selectTarget(event);
+    }
   }
 
   /// Selects what @p event deletes from the caret to the end of its line, or
@@ -338,7 +359,9 @@ export class PlainTextEditor extends Installed {
       return;
     }
     const before = this.unrecorded;
+    const joined = this.replacing;
     this.unrecorded = null;
+    this.replacing = false;
     // a browser may take the last line away with its last text
     if (this.lines.getLine(0) === null) {
       const chunk = document.createElement("div");
@@ -361,18 +384,24 @@ export class PlainTextEditor extends Installed {
     }
     this.lines.renumber();
     if (written.deleted !== "") {
-      this.pushChange({
-        type: "removeText",
-        text: written.deleted,
-        position,
-      });
+      this.pushChange(
+        {
+          type: "removeText",
+          text: written.deleted,
+          position,
+        },
+        joined,
+      );
     }
     if (written.inserted !== "") {
-      this.pushChange({
-        type: "insertText",
-        text: written.inserted,
-        position,
-      });
+      this.pushChange(
+        {
+          type: "insertText",
+          text: written.inserted,
+          position,
+        },
+        joined || written.deleted !== "",
+      );
     }
   }
 
@@ -387,7 +416,9 @@ export class PlainTextEditor extends Installed {
     return this.unrecorded !== null && this.unrecorded !== this.lines.text();
   }
 
-  pushChange(change: Change) {
+  /// @p joined makes it one undo with the change before it.
+  pushChange(change: Change, joined = false) {
+    change.joined = joined;
     this.past.push(change);
     this.future = [];
     this.send(change, () => {
@@ -402,7 +433,16 @@ export class PlainTextEditor extends Installed {
     if (this.past.length === 0) {
       return false;
     }
-    const change = this.past.pop()!;
+    let change: Change;
+    do {
+      change = this.past.pop()!;
+      this.undoOne(change);
+    } while (change.joined);
+    this.parts.editing.changed();
+    return true;
+  }
+
+  private undoOne(change: Change) {
     this.future.push(change);
     this.replay(invertChange(change));
     this.send(invertChange(change), () => {
@@ -410,8 +450,6 @@ export class PlainTextEditor extends Installed {
       this.future.splice(this.future.lastIndexOf(change), 1);
       this.past.push(change);
     });
-    this.parts.editing.changed();
-    return true;
   }
 
   redo() {
@@ -419,7 +457,14 @@ export class PlainTextEditor extends Installed {
     if (this.future.length === 0) {
       return false;
     }
-    const change = this.future.pop()!;
+    do {
+      this.redoOne(this.future.pop()!);
+    } while (this.future[this.future.length - 1]?.joined);
+    this.parts.editing.changed();
+    return true;
+  }
+
+  private redoOne(change: Change) {
     this.past.push(change);
     this.replay(change);
     this.send(change, () => {
@@ -427,8 +472,6 @@ export class PlainTextEditor extends Installed {
       this.past.splice(this.past.lastIndexOf(change), 1);
       this.future.push(change);
     });
-    this.parts.editing.changed();
-    return true;
   }
 
   // ------------------------------------------------------------- streaming
@@ -573,12 +616,10 @@ export class PlainTextEditor extends Installed {
       range.startOffset,
     );
 
-    if (!range.collapsed) {
-      this.removeTextAction("backward");
-    }
+    const replaces = !range.collapsed && this.removeTextAction("backward");
 
     const newPosition = this.lines.insertText(position, text);
-    this.pushChange({ type: "insertText", text, position });
+    this.pushChange({ type: "insertText", text, position }, replaces);
     this.placeCursorAt(newPosition);
   }
 
@@ -594,11 +635,12 @@ export class PlainTextEditor extends Installed {
       : { line: position.line, offset: next };
   }
 
+  /// Whether there was text to remove.
   removeTextAction(mode: Direction) {
     const selection = window.getSelection()!;
     if (selection.rangeCount !== 1) {
       this.parts.editing.refuse("range", null);
-      return;
+      return false;
     }
     const range = selection.getRangeAt(0);
     let from = this.lines.getPosition(range.startContainer, range.startOffset);
@@ -612,7 +654,7 @@ export class PlainTextEditor extends Installed {
     }
 
     if (from.line === to.line && from.offset === to.offset) {
-      return;
+      return false;
     }
 
     const removedText = this.lines.getText(from, to);
@@ -623,5 +665,6 @@ export class PlainTextEditor extends Installed {
       position: from,
     });
     this.placeCursorAt(from);
+    return true;
   }
 }

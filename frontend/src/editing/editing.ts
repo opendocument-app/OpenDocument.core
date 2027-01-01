@@ -2,6 +2,7 @@
 // format attaches to it. See `docs/design/editing.md` decisions 9 to 12.
 
 import type { EditGesture, EditingScope, OdrEditing } from "../../page-api";
+import { revealCaret } from "./caret-view.ts";
 import { isFormField } from "../dom.ts";
 import type { Editor } from "../odr.ts";
 import { loadModule, runsModule } from "./module.ts";
@@ -153,6 +154,9 @@ export class Editing extends Installed {
       automaticColor: this.colors.automaticColor,
       textDifference,
       characterOffset,
+      revealCaret: () => {
+        revealCaret(this.context);
+      },
       gestures,
       supportsIn: this.supportsIn,
       attach: (editor) => {

@@ -424,6 +424,7 @@ export interface Editing {
   automaticColor(node: Element): string;
   textDifference(before: string, after: string): TextDifference;
   characterOffset(text: string, offset: number, direction: number): number;
+  revealCaret(): void;
   strokeFrame(stroke: Stroke): HTMLElement;
   selectionChanged(style: SelectionStyle): void;
   selectionMoved(): void;
