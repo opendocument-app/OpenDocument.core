@@ -56,7 +56,8 @@ export class SheetKeyboard {
   /// was one of them.
   private jumpKey(event: KeyboardEvent, from: CellPosition) {
     let to: CellPosition;
-    if (arrows[event.key] !== undefined) {
+    const step = arrows[event.key];
+    if (step !== undefined) {
       to = jumpTarget(
         {
           content: this.bounds.contentExtent(),
@@ -65,8 +66,8 @@ export class SheetKeyboard {
           placeOf: (row) => this.cells.placeOf(row),
           rowAt: (place) => this.cells.rowAt(place),
         },
-        from,
-        arrows[event.key]!,
+        event.shiftKey ? from : this.cells.farSide(from, ...step),
+        step,
       );
     } else if (event.key === "Home") {
       to = { column: 0, row: this.cells.rowAt(0) };

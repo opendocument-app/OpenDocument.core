@@ -78,6 +78,12 @@
         var pinned = odr.sheet.pinned();
         check(c[2] + " from " + c[0] + "," + c[1] + " leaves the merged cell", pinned.column === c[3] && pinned.row === c[4], pinned);
       });
+      var gap = odr.sheet.cellAt(3, 0);
+      gap.textContent = "";
+      odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
+      press("ArrowRight", { ctrlKey: true });
+      check("a jump leaves it over a gap", odr.sheet.pinned().column > 2, odr.sheet.pinned());
+      gap.textContent = "d0";
       odr.editing.enable();
       odrFrontend.home.parts.editing.editAt(0, 1);
       press("Enter");

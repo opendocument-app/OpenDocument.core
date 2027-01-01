@@ -134,6 +134,16 @@ export class SheetCells {
     return labels?.[place] ?? place;
   }
 
+  // The side of the cell at @p at that a step of @p columns and @p rows leaves
+  // it from, which a merged cell has further on.
+  farSide(at: CellPosition, columns: number, rows: number): CellPosition {
+    const cell = this.cellAt(at.column, at.row);
+    return {
+      column: at.column + (columns > 0 ? (cell?.colSpan ?? 1) - 1 : 0),
+      row: at.row + (rows > 0 ? (cell?.rowSpan ?? 1) - 1 : 0),
+    };
+  }
+
   // Where a step from @p at leads, as the sheet shows the rows. A merged cell
   // is left at its far side, unless the step @p widens a selection.
   beside(
@@ -142,12 +152,10 @@ export class SheetCells {
     rows: number,
     widens = false,
   ): CellPosition {
-    const cell = widens ? null : this.cellAt(at.column, at.row);
-    const right = columns > 0 ? (cell?.colSpan ?? 1) - 1 : 0;
-    const down = rows > 0 ? (cell?.rowSpan ?? 1) - 1 : 0;
+    const from = widens ? at : this.farSide(at, columns, rows);
     return {
-      column: at.column + right + columns,
-      row: rows === 0 ? at.row : this.rowAt(this.placeOf(at.row) + down + rows),
+      column: from.column + columns,
+      row: rows === 0 ? from.row : this.rowAt(this.placeOf(from.row) + rows),
     };
   }
 
