@@ -1,6 +1,6 @@
 # plain-text editing checks
 
-The editor of the `.txt` view is `text.js`, attached to `odr.editing`. See
+The editor of the `.txt` view is `plain-text.js`, attached to `odr.editing`. See
 [`txt-editing.md`](../../../docs/design/txt-editing.md). Run with
 `test/browser/plaintext/serve`; `stream.html` and `presence.html` need
 `ODR_PAGE_WASM` (see [`../README.md`](../README.md)).

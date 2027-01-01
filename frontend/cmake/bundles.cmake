@@ -8,18 +8,18 @@
 set(ODR_FRONTEND_BUNDLES
         "base"
         "document-editor"
-        "document-view"
         "editing"
         "fonts"
+        "fragments"
         "host-bridge"
         "pagination"
-        "pdf-annotation"
+        "pdf-editor"
+        "plain-text"
         "presentation"
         "read-aloud"
         "search"
         "sheet-editor"
         "spreadsheet"
-        "text"
         "text-scale"
         "viewport"
 )
@@ -38,7 +38,7 @@ set(ODR_FRONTEND_STYLES
         "media"
         "search"
         "search-dark"
-        "pdf-annotation"
+        "pdf-editor"
 )
 
 if (NOT CMAKE_SCRIPT_MODE_FILE STREQUAL CMAKE_CURRENT_LIST_FILE)

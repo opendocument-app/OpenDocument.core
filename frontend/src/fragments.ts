@@ -550,7 +550,7 @@ class SourceView extends Installed {
 
   start() {
     this.context.own(() => this.observer.disconnect());
-    this.parts.documentView = {
+    this.parts.fragments = {
       source: this.source,
       active: this.active,
       textMap,
@@ -659,7 +659,7 @@ class SourceView extends Installed {
 }
 
 define({
-  name: "document-view",
+  name: "fragments",
   install(context) {
     if (context.find(".odr-pagination-original")) {
       new SourceView(context).start();

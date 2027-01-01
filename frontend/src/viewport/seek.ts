@@ -44,12 +44,12 @@ export class Seeker extends Part<Viewport> {
     y: number,
   ): Anchor | null | undefined {
     let element: Element | null = block;
-    if (this.parts.documentView?.active()) {
-      element = this.parts.documentView.shownAt(block, offset);
+    if (this.parts.fragments?.active()) {
+      element = this.parts.fragments.shownAt(block, offset);
       if (element === null) {
         return null;
       }
-      offset -= this.parts.documentView.mapping(element)!.start;
+      offset -= this.parts.fragments.mapping(element)!.start;
     }
     const at = leafAt(element, offset);
     if (at === null) {
@@ -190,8 +190,8 @@ export class Seeker extends Part<Viewport> {
     if (this.owner.pages.wantedPage !== null && !ended.place) {
       this.owner.pages.want(null);
     }
-    if (ended.place && this.parts.documentView?.active()) {
-      this.parts.documentView.shownAt(null);
+    if (ended.place && this.parts.fragments?.active()) {
+      this.parts.fragments.shownAt(null);
     }
     if (ended.resolve === null) {
       return;
@@ -257,11 +257,11 @@ export class Seeker extends Part<Viewport> {
     if (shown === null) {
       return false;
     }
-    const mapped = this.parts.documentView!.mapping(shown)!;
+    const mapped = this.parts.fragments!.mapping(shown)!;
     const blocks = this.owner.position.textBlocks()!;
     const index = blocks.indexOf(mapped.source);
     const offset =
-      mapped.start + this.parts.documentView!.offsetIn(shown, target, 0);
+      mapped.start + this.parts.fragments!.offsetIn(shown, target, 0);
     let text = offset;
     for (let i = 0; i < index; ++i) {
       text += textLength(blocks[i]);

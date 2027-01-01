@@ -50,7 +50,7 @@
       template("wide", "wide", 500, 300, "Wide header") +
       // WebViews before 86 lack it
       "</div><script>delete Element.prototype.replaceChildren<\/script>" +
-      '<script src="base.js"><\/script><script src="search.js"><\/script><script src="editing.js"><\/script><script src="fonts.js"><\/script><script src="document-view.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
+      '<script src="base.js"><\/script><script src="search.js"><\/script><script src="editing.js"><\/script><script src="fonts.js"><\/script><script src="fragments.js"><\/script><script src="pagination.js"><\/script><script src="viewport.js"><\/script>';
     try {
       await until(function () {
         return frame.contentWindow.odr && frame.contentWindow.odr.pagination;
@@ -67,11 +67,11 @@
         return Array.from(
           d.querySelectorAll(".odr-pagination-body > [data-odr-fragment]"),
         ).find(function (n) {
-          return w.odrFrontend.home.parts.documentView.mapping(n).source === node;
+          return w.odrFrontend.home.parts.fragments.mapping(n).source === node;
         });
       }
       function select(run, start, end) {
-        w.odrFrontend.home.parts.documentView.restore({
+        w.odrFrontend.home.parts.fragments.restore({
           anchor: { element: run, offset: start },
           focus: { element: run, offset: end },
         });
@@ -148,7 +148,7 @@
         var at = Array.from(
           d.querySelectorAll(".odr-pagination-pending [data-odr-fragment]"),
         ).map(function (n) {
-          return blocks.indexOf(w.odrFrontend.home.parts.documentView.mapping(n).source);
+          return blocks.indexOf(w.odrFrontend.home.parts.fragments.mapping(n).source);
         });
         var state = api.getState();
         return (
@@ -371,7 +371,7 @@
       );
       check(
         paragraph.isConnected &&
-          w.odrFrontend.home.parts.documentView.source.hidden &&
+          w.odrFrontend.home.parts.fragments.source.hidden &&
           paragraph.lastChild.firstChild === originalTextNode,
         "authoritative paragraph remains intact",
       );
@@ -411,7 +411,7 @@
         "editing preserves the original split paragraph and text nodes",
       );
       check(
-        w.odrFrontend.home.parts.documentView
+        w.odrFrontend.home.parts.fragments
           .inputRange(w.getSelection().getRangeAt(0))
           .toString() === expected,
         "cross-page selection maps back to the original paragraph",
@@ -470,7 +470,7 @@
         return api.getState().active;
       });
       w.odr.editing.enable();
-      var adapter = w.odrFrontend.home.parts.documentView;
+      var adapter = w.odrFrontend.home.parts.fragments;
       function input(type, data) {
         var event = new w.InputEvent("beforeinput", {
           bubbles: true,

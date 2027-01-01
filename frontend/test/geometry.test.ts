@@ -6,8 +6,8 @@ import {
   quarterTurns,
   touches,
   unturned,
-} from "../src/pdf-annotation/geometry.ts";
-import type { PendingMark, Point } from "../src/pdf-annotation/types.ts";
+} from "../src/pdf-editor/geometry.ts";
+import type { PendingMark, Point } from "../src/pdf-editor/types.ts";
 
 test("degrees either way are quarter turns clockwise", () => {
   assert.equal(quarterTurns(90), 1);

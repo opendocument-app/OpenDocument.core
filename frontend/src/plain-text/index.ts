@@ -5,7 +5,7 @@ import { define } from "../lifecycle.ts";
 import { PlainTextEditor } from "./plain-text-editor.ts";
 
 define({
-  name: "text",
+  name: "plain-text",
   install(context) {
     const textBody = context.find(".odr-text-body");
     if (textBody !== null) {

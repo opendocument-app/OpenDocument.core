@@ -32,7 +32,7 @@
     <script src="base.js"></script>
     <script src="editing.js"></script>
     <script src="fonts.js"></script>
-    <script src="document-view.js"></script>
+    <script src="fragments.js"></script>
     <script src="document-editor.js"></script>
     <script src="pagination.js"></script>
     <script src="checks.js"></script>
@@ -47,7 +47,7 @@
       function caret(id, offset) {
         var range = document.createRange();
         range.setStart(source.querySelector('[data-odr-id="' + id + '"]').firstChild, offset);
-        odrFrontend.home.parts.documentView.select(range);
+        odrFrontend.home.parts.fragments.select(range);
       }
       var changes = 0;
       function text(id) {
@@ -67,8 +67,8 @@
       wait(500)
         .then(function () {
           odr.editing.enable();
-          source = odrFrontend.home.parts.documentView.source;
-          check("the page is paginated", odrFrontend.home.parts.documentView.active() === true);
+          source = odrFrontend.home.parts.fragments.source;
+          check("the page is paginated", odrFrontend.home.parts.fragments.active() === true);
           check("the lists as written", marks() === "1.a 2.b 3.c 1.x 2.y", marks());
           caret(31, 1);
           input("insertParagraph");
@@ -114,7 +114,7 @@
         })
         .then(function () {
           check("an undo with pages", odr.editing.undo() === true && text(11) === "intro!", text(11));
-          var at = odrFrontend.home.parts.documentView.capture();
+          var at = odrFrontend.home.parts.fragments.capture();
           check("puts the caret back there", at !== null && at.anchor.element === source.querySelector('[data-odr-id="11"]') && at.anchor.offset === 6, at && at.anchor.offset);
 
           note("an Enter the browser lets nobody cancel");

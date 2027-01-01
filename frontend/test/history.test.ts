@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 
 import "./base.ts";
-import type { Annotations } from "../src/pdf-annotation/annotations.ts";
-import { History } from "../src/pdf-annotation/history.ts";
-import type { Entry } from "../src/pdf-annotation/types.ts";
+import type { Annotations } from "../src/pdf-editor/annotations.ts";
+import { History } from "../src/pdf-editor/history.ts";
+import type { Entry } from "../src/pdf-editor/types.ts";
 
 let history: History;
 
