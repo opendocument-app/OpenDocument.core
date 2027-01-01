@@ -2638,7 +2638,11 @@ public:
   void paragraph_unmerge(const ElementIdentifier element_id,
                          const ElementIdentifier after_id,
                          const ElementIdentifier next_id) override {
-    TreeEditor(*m_registry).unmerge(element_id, after_id, next_id);
+    TreeEditor(*m_registry)
+        .unmerge(element_id, after_id, next_id,
+                 [this](const ElementIdentifier id) {
+                   return !element_is_editable(id);
+                 });
     keep_spaces(element_id);
     keep_spaces(next_id);
     m_document->renumber_lists();

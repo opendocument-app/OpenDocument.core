@@ -687,6 +687,17 @@ Document::paragraphs_(const Paragraph &paragraph,
   return paragraphs;
 }
 
+namespace {
+
+/// Refuses a cut after @p after inside a field.
+void check_cut(const Element &after) {
+  if (after && !after.parent().is_editable()) {
+    throw UnsupportedOperation();
+  }
+}
+
+} // namespace
+
 Paragraph Document::split_paragraph(const Paragraph &paragraph,
                                     const Element &after) const {
   ElementIdentifier paragraph_id{};
@@ -694,6 +705,7 @@ Paragraph Document::split_paragraph(const Paragraph &paragraph,
   // an element that does not exist splits before every child: Enter at the
   // start of the paragraph
   const ElementIdentifier after_id = after ? check_(after) : null_element_id;
+  check_cut(after);
 
   const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier identifier =
@@ -717,6 +729,7 @@ Paragraph Document::unmerge_paragraph(const Paragraph &paragraph,
   ElementIdentifier paragraph_id{};
   std::ignore = paragraphs_(paragraph, paragraph_id);
   const ElementIdentifier after_id = after ? check_(after) : null_element_id;
+  check_cut(after);
   required(required(impl()->element_editor()).paragraph_editor(paragraph_id))
       .paragraph_unmerge(paragraph_id, after_id, next);
 

@@ -4654,6 +4654,116 @@ TEST(DocumentEdit, docx_a_section_stays_with_its_last_paragraph) {
   EXPECT_EQ(sections(), "|a||Sb|c");
 }
 
+TEST(DocumentEdit, docx_text_in_an_inline_wrapper_shows_and_edits) {
+  const auto run = [](const std::string &of) {
+    return "<w:r><w:t>" + of + "</w:t></w:r>";
+  };
+  for (const std::string name :
+       {"w:ins", "w:moveTo", "w:smartTag", "w:customXml", "w:bdo", "w:dir"}) {
+    SCOPED_TRACE(name);
+    const Document document =
+        docx_of("<w:p>" + run("a") + "<" + name + ">" + run("b") + run("c") +
+                "</" + name + ">" + run("d") + "</w:p>");
+    const auto paragraphs = [&] {
+      return outline(reopened(document).root_element());
+    };
+    EXPECT_EQ(paragraphs(), "abcd");
+
+    const Paragraph paragraph = nth_paragraph(document, 0).as_paragraph();
+    const Element b = nth_run(document, 1);
+    EXPECT_TRUE(b.is_editable());
+    b.as_text().set_content("B");
+    static_cast<void>(document.split_paragraph(paragraph, b.parent()));
+    EXPECT_EQ(paragraphs(), "aB | cd");
+    document.merge_paragraph_with_next(paragraph);
+    EXPECT_EQ(paragraphs(), "aBcd");
+  }
+}
+
+TEST(DocumentEdit, docx_deleted_and_moved_away_text_stays_hidden) {
+  const Document document =
+      docx_of(R"(<w:p><w:del><w:r><w:delText>x</w:delText></w:r></w:del>)"
+              R"(<w:moveFrom><w:r><w:t>y</w:t></w:r></w:moveFrom>)"
+              R"(<w:r><w:t>a</w:t></w:r></w:p>)");
+  EXPECT_EQ(outline(document.root_element()), "a");
+}
+
+TEST(DocumentEdit, ooxml_a_field_shows_its_saved_text_and_is_read_only) {
+  const Document docx = docx_of(
+      R"(<w:p><w:r><w:t>a</w:t></w:r><w:fldSimple w:instr=" DATE ">)"
+      R"(<w:r><w:t>1</w:t></w:r><w:r><w:t>2</w:t></w:r></w:fldSimple></w:p>)");
+  const Document pptx =
+      pptx_of(R"(<a:p><a:r><a:t>a</a:t></a:r><a:fld id="{0}" type="datetime1">)"
+              R"(<a:rPr b="1"/><a:t>12</a:t></a:fld></a:p>)");
+  for (const Document &document : {docx, pptx}) {
+    const Paragraph paragraph =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    const Element field = last_child(paragraph);
+    EXPECT_TRUE(paragraph.first_child().is_editable());
+    EXPECT_FALSE(field.is_editable());
+    EXPECT_FALSE(field.first_child().is_editable());
+    EXPECT_EQ(outline(document.root_element()).substr(0, 1), "a");
+    EXPECT_THROW(static_cast<void>(
+                     document.split_paragraph(paragraph, field.first_child())),
+                 UnsupportedOperation);
+  }
+  EXPECT_EQ(outline(docx.root_element()), "a12");
+  const Text text = nth_run(pptx, 1).as_text();
+  EXPECT_EQ(text.content(), "12");
+  EXPECT_EQ(text.style().font_weight, FontWeight::bold);
+}
+
+TEST(DocumentEdit, an_unmerge_leaves_a_field_where_it_was) {
+  const std::string docx_run = "<w:r><w:t>a</w:t></w:r>";
+  const std::string docx_field = R"(<w:fldSimple w:instr=" DATE ">)"
+                                 R"(<w:r><w:t>1</w:t></w:r><w:r><w:t>2</w:t>)"
+                                 R"(</w:r></w:fldSimple>)";
+  const std::string pptx_run = "<a:r><a:t>a</a:t></a:r>";
+  const std::string pptx_field =
+      R"(<a:fld id="{0}" type="datetime1"><a:t>12</a:t></a:fld>)";
+  for (const Document &document :
+       {docx_of("<w:p>" + docx_run + docx_field + "</w:p><w:p>" + docx_field +
+                docx_run + "</w:p>"),
+        pptx_of("<a:p>" + pptx_run + pptx_field + "</a:p><a:p>" + pptx_field +
+                pptx_run + "</a:p>")}) {
+    const Paragraph first =
+        nth_of_type(document, ElementType::paragraph, 0).as_paragraph();
+    const Element second = nth_of_type(document, ElementType::paragraph, 1);
+    const Element a = nth_run(document, 0);
+    const Element in_field = nth_run(document, 1);
+
+    document.merge_paragraph_with_next(first);
+    EXPECT_EQ(text_of(first), "a1212a");
+    EXPECT_THROW(std::ignore = document.unmerge_paragraph(first, in_field,
+                                                          second.identifier()),
+                 UnsupportedOperation);
+
+    // the page names no field, so it names the run before one
+    std::ignore = document.unmerge_paragraph(first, a, second.identifier());
+    EXPECT_EQ(text_of(first), "a12");
+    EXPECT_EQ(text_of(second), "12a");
+  }
+}
+
+TEST(DocumentEdit, docx_an_unmerge_leaves_an_emptied_wrapper_where_it_was) {
+  const Document document =
+      docx_of(R"(<w:p><w:r><w:t>a</w:t></w:r>)"
+              R"(<w:ins><w:r><w:t>b</w:t></w:r></w:ins></w:p>)"
+              R"(<w:p><w:r><w:t>c</w:t></w:r></w:p>)");
+  const Paragraph first = nth_paragraph(document, 0).as_paragraph();
+  const Element second = nth_paragraph(document, 1);
+  const Element a = nth_run(document, 0);
+  const Element b = nth_run(document, 1);
+
+  document.remove(b);
+  document.merge_paragraph_with_next(first);
+  std::ignore = document.unmerge_paragraph(first, a, second.identifier());
+  std::ignore = document.restore(b.identifier());
+
+  EXPECT_EQ(text_of(first), "ab");
+  EXPECT_EQ(text_of(second), "c");
+}
+
 TEST(DocumentEdit, docx_a_merge_and_its_undo_keep_what_is_not_modelled) {
   const auto text = [](const std::string &of) {
     return "<w:r><w:t>" + of + "</w:t></w:r>";
@@ -4662,7 +4772,7 @@ TEST(DocumentEdit, docx_a_merge_and_its_undo_keep_what_is_not_modelled) {
   const std::string end = R"(<w:commentRangeEnd w:id="0"/>)";
   const std::string error = R"(<w:proofErr w:type="spellStart"/>)";
   const auto tag = [&](const std::string &of) {
-    return "<w:smartTag>" + text(of) + "</w:smartTag>";
+    return "<w:del>" + text(of) + "</w:del>";
   };
   const std::vector<std::pair<std::string, std::string>> cases{
       {text("a"), start + text("b") + end},

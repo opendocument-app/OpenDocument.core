@@ -322,13 +322,14 @@ read_frame_horizontal_position(const pugi::xml_node align) {
   return {};
 }
 
-/// A `w:sdt` and its `w:sdtContent` become a group, which the html renderer
-/// writes as nothing but its children — the paragraphs around one are
-/// neighbours on the page.
+/// What may wrap a block and becomes a group, which the html renderer writes
+/// as nothing but its children — the paragraphs around one are neighbours on
+/// the page.
 bool is_transparent_wrapper(const pugi::xml_node node) {
   const char *name = node.name();
   return std::strcmp("w:sdt", name) == 0 ||
-         std::strcmp("w:sdtContent", name) == 0;
+         std::strcmp("w:sdtContent", name) == 0 ||
+         std::strcmp("w:customXml", name) == 0;
 }
 
 bool is_block(const pugi::xml_node node) {
