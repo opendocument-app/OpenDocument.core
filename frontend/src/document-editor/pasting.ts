@@ -301,13 +301,8 @@ export class Pasting extends Part<DocumentEditor> {
             where === "parent"
               ? this.owner.runSteps.appendRun(anchor, text)
               : this.owner.runSteps.insertRun(anchor, where, text);
-          run = step.run;
-          return {
-            element: step.run,
-            ops: step.ops,
-            apply: step.apply,
-            revert: step.revert,
-          };
+          run = step.element;
+          return step;
         },
       );
       if (after !== null) {

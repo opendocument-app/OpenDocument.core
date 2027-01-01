@@ -142,7 +142,7 @@ export class Marks extends Part<DocumentEditor> {
       const head = first;
       first = this.owner.history.perform(
         this.owner.runSteps.insertRun(head, "after", whole.slice(startOffset)),
-      ).run;
+      ).element;
       if (last === head) {
         last = first;
         endOffset -= startOffset;

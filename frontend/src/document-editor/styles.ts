@@ -41,11 +41,6 @@ export function copyKey<T, K extends keyof T>(to: T, from: T, key: K) {
 // the values of `align`, which `setParagraphStyle` carries
 export const alignments: Alignment[] = ["left", "center", "right", "justify"];
 
-/// The first family of a computed `font-family`, unquoted.
-function familyOf(computed: string) {
-  return firstFamily(computed);
-}
-
 /// Where @p run sits against the baseline: `vertical-align` is not
 /// inherited, so a wrapper up to the paragraph may state it.
 function positionOf(run: Element) {
@@ -165,7 +160,7 @@ export class Styles extends Part<DocumentEditor> {
       parseFloat(computed.fontSize) /
       (this.api.getTextScale ? this.api.getTextScale() : 1);
     return {
-      font: familyOf(computed.fontFamily),
+      font: firstFamily(computed.fontFamily),
       position: positionOf(run),
       bold: weight === "bold" || weight === "bolder" || Number(weight) >= 600,
       italic:

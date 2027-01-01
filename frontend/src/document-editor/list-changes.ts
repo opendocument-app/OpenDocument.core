@@ -31,6 +31,7 @@ import type {
 import { idOf, putBack, shellCopy } from "./model.ts";
 import { isOrdered } from "./numbering.ts";
 import type { ListLevel } from "./numbering.ts";
+import { undoAll } from "./steps.ts";
 import type { Step, Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
@@ -85,6 +86,25 @@ export class ListChanges extends Part<DocumentEditor> {
 
   // the lists the page made, each counting on its own
   private newLists = 0;
+
+  /// The step of @p op, whose @p change goes through the methods below.
+  private listStep(op: Op, change: () => void): Step {
+    let log: Undo[] = [];
+    return {
+      ops: [op],
+      apply: () => {
+        this.listLog = [];
+        change();
+        log = this.listLog;
+        this.listLog = null;
+        this.owner.lists.renumber();
+      },
+      revert: () => {
+        undoAll(log);
+        this.owner.lists.renumber();
+      },
+    };
+  }
 
   private place(node: Node, parent: Node, before: Node | null) {
     const from = node.parentNode;
@@ -487,18 +507,9 @@ export class ListChanges extends Part<DocumentEditor> {
         from.indent = indent;
       }
     }
-    let log: Undo[] = [];
-    return {
-      ops: [
-        {
-          op: "setParagraphList",
-          id: idOf(paragraph),
-          from,
-          list: wire,
-        },
-      ],
-      apply: () => {
-        this.listLog = [];
+    return this.listStep(
+      { op: "setParagraphList", id: idOf(paragraph), from, list: wire },
+      () => {
         if (
           definition === null ||
           !this.shift(paragraph, definition, list!.level)
@@ -508,17 +519,8 @@ export class ListChanges extends Part<DocumentEditor> {
             this.join(paragraph, definition, list!.level);
           }
         }
-        log = this.listLog;
-        this.listLog = null;
-        this.owner.lists.renumber();
       },
-      revert: () => {
-        for (let i = log.length - 1; i >= 0; --i) {
-          log[i]();
-        }
-        this.owner.lists.renumber();
-      },
-    };
+    );
   }
 
   /// The nearest top-level list before @p top that numbers its first level,
@@ -611,18 +613,14 @@ export class ListChanges extends Part<DocumentEditor> {
         ? each.family === definition.family
         : each.style === definition.style;
     };
-    let log: Undo[] = [];
-    return {
-      ops: [
-        {
-          op: "setListLabel",
-          id: idOf(paragraph),
-          from: listLabelOf(paragraph),
-          label,
-        },
-      ],
-      apply: () => {
-        this.listLog = [];
+    return this.listStep(
+      {
+        op: "setListLabel",
+        id: idOf(paragraph),
+        from: listLabelOf(paragraph),
+        label,
+      },
+      () => {
         // a pptx level may hold both kinds; the label is for its own
         const kind = (at: ListLevel) =>
           isOrdered(at.format) === (label.bullet === undefined);
@@ -658,17 +656,8 @@ export class ListChanges extends Part<DocumentEditor> {
               }
             });
           });
-        log = this.listLog;
-        this.listLog = null;
-        this.owner.lists.renumber();
       },
-      revert: () => {
-        for (let i = log.length - 1; i >= 0; --i) {
-          log[i]();
-        }
-        this.owner.lists.renumber();
-      },
-    };
+    );
   }
 
   /// Starts the numbering at the item @p paragraph opens again at @p start,
@@ -684,7 +673,6 @@ export class ListChanges extends Part<DocumentEditor> {
     ) {
       return null;
     }
-    let log: Undo[] = [];
     const op: Op = {
       op: "setListStart",
       id: idOf(paragraph),
@@ -700,37 +688,24 @@ export class ListChanges extends Part<DocumentEditor> {
     ) {
       continuations.add(op);
     }
-    return {
-      ops: [op],
-      apply: () => {
-        this.listLog = [];
-        // a redo of the change before may have made it anew
-        const item = itemOf(paragraph)!;
-        const top = topListOf(paragraph)!;
-        const levels = definitionOf(top)!.levels;
-        if (start !== null) {
-          this.updateCount(item, { restart: true, start });
-        } else if (top.firstElementChild !== item) {
-          this.updateCount(item, { restart: false, start: levels[0].start });
-        } else {
-          const numbered = this.numberedBefore(top);
-          if (numbered !== null) {
-            this.continueAfter(item, numbered);
-            if (top.previousElementSibling === numbered) {
-              this.joinLists(numbered, top);
-            }
+    return this.listStep(op, () => {
+      // a redo of the change before may have made it anew
+      const item = itemOf(paragraph)!;
+      const top = topListOf(paragraph)!;
+      const levels = definitionOf(top)!.levels;
+      if (start !== null) {
+        this.updateCount(item, { restart: true, start });
+      } else if (top.firstElementChild !== item) {
+        this.updateCount(item, { restart: false, start: levels[0].start });
+      } else {
+        const numbered = this.numberedBefore(top);
+        if (numbered !== null) {
+          this.continueAfter(item, numbered);
+          if (top.previousElementSibling === numbered) {
+            this.joinLists(numbered, top);
           }
         }
-        log = this.listLog;
-        this.listLog = null;
-        this.owner.lists.renumber();
-      },
-      revert: () => {
-        for (let i = log.length - 1; i >= 0; --i) {
-          log[i]();
-        }
-        this.owner.lists.renumber();
-      },
-    };
+      }
+    });
   }
 }

@@ -24,6 +24,13 @@ const boxProperties: Record<BoxKey, "left" | "top" | "width" | "height"> = {
   height: "height",
 };
 
+/// Writes @p box into the style of @p frame.
+function assignBox(frame: HTMLElement, box: Partial<Box>) {
+  (Object.keys(box) as BoxKey[]).forEach((key) => {
+    frame.style[boxProperties[key]] = box[key]!;
+  });
+}
+
 /// Whether @p frame takes a place as well as a size: one the page places
 /// itself, as on a slide, not one in the flow of the text, nor one an odf
 /// transform places, which turns it about its corner.
@@ -96,18 +103,13 @@ export class Frames extends Part<DocumentEditor> {
         ? before[key]
         : centimetres(laidOut[key]);
     });
-    const assign = (lengths: Partial<Box>) => {
-      (Object.keys(lengths) as BoxKey[]).forEach((key) => {
-        frame.style[boxProperties[key]] = lengths[key]!;
-      });
-    };
     return {
       ops: [{ op: "setFrameBox", id: idOf(frame), from, box }],
       apply() {
-        assign(box);
+        assignBox(frame, box);
       },
       revert() {
-        assign(before);
+        assignBox(frame, before);
       },
     };
   }
@@ -229,18 +231,13 @@ export class Frames extends Part<DocumentEditor> {
         box.width = centimetres(to.width);
         box.height = centimetres(to.height);
       }
-      (Object.keys(boxProperties) as BoxKey[]).forEach((key) => {
-        frame.style[boxProperties[key]] =
-          box![key] === undefined ? before[key] : box![key];
-      });
+      assignBox(frame, { ...before, ...box });
     };
     const end = this.context.own(() => {
       target.removeEventListener("pointermove", follow);
       target.removeEventListener("pointerup", release);
       target.removeEventListener("pointercancel", release);
-      (Object.keys(boxProperties) as BoxKey[]).forEach((key) => {
-        frame.style[boxProperties[key]] = before[key];
-      });
+      assignBox(frame, before);
     });
     const release = (ended: PointerEvent) => {
       end();

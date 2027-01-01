@@ -83,6 +83,14 @@ export class Removed extends Part<DocumentEditor> {
   // what the page took away, by id: a restore puts that back, not a copy
   readonly elements = new Map<string, Removable>();
 
+  took(id: ElementId, element: Removable) {
+    this.elements.set(String(id), element);
+  }
+
+  returned(id: ElementId) {
+    this.elements.delete(String(id));
+  }
+
   /// The element @p id names in the model, or in what the page took away: the
   /// session may have ordered an edit there first. Throws where there is none.
   byId(id: ElementId) {
@@ -113,7 +121,7 @@ export class Removed extends Part<DocumentEditor> {
       ops: [{ op: "removeElement", id: idOf(element) }],
       apply: () => {
         leaving(element);
-        this.elements.set(String(idOf(element)), element);
+        this.took(idOf(element), element);
         parent.removeChild(element);
         if (styled !== null) {
           parent.removeChild(styled);
@@ -123,7 +131,7 @@ export class Removed extends Part<DocumentEditor> {
         }
       },
       revert: () => {
-        this.elements.delete(String(idOf(element)));
+        this.returned(idOf(element));
         putBack(parent, element, at);
         if (styled !== null) {
           parent.insertBefore(styled, element.nextSibling);

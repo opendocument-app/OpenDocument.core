@@ -3,6 +3,7 @@
 
 import type { Op } from "../odr.ts";
 import type { Place } from "./caret.ts";
+import { idOf, lineBoxOf, paragraphOf, refreshLineBox } from "./model.ts";
 import type { StepSelection } from "./model.ts";
 
 export interface Step {
@@ -17,15 +18,19 @@ export interface Step {
   caretBefore?: Place;
 }
 
-export interface RunStep extends Step {
-  run: HTMLElement;
-}
-
+/// A step that makes an element.
 export interface ElementStep extends Step {
   element: HTMLElement;
 }
 
 export type Undo = () => void;
+
+/// Takes back what @p log notes, the last first, and empties it.
+export function undoAll(log: Undo[]) {
+  while (log.length > 0) {
+    log.pop()!();
+  }
+}
 
 /// The side of its anchor an insert goes to; `"parent"` puts it last in that.
 export type Side = "before" | "after";
@@ -37,4 +42,40 @@ export interface NodePlace {
   node: Node;
   parent: Node;
   next: Node | null;
+}
+
+/// The step that puts @p nodes beside the run @p anchor, or last in the
+/// paragraph @p anchor where @p where is `"parent"`. @p op lacks only the
+/// place.
+export function insertedBeside(
+  anchor: HTMLElement,
+  where: Where,
+  op: Op,
+  nodes: [HTMLElement, ...HTMLElement[]],
+): ElementStep {
+  const paragraph = where === "parent" ? anchor : paragraphOf(anchor)!;
+  op[where] = idOf(anchor);
+  return {
+    element: nodes[0],
+    ops: [op],
+    apply() {
+      const parent = where === "parent" ? anchor : anchor.parentNode!;
+      const before =
+        where === "parent"
+          ? lineBoxOf(anchor)
+          : where === "after"
+            ? anchor.nextSibling
+            : anchor;
+      nodes.forEach((node) => {
+        parent.insertBefore(node, before);
+      });
+      refreshLineBox(paragraph);
+    },
+    revert() {
+      nodes.forEach((node) => {
+        node.remove();
+      });
+      refreshLineBox(paragraph);
+    },
+  };
 }

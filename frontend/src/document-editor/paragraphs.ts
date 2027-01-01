@@ -15,13 +15,10 @@ import {
 } from "./model.ts";
 import { leaving, putReturning } from "./removed.ts";
 import type { Removable, RemovedFrom } from "./removed.ts";
-import type { Step, Undo } from "./steps.ts";
+import { undoAll } from "./steps.ts";
+import type { ElementStep, Step, Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
-
-interface ParagraphStep extends Step {
-  paragraph: HTMLElement;
-}
 
 interface SplitStep extends Step {
   /// The paragraph the split made, null while it is not applied.
@@ -96,7 +93,7 @@ export class Paragraphs extends Part<DocumentEditor> {
     given?: ElementId,
   ): SplitStep {
     const id = given ?? this.owner.model.mint();
-    let undoLog: Undo[] = [];
+    const undoLog: Undo[] = [];
     const copies = new Map<HTMLElement, HTMLElement>();
     let tail: HTMLElement | null = null;
 
@@ -106,7 +103,6 @@ export class Paragraphs extends Part<DocumentEditor> {
       },
       ops: [splitOp(paragraph, after, id)],
       apply: () => {
-        undoLog = [];
         let stays: Node | null = after;
         let level =
           after === null ? paragraph : (after.parentNode as HTMLElement);
@@ -127,10 +123,7 @@ export class Paragraphs extends Part<DocumentEditor> {
         refreshLineBox(tail);
       },
       revert() {
-        for (let i = undoLog.length - 1; i >= 0; --i) {
-          undoLog[i]();
-        }
-        undoLog = [];
+        undoAll(undoLog);
         refreshLineBox(paragraph);
         tail = null;
       },
@@ -175,7 +168,7 @@ export class Paragraphs extends Part<DocumentEditor> {
     back: Removable,
   ): Step {
     const from = back.odrRemovedFrom!;
-    let undoLog: Undo[] = [];
+    const undoLog: Undo[] = [];
 
     /// @p stays, or the last after it that no op names and the merge did not
     /// bring: what is left of @p paragraph there.
@@ -198,11 +191,8 @@ export class Paragraphs extends Part<DocumentEditor> {
     }
 
     const revert = () => {
-      for (let i = undoLog.length - 1; i >= 0; --i) {
-        undoLog[i]();
-      }
-      undoLog = [];
-      this.owner.removed.elements.set(String(idOf(back)), back);
+      undoAll(undoLog);
+      this.owner.removed.took(idOf(back), back);
       refreshLineBox(paragraph);
       this.owner.lists.renumber();
     };
@@ -259,7 +249,7 @@ export class Paragraphs extends Part<DocumentEditor> {
           });
         });
         from.rejoined!();
-        this.owner.removed.elements.delete(String(idOf(back)));
+        this.owner.removed.returned(idOf(back));
         // taken from the end of @p paragraph since the merge
         this.owner.removed.elements.forEach((element) => {
           const left = element.odrRemovedFrom!;
@@ -279,7 +269,7 @@ export class Paragraphs extends Part<DocumentEditor> {
   mergeParagraph(paragraph: HTMLElement): Step {
     let next: Removable | null = null;
     let listed = false;
-    let undoLog: Undo[] = [];
+    const undoLog: Undo[] = [];
     const op = {
       op: "mergeParagraph",
       paragraph: idOf(paragraph),
@@ -299,7 +289,6 @@ export class Paragraphs extends Part<DocumentEditor> {
     return {
       ops: [op],
       apply: () => {
-        undoLog = [];
         next = paragraphAfter(paragraph)!;
         const parent = next.parentNode as Element;
         listed = isListBox(parent);
@@ -329,7 +318,7 @@ export class Paragraphs extends Part<DocumentEditor> {
         from.rejoined = this.rejoin(paragraph, next, from.moved);
         undoLog.push(from.rejoined);
         parent.removeChild(next);
-        this.owner.removed.elements.set(String(idOf(next)), next);
+        this.owner.removed.took(idOf(next), next);
         // as the core does: the item and the lists that leaves empty go
         let box: Element = parent;
         while (isListBox(box) && box.firstElementChild === null) {
@@ -350,11 +339,8 @@ export class Paragraphs extends Part<DocumentEditor> {
         }
       },
       revert: () => {
-        this.owner.removed.elements.delete(String(idOf(next!)));
-        for (let i = undoLog.length - 1; i >= 0; --i) {
-          undoLog[i]();
-        }
-        undoLog = [];
+        this.owner.removed.returned(idOf(next!));
+        undoAll(undoLog);
         refreshLineBox(paragraph);
         refreshLineBox(next!);
         if (listed) {
@@ -364,12 +350,12 @@ export class Paragraphs extends Part<DocumentEditor> {
     };
   }
 
-  insertParagraph(after: HTMLElement, given?: ElementId): ParagraphStep {
+  insertParagraph(after: HTMLElement, given?: ElementId): ElementStep {
     const id = given ?? this.owner.model.mint();
     const paragraph = shellCopy(after, id);
     paragraph.appendChild(document.createElement("br"));
     return {
-      paragraph,
+      element: paragraph,
       ops: [{ op: "insertParagraph", after: idOf(after), id }],
       apply() {
         after.parentNode!.insertBefore(paragraph, after.nextSibling);

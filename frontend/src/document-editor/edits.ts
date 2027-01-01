@@ -169,7 +169,7 @@ export class Edits extends Part<DocumentEditor> {
         this.runSteps.appendRun(start.paragraph, text),
       );
       return {
-        run: opened.run,
+        run: opened.element,
         offset: text.length,
         paragraph: start.paragraph,
       };
@@ -283,7 +283,7 @@ export class Edits extends Part<DocumentEditor> {
       const empty = this.history.perform(
         this.owner.paragraphs.insertParagraph(paragraph),
       );
-      return { paragraph: empty.paragraph, run: null, offset: 0 };
+      return { paragraph: empty.element, run: null, offset: 0 };
     }
 
     let after: HTMLElement | null = caret.run;
@@ -349,7 +349,7 @@ export class Edits extends Part<DocumentEditor> {
         this.runSteps.insertRun(run, "after", text.slice(caret.offset)),
       );
       this.history.perform(make(run, "after"));
-      return { run: tail.run, offset: 0, paragraph };
+      return { run: tail.element, offset: 0, paragraph };
     }
     const made = this.history.perform(make(run, "after"));
     const next = runAfter(run);

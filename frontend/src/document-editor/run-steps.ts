@@ -3,14 +3,9 @@
 import type { Op } from "../odr.ts";
 import type { ElementId } from "../../page-api";
 import { texts } from "./coalesce.ts";
-import {
-  idOf,
-  lineBoxOf,
-  paragraphOf,
-  refreshLineBox,
-  shellCopy,
-} from "./model.ts";
-import type { ElementStep, RunStep, Side, Step, Where } from "./steps.ts";
+import { idOf, refreshLineBox, shellCopy } from "./model.ts";
+import { insertedBeside } from "./steps.ts";
+import type { ElementStep, Side, Step, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
@@ -68,14 +63,14 @@ export class RunSteps extends Part<DocumentEditor> {
     where: Side,
     text: string,
     given?: ElementId,
-  ): RunStep {
+  ): ElementStep {
     const id = given ?? this.owner.model.mint();
     const run = shellCopy(anchor, id);
     run.textContent = text;
     const op: Op = { op: "insertRun", text, id };
     op[where] = idOf(anchor);
     return {
-      run,
+      element: run,
       ops: [op],
       apply() {
         anchor.parentNode!.insertBefore(
@@ -91,13 +86,17 @@ export class RunSteps extends Part<DocumentEditor> {
 
   /// The first run of a paragraph that holds none: what a reader types into
   /// after Enter.
-  appendRun(paragraph: HTMLElement, text: string, given?: ElementId): RunStep {
+  appendRun(
+    paragraph: HTMLElement,
+    text: string,
+    given?: ElementId,
+  ): ElementStep {
     const id = given ?? this.owner.model.mint();
     const run = document.createElement("x-s");
     run.setAttribute("data-odr-id", String(id));
     run.textContent = text;
     return {
-      run,
+      element: run,
       ops: [{ op: "insertRun", parent: idOf(paragraph), text, id }],
       apply() {
         // ahead of the line box, which is the paragraph's last child
@@ -126,29 +125,9 @@ export class RunSteps extends Part<DocumentEditor> {
     if (where !== "parent" && anchor.hasAttribute("style")) {
       styled.setAttribute("style", anchor.getAttribute("style")!);
     }
-    const paragraph = where === "parent" ? anchor : paragraphOf(anchor)!;
-    const op: Op = { op: "insertLineBreak", id };
-    op[where] = idOf(anchor);
-    return {
-      element: lineBreak,
-      ops: [op],
-      apply() {
-        const parent = where === "parent" ? anchor : anchor.parentNode!;
-        const before =
-          where === "parent"
-            ? lineBoxOf(anchor)
-            : where === "after"
-              ? anchor.nextSibling
-              : anchor;
-        parent.insertBefore(lineBreak, before);
-        parent.insertBefore(styled, before);
-        refreshLineBox(paragraph);
-      },
-      revert() {
-        lineBreak.parentNode!.removeChild(lineBreak);
-        styled.parentNode!.removeChild(styled);
-        refreshLineBox(paragraph);
-      },
-    };
+    return insertedBeside(anchor, where, { op: "insertLineBreak", id }, [
+      lineBreak,
+      styled,
+    ]);
   };
 }

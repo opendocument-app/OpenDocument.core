@@ -4,13 +4,8 @@ import type { Op } from "../odr.ts";
 import type { ElementId, InsertCommentRequest } from "../../page-api";
 import { gapOf, holdsContent, paragraphsAt } from "./caret.ts";
 import type { Span } from "./caret.ts";
-import {
-  idOf,
-  lineBoxOf,
-  paragraphOf,
-  refreshLineBox,
-  runsOf,
-} from "./model.ts";
+import { runsOf } from "./model.ts";
+import { insertedBeside } from "./steps.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
@@ -95,7 +90,6 @@ export class Comments extends Part<DocumentEditor> {
     }
     text.appendChild(document.createElement(note.text ? "wbr" : "br"));
 
-    const paragraph = where === "parent" ? anchor : paragraphOf(anchor)!;
     const op: Op = {
       op: "insertAnnotation",
       id,
@@ -109,26 +103,7 @@ export class Comments extends Part<DocumentEditor> {
     if (runId !== null) {
       op.run = runId;
     }
-    op[where] = idOf(anchor);
-    return {
-      element: marker,
-      ops: [op],
-      apply() {
-        const parent = where === "parent" ? anchor : anchor.parentNode!;
-        const before =
-          where === "parent"
-            ? lineBoxOf(anchor)
-            : where === "after"
-              ? anchor.nextSibling
-              : anchor;
-        parent.insertBefore(marker, before);
-        refreshLineBox(paragraph);
-      },
-      revert() {
-        marker.parentNode!.removeChild(marker);
-        refreshLineBox(paragraph);
-      },
-    };
+    return insertedBeside(anchor, where, op, [marker]);
   }
 
   /// A comment of @p request `{text, author}` at the caret, or after what is

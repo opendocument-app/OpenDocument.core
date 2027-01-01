@@ -13,8 +13,8 @@ import type { Box } from "./frames.ts";
 import { moved, named } from "../indices.ts";
 import { pageIdOf } from "./model.ts";
 import { leaving } from "./removed.ts";
-import type { Step } from "./steps.ts";
-import { FIXED_LENGTH } from "./values.ts";
+import type { ElementStep, Step } from "./steps.ts";
+import { FIXED_LENGTH, isCount } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
@@ -24,14 +24,6 @@ interface Instance {
   fragment: DocumentFragment;
   ids: Record<string, ElementId[]>;
   elements: Record<string, HTMLElement>;
-}
-
-interface SlideStep extends Step {
-  slide: HTMLElement;
-}
-
-interface FrameStep extends Step {
-  frame: HTMLElement;
 }
 
 /// A box in the middle of @p page, two thirds as wide.
@@ -110,7 +102,7 @@ export class Slides extends Part<DocumentEditor> {
 
   /// The step that puts a slide of the @p layout -th template at @p index;
   /// @p given is the op of another participant's, for its ids.
-  insertSlideStep(index: number, layout: number, given?: Op): SlideStep {
+  insertSlideStep(index: number, layout: number, given?: Op): ElementStep {
     const all = this.model.pages();
     const page = this.instantiate(
       this.slideTemplates()[layout],
@@ -131,7 +123,7 @@ export class Slides extends Part<DocumentEditor> {
     const before =
       index < all.length ? all[index] : all[all.length - 1].nextSibling;
     return {
-      slide,
+      element: slide,
       ops: [
         {
           op: "insertSlide",
@@ -163,11 +155,11 @@ export class Slides extends Part<DocumentEditor> {
       ops: [{ op: "removeSlide", page: id }],
       apply: () => {
         leaving(slide);
-        this.owner.removed.elements.set(String(id), slide);
+        this.owner.removed.took(id, slide);
         parent.removeChild(slide);
       },
       revert: () => {
-        this.owner.removed.elements.delete(String(id));
+        this.owner.removed.returned(id);
         parent.insertBefore(slide, next);
       },
     };
@@ -202,7 +194,7 @@ export class Slides extends Part<DocumentEditor> {
 
   /// The step that puts a text box at @p box on @p page; @p given is the op
   /// of another participant's, for its ids.
-  insertTextBoxStep(page: HTMLElement, box: Box, given?: Op): FrameStep {
+  insertTextBoxStep(page: HTMLElement, box: Box, given?: Op): ElementStep {
     const made = this.instantiate(
       this.context.find<HTMLTemplateElement>("template.odr-text-box-template")!,
       ["data-odr-frame", "data-odr-paragraph"],
@@ -220,7 +212,7 @@ export class Slides extends Part<DocumentEditor> {
     frame.style.width = box.width;
     frame.style.height = box.height;
     return {
-      frame,
+      element: frame,
       ops: [
         {
           op: "insertTextBox",
@@ -262,10 +254,7 @@ export class Slides extends Part<DocumentEditor> {
     if (
       template === undefined ||
       all.length === 0 ||
-      typeof index !== "number" ||
-      index < 0 ||
-      index > all.length ||
-      index !== Math.floor(index)
+      !isCount(index, 0, all.length)
     ) {
       this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
@@ -274,7 +263,7 @@ export class Slides extends Part<DocumentEditor> {
     this.owner.state.gesture += 1;
     const slide = this.owner.history.perform(
       this.insertSlideStep(index, layout),
-    ).slide;
+    ).element;
     // under a single-page layout, the slide becomes the one shown
     if (this.parts.chunks !== undefined) {
       this.parts.chunks.show(slide);
@@ -357,10 +346,7 @@ export class Slides extends Part<DocumentEditor> {
     if (
       slides.length === 0 ||
       (by !== null && detail.index !== null) ||
-      typeof index !== "number" ||
-      index < 0 ||
-      index > all.length - slides.length ||
-      index !== Math.floor(index)
+      !isCount(index, 0, all.length - slides.length)
     ) {
       this.parts.editing.refuse("unsupportedEdit", detail);
       return false;
@@ -432,7 +418,7 @@ export class Slides extends Part<DocumentEditor> {
     this.owner.state.gesture += 1;
     this.objectGestures.caretInto(
       this.owner.history.perform(this.insertTextBoxStep(page, box as Box))
-        .frame,
+        .element,
     );
     return true;
   };

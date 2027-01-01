@@ -6,7 +6,7 @@ import type { Note } from "./comments.ts";
 import type { Box } from "./frames.ts";
 import { paragraphAfter } from "./model.ts";
 import type { Picture } from "./pictures.ts";
-import type { Step } from "./steps.ts";
+import type { Side, Step, Where } from "./steps.ts";
 import { setParagraphStyle } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
@@ -57,38 +57,13 @@ export class Remote extends Part<DocumentEditor> {
             op.id,
           );
         }
-        return op.after !== undefined
-          ? this.owner.runSteps.insertRun(
-              this.removed.byId(op.after),
-              "after",
-              op.text,
-              op.id,
-            )
-          : this.owner.runSteps.insertRun(
-              this.removed.byId(op.before),
-              "before",
-              op.text,
-              op.id,
-            );
+        return this.owner.runSteps.insertRun(
+          ...(this.anchorOf(op) as [HTMLElement, Side]),
+          op.text,
+          op.id,
+        );
       case "insertLineBreak":
-        if (op.parent !== undefined) {
-          return this.owner.runSteps.insertLineBreak(
-            this.removed.byId(op.parent),
-            "parent",
-            op.id,
-          );
-        }
-        return op.after !== undefined
-          ? this.owner.runSteps.insertLineBreak(
-              this.removed.byId(op.after),
-              "after",
-              op.id,
-            )
-          : this.owner.runSteps.insertLineBreak(
-              this.removed.byId(op.before),
-              "before",
-              op.id,
-            );
+        return this.owner.runSteps.insertLineBreak(...this.anchorOf(op), op.id);
       case "insertTable":
         return this.owner.tables.insertTableBefore(
           this.removed.byId(op.before),
@@ -118,49 +93,17 @@ export class Remote extends Part<DocumentEditor> {
             op.id,
           );
         }
-        if (op.parent !== undefined) {
-          return this.owner.pictures.insertImageStep(
-            this.removed.byId(op.parent),
-            "parent",
-            op as Op & Picture,
-            op.id,
-          );
-        }
-        return op.after !== undefined
-          ? this.owner.pictures.insertImageStep(
-              this.removed.byId(op.after),
-              "after",
-              op as Op & Picture,
-              op.id,
-            )
-          : this.owner.pictures.insertImageStep(
-              this.removed.byId(op.before),
-              "before",
-              op as Op & Picture,
-              op.id,
-            );
+        return this.owner.pictures.insertImageStep(
+          ...this.anchorOf(op),
+          op as Op & Picture,
+          op.id,
+        );
       case "insertAnnotation":
-        if (op.parent !== undefined) {
-          return this.owner.comments.insertAnnotationStep(
-            this.removed.byId(op.parent),
-            "parent",
-            op as Op & Note,
-            op.id,
-          );
-        }
-        return op.after !== undefined
-          ? this.owner.comments.insertAnnotationStep(
-              this.removed.byId(op.after),
-              "after",
-              op as Op & Note,
-              op.id,
-            )
-          : this.owner.comments.insertAnnotationStep(
-              this.removed.byId(op.before),
-              "before",
-              op as Op & Note,
-              op.id,
-            );
+        return this.owner.comments.insertAnnotationStep(
+          ...this.anchorOf(op),
+          op as Op & Note,
+          op.id,
+        );
       case "removeElement":
         return this.removed.removeElement(attached(this.removed.byId(op.id)));
       case "restoreElement":
@@ -249,6 +192,17 @@ export class Remote extends Part<DocumentEditor> {
       default:
         throw new Error(`no view of ${op.op}`);
     }
+  }
+
+  /// The element @p op puts something at, and on which side of it.
+  private anchorOf(op: Op): [HTMLElement, Where] {
+    const where =
+      op.parent !== undefined
+        ? "parent"
+        : op.after !== undefined
+          ? "after"
+          : "before";
+    return [this.removed.byId(op[where]), where];
   }
 
   /// The run @p id, checked to hold @p expected at @p offset, and to be

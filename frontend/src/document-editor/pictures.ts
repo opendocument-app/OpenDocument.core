@@ -2,13 +2,8 @@
 
 import type { Op } from "../odr.ts";
 import type { ElementId, InsertImageRequest } from "../../page-api";
-import {
-  idOf,
-  lineBoxOf,
-  pageIdOf,
-  paragraphOf,
-  refreshLineBox,
-} from "./model.ts";
+import { pageIdOf } from "./model.ts";
+import { insertedBeside } from "./steps.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { imageSize } from "./image-size.ts";
 import { centimetres, FIXED_LENGTH, pixels } from "./values.ts";
@@ -140,28 +135,7 @@ export class Pictures extends Part<DocumentEditor> {
       id,
       "position:relative;display:inline-block;",
     );
-    const paragraph = where === "parent" ? anchor : paragraphOf(anchor)!;
-    const op = imageOp(image, id);
-    op[where] = idOf(anchor);
-    return {
-      element: frame,
-      ops: [op],
-      apply() {
-        const parent = where === "parent" ? anchor : anchor.parentNode!;
-        const before =
-          where === "parent"
-            ? lineBoxOf(anchor)
-            : where === "after"
-              ? anchor.nextSibling
-              : anchor;
-        parent.insertBefore(frame, before);
-        refreshLineBox(paragraph);
-      },
-      revert() {
-        frame.parentNode!.removeChild(frame);
-        refreshLineBox(paragraph);
-      },
-    };
+    return insertedBeside(anchor, where, imageOp(image, id), [frame]);
   }
 
   /// A picture of @p image on the slide or drawing page @p page, at

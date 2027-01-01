@@ -135,7 +135,8 @@ export class Composition extends Part<DocumentEditor> {
     this.compositionGesture ??= this.state.gesture + 1;
     this.state.gesture = this.compositionGesture;
     const append = () =>
-      this.owner.history.perform(this.owner.runSteps.appendRun(home, "")).run;
+      this.owner.history.perform(this.owner.runSteps.appendRun(home, ""))
+        .element;
     const split = opening !== null && !opening.last;
     // a log of that scope holds no paragraph operation
     const refused = split && this.api.editing.scope() === "paragraph";
