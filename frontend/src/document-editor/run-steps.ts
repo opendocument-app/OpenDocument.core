@@ -2,12 +2,35 @@
 
 import type { Op } from "../odr.ts";
 import type { ElementId } from "../../page-api";
+import { offsetInRun } from "./caret.ts";
 import { texts } from "./coalesce.ts";
 import { idOf, refreshLineBox, shellCopy } from "./model.ts";
 import { insertedBeside } from "./steps.ts";
 import type { ElementStep, Side, Step, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
+
+/// Takes what a search marked out of @p run, whose text is one node then. An
+/// end of the selection in it stays where it is.
+function joinText(run: HTMLElement) {
+  const node = document.createTextNode(run.textContent);
+  const selection = window.getSelection()!;
+  const moved = (at: Node | null, offset: number): [Node | null, number] =>
+    run.contains(at) ? [node, offsetInRun(run, at!, offset)] : [at, offset];
+  const anchor = moved(selection.anchorNode, selection.anchorOffset);
+  const focus = moved(selection.focusNode, selection.focusOffset);
+  run.textContent = "";
+  run.appendChild(node);
+  if (anchor[0] === node || focus[0] === node) {
+    const focused = document.activeElement as HTMLElement | null;
+    selection.setBaseAndExtent(anchor[0]!, anchor[1], focus[0]!, focus[1]);
+    // Chrome focuses what the selection is in
+    if (focused !== document.activeElement) {
+      focused?.focus({ preventScroll: true });
+    }
+  }
+  return node;
+}
 
 /// Writes @p text in place of @p deleted at @p offset of @p run. The browser
 /// moves a caret beside it along, which a new text node would lose.
@@ -17,14 +40,10 @@ function replaceText(
   deleted: string,
   text: string,
 ) {
-  const node = run.firstChild;
-  if (node instanceof Text && node === run.lastChild) {
-    node.replaceData(offset, deleted.length, text);
-  } else {
-    const before = run.textContent;
-    run.textContent =
-      before.slice(0, offset) + text + before.slice(offset + deleted.length);
-  }
+  const first = run.firstChild;
+  const node =
+    first instanceof Text && first === run.lastChild ? first : joinText(run);
+  node.replaceData(offset, deleted.length, text);
 }
 
 export class RunSteps extends Part<DocumentEditor> {
