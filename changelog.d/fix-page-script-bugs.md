@@ -1,7 +1,8 @@
 ### Editing
 
-- A column can be inserted at the right of a table whose file states fewer
-  columns than its rows have cells.
+- A table whose file states another number of columns than its rows have cells
+  refuses new and removed rows and columns with `unsupportedEdit`. The page took
+  them, and the save failed.
 - `odr.editing.connect` answers false on a page that cannot be edited.
 - Removing or moving several slides calls `onEditChange` once, and its undo
   puts the selection back.
