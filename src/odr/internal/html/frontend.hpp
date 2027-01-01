@@ -65,8 +65,11 @@ constexpr std::uint32_t chunks_per_index = 64;
 bool writes_dark_style(const HtmlConfig &config);
 std::string_view dark_style_media(const HtmlConfig &config);
 
+/// The page lifecycle that every script below is built on, so a page writes it
+/// ahead of them.
+void write_base_script(const WritingState &state);
 /// `odr.editing`, `odr.onError` and `odr.generateDiff`. Written by every
-/// document view, and **first**: the editors below attach to it.
+/// document view, and ahead of the editors below, which attach to it.
 void write_editing_script(const WritingState &state);
 /// Source/view mapping for text renderers.
 void write_document_view_script(const WritingState &state);
@@ -126,9 +129,7 @@ HtmlResources locate_filesystem_resources(const HtmlConfig &config);
 HtmlResources locate_text_resources(const HtmlConfig &config);
 HtmlResources locate_xml_resources(const HtmlConfig &config);
 HtmlResources locate_media_resources(const HtmlConfig &config);
-HtmlResources locate_search_resources(const HtmlConfig &config);
-HtmlResources locate_read_aloud_resources(const HtmlConfig &config);
+HtmlResources locate_pdf_resources(const HtmlConfig &config);
 HtmlResources locate_viewport_resources(const HtmlConfig &config);
-HtmlResources locate_pdf_annotation_resources(const HtmlConfig &config);
 
 } // namespace odr::internal::html

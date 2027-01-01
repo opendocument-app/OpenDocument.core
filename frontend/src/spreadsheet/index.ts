@@ -1,4 +1,4 @@
-import { define } from "../odr.ts";
+import { define } from "../lifecycle.ts";
 import { Sheets } from "./sheets.ts";
 
 define({

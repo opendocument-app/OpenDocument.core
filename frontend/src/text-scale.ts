@@ -2,8 +2,7 @@
 // `docs/design/pagination.md`.
 
 import { caretAt } from "./dom.ts";
-import { Installed } from "./lifecycle.ts";
-import { define } from "./odr.ts";
+import { Installed, define } from "./lifecycle.ts";
 
 const PROPERTY = "--odr-text-scale";
 const minScale = 0.5;

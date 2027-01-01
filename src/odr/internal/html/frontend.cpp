@@ -107,6 +107,10 @@ constexpr Asset text_scale_js_asset{HtmlResourceType::js, "text/javascript",
 constexpr Asset document_editor_js_asset{
     HtmlResourceType::js, "text/javascript", "document-editor.js",
     frontend_assets::document_editor_js};
+/// What the other scripts are built on, so a page carries it ahead of its
+/// first.
+constexpr Asset base_js_asset{HtmlResourceType::js, "text/javascript",
+                              "base.js", frontend_assets::base_js};
 /// The mode, the refusals and the log a save reads, generic over the formats,
 /// and what is drawn over the text without touching it: other participants'
 /// carets and selections.
@@ -183,6 +187,9 @@ HtmlResources locate_all(const std::span<const Asset> assets,
     // a fragment has its styles inside
     if (config.fragment && asset.type == HtmlResourceType::css) {
       continue;
+    }
+    if (asset.type == HtmlResourceType::js) {
+      locate(base_js_asset, config, resources);
     }
     locate(asset, config, resources);
   }
@@ -429,6 +436,10 @@ void html::write_page_layout_attribute(const HtmlConfig &config,
   }
 }
 
+void html::write_base_script(const WritingState &state) {
+  write_script(base_js_asset, state);
+}
+
 void html::write_editing_script(const WritingState &state) {
   write_error_codes(state);
   write_script(editing_js_asset, state);
@@ -593,16 +604,6 @@ HtmlResources html::locate_xml_resources(const HtmlConfig &config) {
   return resources;
 }
 
-HtmlResources html::locate_search_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{search_css_asset, search_js_asset};
-  return locate_all(assets, config);
-}
-
-HtmlResources html::locate_read_aloud_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{read_aloud_js_asset};
-  return locate_all(assets, config);
-}
-
 HtmlResources html::locate_viewport_resources(const HtmlConfig &config) {
   static constexpr std::array assets{viewport_js_asset};
   HtmlResources resources = locate_all(assets, config);
@@ -610,10 +611,13 @@ HtmlResources html::locate_viewport_resources(const HtmlConfig &config) {
   return resources;
 }
 
-HtmlResources html::locate_pdf_annotation_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{pdf_annotation_css_asset,
-                                     pdf_annotation_js_asset};
-  return locate_all(assets, config);
+HtmlResources html::locate_pdf_resources(const HtmlConfig &config) {
+  static constexpr std::array assets{
+      search_css_asset,         search_js_asset,   read_aloud_js_asset,
+      pdf_annotation_css_asset, viewport_js_asset, pdf_annotation_js_asset};
+  HtmlResources resources = locate_all(assets, config);
+  locate_host_bridge(config, resources);
+  return resources;
 }
 
 HtmlResources html::locate_media_resources(const HtmlConfig &config) {

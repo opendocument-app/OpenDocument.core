@@ -1,4 +1,4 @@
-import { define } from "../odr.ts";
+import { define } from "../lifecycle.ts";
 import { ReadAloud } from "./read-aloud.ts";
 
 define({

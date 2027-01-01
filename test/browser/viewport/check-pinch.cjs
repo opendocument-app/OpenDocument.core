@@ -18,6 +18,7 @@ run(
         .map((i) => `<div class="odr-page" id="p${i}">slide ${i}</div>`)
         .join("")}</div><div style="height:2000px"></div>
       <script>var changes = []; window.odr = { onPageChange: function (detail) { changes.push(detail.page); } };</script>` +
+        script("base.js") +
         script("viewport.js"),
     );
     const client = await page.context().newCDPSession(page);

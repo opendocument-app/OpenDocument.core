@@ -2,8 +2,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Registry } from "../src/lifecycle.ts";
-import type { Context } from "../src/lifecycle.ts";
+import { Registry } from "../src/base/lifecycle.ts";
+import type { Context } from "../src/base/lifecycle.ts";
 import type { Page } from "../src/odr.ts";
 
 function root(...inside: unknown[]) {

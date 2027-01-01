@@ -10,9 +10,8 @@ import {
   type SourceSelection,
   type TextMap,
   type TextMapEntry,
-  define,
 } from "./odr.ts";
-import { Installed } from "./lifecycle.ts";
+import { Installed, define } from "./lifecycle.ts";
 
 /// A composition under way in the fragment `view`: the text of `source` is
 /// `prefix`, what `view` holds, and `suffix`.

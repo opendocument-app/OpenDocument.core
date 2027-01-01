@@ -11,7 +11,6 @@ import type {
   EditSelection,
   ElementId,
   FormatKey,
-  OdrCallbacks,
   OdrChunks,
   OdrEditing,
   OdrPage,
@@ -22,8 +21,7 @@ import type {
   PinnedCell,
   SelectionStyle,
 } from "../page-api";
-import { Registry } from "./lifecycle.ts";
-import type { Context, Feature } from "./lifecycle.ts";
+import type { Base } from "./base/index.ts";
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -622,75 +620,7 @@ declare global {
   interface HTMLElementEventMap extends PageEvents, PinchEvents {}
 
   interface Window {
-    /// Every bundle carries `lifecycle.ts`; the first one's is the page's.
-    odrFrontend?: Frontend;
+    /// Set by `base.js`, which a page loads ahead of its other scripts.
+    odrFrontend?: Base;
   }
-}
-
-interface Frontend {
-  registry: Registry;
-  /// The document of a page core wrote, null where `autoStart` is off.
-  home: Context | null;
-  /// Whose chunk a script on its way fills.
-  scripts: WeakMap<Element, Context>;
-}
-
-export const odr = (window.odr ??= {} as OdrPage) as unknown as Page;
-
-/// The api of a document the host creates: the callbacks it gave.
-function apiWith(callbacks?: OdrCallbacks | null): Page {
-  Object.keys(callbacks ?? {}).forEach((name) => {
-    if (!/^on[A-Z]/.test(name)) {
-      throw new TypeError(`no such callback: ${name}`);
-    }
-  });
-  return { ...callbacks } as unknown as Page;
-}
-
-function open(): Frontend {
-  const registry = new Registry();
-  const opened: Frontend = { registry, home: null, scripts: new WeakMap() };
-  odr.create = (root, callbacks) => {
-    if (!(root instanceof HTMLElement)) {
-      throw new TypeError("the root is no element");
-    }
-    return registry.create(root, apiWith(callbacks)).api;
-  };
-  // A chunk script knows `window.odr` alone. One that comes after its document
-  // was destroyed fills nothing.
-  const waiting = () => {
-    const script = document.currentScript;
-    const context = (script && opened.scripts.get(script)) ?? opened.home;
-    return context === null || context.ended
-      ? undefined
-      : context.parts.chunkScripts;
-  };
-  odr.chunks = {
-    fill(index: number | string, html: string) {
-      const scripts = waiting();
-      if (scripts !== undefined) {
-        scripts.fill(index, html);
-      }
-    },
-    text(byKey: Record<string, string>) {
-      const scripts = waiting();
-      if (scripts !== undefined) {
-        scripts.text(byKey);
-      }
-    },
-  } as Page["chunks"];
-  if (odr.autoStart !== false) {
-    opened.home = registry.create(document.body, odr);
-  }
-  return opened;
-}
-const frontend = (window.odrFrontend ??= open());
-
-export function define(feature: Feature) {
-  frontend.registry.define(feature);
-}
-
-/// Says that @p script fills chunks of @p context.
-export function claim(script: Element, context: Context) {
-  frontend.scripts.set(script, context);
 }

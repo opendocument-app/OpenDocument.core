@@ -4,7 +4,7 @@ import { elementOf } from "../dom.ts";
 import { hidden, walker } from "../text-blocks.ts";
 import { atom, pending, readable, reject } from "./blocks.ts";
 import { Part } from "../lifecycle.ts";
-import type { Port } from "../port.ts";
+import type { Port } from "../base/port.ts";
 import type { ReadAloud } from "./read-aloud.ts";
 
 /// What of the port shows content.

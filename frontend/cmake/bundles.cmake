@@ -6,6 +6,7 @@
 #         -P frontend/cmake/bundles.cmake
 
 set(ODR_FRONTEND_BUNDLES
+        "base"
         "document-editor"
         "document-view"
         "editing"

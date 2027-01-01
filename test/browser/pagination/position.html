@@ -82,7 +82,7 @@
         '<div class="odr-pagination-inner" style="height:100%;display:flex;flex-direction:column"><div class="odr-pagination-header">Header</div>' +
         '<div class="odr-pagination-body" style="flex:1;min-height:0"></div></div></div></template>' +
         "</div>" +
-        ["blocks", "search", "editing", "document-view", "pagination", "viewport"]
+        ["base", "search", "editing", "document-view", "pagination", "viewport"]
           .map(function (script) {
             return '<script src="' + script + '.js"><\/script>';
           })
@@ -266,7 +266,7 @@
                 "<style>body{margin:0;font:16px/20px sans-serif}" +
                 ".odr-chunk:empty{height:2000px}</style><body>" +
                 body +
-                '<script src="viewport.js"><\/script>',
+                '<script src="base.js"><\/script><script src="viewport.js"><\/script>',
             ],
             { type: "text/html" },
           ),

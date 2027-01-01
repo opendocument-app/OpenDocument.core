@@ -15,7 +15,7 @@
         '<style media="screen and (prefers-color-scheme: dark)">' +
         "body{background:rgb(0,0,0)}</style>" +
         '<style media="print">body{color:rgb(1,2,3)}</style>' +
-        "<body><script src=\"viewport.js\"><\/script>";
+        "<body><script src=\"base.js\"><\/script><script src=\"viewport.js\"><\/script>";
       var element = document.createElement("iframe");
       element.srcdoc = view;
       element.onload = function () {

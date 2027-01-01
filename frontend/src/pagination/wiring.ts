@@ -2,8 +2,7 @@
 
 import type { PaginationOptions } from "../../page-api";
 import { type ChangeRecord } from "./edits.ts";
-import { Part } from "../lifecycle.ts";
-import { Room } from "../port.ts";
+import { Part, Room } from "../lifecycle.ts";
 import type { Pagination } from "./pagination.ts";
 
 export class Wiring extends Part<Pagination> {

@@ -1,6 +1,6 @@
 // Running a script that fills chunks, which core writes (`lazy-loading.md`).
 
-import { claim } from "../odr.ts";
+import { claim } from "../lifecycle.ts";
 import type { Context } from "../lifecycle.ts";
 
 /// Calls @p done once, with false where the script failed or the document was

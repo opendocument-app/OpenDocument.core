@@ -1,4 +1,4 @@
-import { define } from "../odr.ts";
+import { define } from "../lifecycle.ts";
 import { Search } from "./search.ts";
 
 define({

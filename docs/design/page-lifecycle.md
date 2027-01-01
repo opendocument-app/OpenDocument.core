@@ -48,8 +48,8 @@ the early return of today's `start()`. `create` installs what is defined, in the
 order it was defined. On a page with its own document `define` installs at once,
 so an API appears when it does today.
 
-Bundles share no modules, so the registry lives on `window`, under a name that
-is no API.
+`base.js` has the registry and the classes below, and puts them on `window`
+under a name that is no API. Every page loads it ahead of its other scripts.
 
 ### 2. A document owns what it starts
 

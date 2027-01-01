@@ -462,6 +462,7 @@ void write_body_end(const Document &document, const WritingState &state) {
     out.write_element_end("div");
   }
 
+  write_base_script(state);
   write_search_script(state);
   write_read_aloud_script(state);
   write_fonts_script(state);

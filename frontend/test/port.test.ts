@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Room } from "../src/port.ts";
+import { Room } from "../src/base/port.ts";
 
 /// A column 300 wide, whose scroll bar takes 15.
 function column() {

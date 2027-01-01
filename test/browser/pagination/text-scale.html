@@ -60,7 +60,7 @@
       '<div class="odr-pagination-inner" style="margin:20px">' +
       '<div class="odr-pagination-header"><x-s style="font-size:8pt">Header</x-s></div>' +
       '<div class="odr-pagination-body"></div></div></div></template></div>' +
-      '<script src="search.js"><\/script>' +
+      '<script src="base.js"><\/script><script src="search.js"><\/script>' +
       '<script src="editing.js"><\/script><script src="document-view.js"><\/script>' +
       '<script src="pagination.js"><\/script><script src="text-scale.js"><\/script>' +
       '<script src="viewport.js"><\/script><script src="fonts.js"><\/script>' +
@@ -288,7 +288,7 @@
         '<div data-odr-pagination="false" style="--odr-text-scale:2">' +
         '<div class="odr-pagination-original"><div class="odr-text-flow">' +
         '<x-p><x-s id="run" style="font-size:12pt">Opened</x-s></x-p>' +
-        '</div></div></div><script src="text-scale.js"><\/script>';
+        '</div></div></div><script src="base.js"><\/script><script src="text-scale.js"><\/script>';
       document.body.appendChild(opened);
       await until(function () {
         var ow = opened.contentWindow;

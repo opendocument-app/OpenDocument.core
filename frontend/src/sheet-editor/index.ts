@@ -1,4 +1,4 @@
-import { define } from "../odr.ts";
+import { define } from "../lifecycle.ts";
 import { WorkbookEditor } from "./workbook-editor.ts";
 
 define({

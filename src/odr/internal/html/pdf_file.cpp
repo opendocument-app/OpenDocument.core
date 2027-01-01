@@ -1342,18 +1342,7 @@ class HtmlServiceImpl final : public HtmlService {
 public:
   HtmlServiceImpl(PdfFile pdf_file, HtmlConfig config, const Logger &logger)
       : HtmlService(std::move(config), logger), m_pdf_file{std::move(pdf_file)},
-        m_resources{locate_search_resources(this->config())} {
-    for (auto &&resource : locate_read_aloud_resources(this->config())) {
-      m_resources.emplace_back(std::move(resource));
-    }
-    // declared before any page is parsed, so before the views are known
-    for (auto &&resource : locate_viewport_resources(this->config())) {
-      m_resources.push_back(std::move(resource));
-    }
-    for (auto &&resource : locate_pdf_annotation_resources(this->config())) {
-      m_resources.emplace_back(std::move(resource));
-    }
-  }
+        m_resources{locate_pdf_resources(this->config())} {}
 
   /// Parses once, applies the `[page_range_begin, page_range_end)` range and
   /// builds the views: the combined document plus one per rendered page. The
@@ -2502,6 +2491,7 @@ public:
       out.write_element_end("div");
     }
     out.write_element_end("div"); // .d
+    write_base_script(state);
     write_search_script(state);
     write_read_aloud_script(state);
     write_viewport_script(state);
@@ -2999,6 +2989,7 @@ public:
       out.write_element_end("div"); // .p
     }
     out.write_element_end("div"); // .d
+    write_base_script(state);
     write_search_script(state);
     write_read_aloud_script(state);
     write_viewport_script(state);

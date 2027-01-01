@@ -1,4 +1,4 @@
-import { define } from "../odr.ts";
+import { define } from "../lifecycle.ts";
 import { DocumentEditor } from "./document-editor.ts";
 
 // A view with no addressed page, paragraph or run is not this editor's: a
