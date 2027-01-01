@@ -69,15 +69,47 @@ function textBefore(op: Op): string {
   return op.op === "setText" ? op.from : texts.get(op)!.before;
 }
 
+/// @p ops without the splits that a later merge took back, as Backspace does
+/// after Enter. A run that Enter cut off stays: the page goes on under its id.
+function withoutTakenBack(ops: Op[]) {
+  const result: Op[] = [];
+  for (const op of ops) {
+    if (op.op === "mergeParagraph") {
+      const names = NAMING.concat("next");
+      let at = result.length - 1;
+      while (
+        at >= 0 &&
+        !names.some(
+          (field) =>
+            result[at][field] === op.paragraph || result[at][field] === op.next,
+        )
+      ) {
+        --at;
+      }
+      const split = result[at];
+      if (
+        split?.op === "splitParagraph" &&
+        split.paragraph === op.paragraph &&
+        split.id === op.next
+      ) {
+        result.splice(at, 1);
+        continue;
+      }
+    }
+    result.push(op);
+  }
+  return result;
+}
+
 /// Folds what a save need not carry: several edits to one run are one
 /// `setText` from the text it started at to the one it ends at, a run
 /// created and typed into is one insert, and two marks on one run, or two
-/// styles of one paragraph, are one where the later keys win. The result is
-/// still invertible.
+/// styles of one paragraph, are one where the later keys win. Text that is
+/// back to what it was is no edit. The result is still invertible.
 export function coalesce(ops: Op[]) {
   const result: Op[] = [];
   const naming = new Map<ElementId, number[]>();
-  for (const op of ops) {
+  for (const op of withoutTakenBack(ops)) {
     let at = -1;
     if (TEXT_OPS.includes(op.op)) {
       at = foldable(result, naming, op, ["insertRun"].concat(TEXT_OPS), [
@@ -124,5 +156,5 @@ export function coalesce(ops: Op[]) {
     });
     result.push(op);
   }
-  return result;
+  return result.filter((op) => op.op !== "setText" || op.from !== op.text);
 }

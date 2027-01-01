@@ -2078,10 +2078,7 @@
       input("deleteContentBackward");
       check(
         "Backspace in the empty paragraph Enter left merges it back",
-        JSON.stringify(ops().map(function (op) {
-          return op.op;
-        })) === '["splitParagraph","mergeParagraph"]' &&
-          caret() === "31:5",
+        ops().length === 0 && !opened.isConnected && caret() === "31:5",
         JSON.stringify(ops()) + " " + caret()
       );
       reset();
@@ -2092,9 +2089,14 @@
       input("deleteContentBackward");
       check(
         "and so does Backspace at a caret no range is stated for",
-        ops().length === 2 && ops()[1].op === "mergeParagraph",
+        ops().length === 0 && !opened.isConnected,
         JSON.stringify(ops())
       );
+      reset();
+      select(run(31).firstChild, 2);
+      input("insertText", "x");
+      input("deleteContentBackward");
+      check("a letter typed and deleted is no edit", ops().length === 0, JSON.stringify(ops()));
 
       // Typing over a selected line break replaces it.
       reset();
