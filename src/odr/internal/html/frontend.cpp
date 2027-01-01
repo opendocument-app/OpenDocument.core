@@ -163,12 +163,6 @@ constexpr Asset host_bridge_js_asset{HtmlResourceType::js, "text/javascript",
                                      "host-bridge.js",
                                      frontend_assets::host_bridge_js};
 
-bool is_located(const Asset &asset, const HtmlResources &resources) {
-  return std::ranges::any_of(resources, [&asset](const auto &entry) {
-    return entry.first.is_shipped() && entry.first.name() == asset.name;
-  });
-}
-
 /// Appends @p asset to @p resources; `nullopt` to embed it.
 HtmlResourceLocation locate(const Asset &asset, const HtmlConfig &config,
                             HtmlResources &resources) {
@@ -282,10 +276,6 @@ void write_error_codes(const WritingState &state) {
 }
 
 void write_script(const Asset &asset, const WritingState &state) {
-  if (asset.name != base_js_asset.name &&
-      !is_located(base_js_asset, state.resources())) {
-    write_script(base_js_asset, state);
-  }
   const HtmlResourceLocation location =
       locate(asset, state.config(), state.resources());
   if (state.config().fragment) {
@@ -444,6 +434,10 @@ void html::write_page_layout_attribute(const HtmlConfig &config,
   if (config.page_layout == HtmlPageLayout::single) {
     clb("data-odr-page-layout", "single");
   }
+}
+
+void html::write_base_script(const WritingState &state) {
+  write_script(base_js_asset, state);
 }
 
 void html::write_editing_script(const WritingState &state) {
@@ -610,16 +604,6 @@ HtmlResources html::locate_xml_resources(const HtmlConfig &config) {
   return resources;
 }
 
-HtmlResources html::locate_search_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{search_css_asset, search_js_asset};
-  return locate_all(assets, config);
-}
-
-HtmlResources html::locate_read_aloud_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{read_aloud_js_asset};
-  return locate_all(assets, config);
-}
-
 HtmlResources html::locate_viewport_resources(const HtmlConfig &config) {
   static constexpr std::array assets{viewport_js_asset};
   HtmlResources resources = locate_all(assets, config);
@@ -627,10 +611,13 @@ HtmlResources html::locate_viewport_resources(const HtmlConfig &config) {
   return resources;
 }
 
-HtmlResources html::locate_pdf_annotation_resources(const HtmlConfig &config) {
-  static constexpr std::array assets{pdf_annotation_css_asset,
-                                     pdf_annotation_js_asset};
-  return locate_all(assets, config);
+HtmlResources html::locate_pdf_resources(const HtmlConfig &config) {
+  static constexpr std::array assets{
+      search_css_asset,         search_js_asset,   read_aloud_js_asset,
+      pdf_annotation_css_asset, viewport_js_asset, pdf_annotation_js_asset};
+  HtmlResources resources = locate_all(assets, config);
+  locate_host_bridge(config, resources);
+  return resources;
 }
 
 HtmlResources html::locate_media_resources(const HtmlConfig &config) {
