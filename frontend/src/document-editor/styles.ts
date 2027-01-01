@@ -161,6 +161,61 @@ export function setParagraphStyle(
   };
 }
 
+/// The lines @p element draws itself; that of a link is the link's.
+function linesOf(element: HTMLElement) {
+  const css =
+    element.tagName === "A" ? element.style : window.getComputedStyle(element);
+  const lines = css.textDecorationLine || css.textDecoration || "";
+  return ["underline", "line-through"].filter((line) => lines.includes(line));
+}
+
+function setLines(element: HTMLElement, lines: string[]) {
+  element.style.removeProperty("text-decoration");
+  if (lines.length > 0) {
+    element.style.textDecoration = lines.join(" ");
+  } else if (linesOf(element).length > 0) {
+    // a class states them
+    element.style.textDecoration = "none";
+  }
+}
+
+/// Moves the lines of the spans around @p run to what is in them: a span draws
+/// its own through every run, which then cannot go without. Answers what undoes
+/// it.
+function pushLinesDown(run: HTMLElement) {
+  const around: HTMLElement[] = [];
+  for (
+    let at = run.parentElement;
+    at !== null && at.matches("x-s,a");
+    at = at.parentElement
+  ) {
+    around.unshift(at);
+  }
+  const before: [HTMLElement, string | null][] = [];
+  for (const span of around) {
+    const lines = linesOf(span);
+    if (lines.length === 0) {
+      continue;
+    }
+    const inside = Array.from(span.children).filter((child) =>
+      child.matches("x-s,a"),
+    ) as HTMLElement[];
+    for (const each of [span].concat(inside)) {
+      before.unshift([each, each.getAttribute("style")]);
+    }
+    for (const child of inside) {
+      const own = linesOf(child);
+      setLines(child, own.concat(lines.filter((line) => !own.includes(line))));
+    }
+    setLines(span, []);
+  }
+  return () => {
+    for (const each of before) {
+      restoreStyle(each[0], each[1]);
+    }
+  };
+}
+
 export class Styles extends Part<DocumentEditor> {
   /// The style @p run shows, as the wire spells it; computed, so what a
   /// wrapper or the paragraph gives it counts.
@@ -253,13 +308,21 @@ export class Styles extends Part<DocumentEditor> {
     if (from.size === null) {
       from.size = "12pt";
     }
+    let pullLinesUp = () => {};
     return {
       ops: [{ op: "setTextStyle", id: idOf(run), from, style }],
       apply: () => {
+        if (
+          style.underline !== undefined ||
+          style.strikethrough !== undefined
+        ) {
+          pullLinesUp = pushLinesDown(run);
+        }
         this.paint(run, style);
       },
       revert() {
         restoreStyle(run, before);
+        pullLinesUp();
       },
     };
   }
@@ -285,11 +348,7 @@ export class Styles extends Part<DocumentEditor> {
       if (strikethrough) {
         lines.push("line-through");
       }
-      if (lines.length === 0) {
-        css.removeProperty("text-decoration");
-      } else {
-        css.textDecoration = lines.join(" ");
-      }
+      setLines(run, lines);
     }
     if (style.color === null) {
       css.color = this.parts.editing.automaticColor(run);
