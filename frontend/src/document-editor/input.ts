@@ -1,6 +1,5 @@
 // What the reader types, deletes and pastes, turned into steps.
 
-import { elementOf } from "../dom.ts";
 import type { EditRefusedReason, ListType } from "../../page-api";
 import {
   besideRuns,
@@ -28,11 +27,6 @@ const listMarkers: Record<string, ListType> = {
 
 function empty() {
   return "";
-}
-
-/// How far @p from to @p to lies outside @p start to @p end, signed.
-function past(from: number, to: number, start: number, end: number) {
-  return from < start ? from - start : Math.max(0, to - end);
 }
 
 export class Input extends Part<DocumentEditor> {
@@ -117,36 +111,7 @@ export class Input extends Part<DocumentEditor> {
       this.beforeInput(event, at);
     });
     if (event.defaultPrevented) {
-      this.revealCaret();
-    }
-  }
-
-  /// Scrolls as far as the caret needs: the browser does so only for text it
-  /// writes itself. A selection may end far from what the reader looks at.
-  private revealCaret() {
-    const selection = window.getSelection()!;
-    if (!selection.isCollapsed || selection.rangeCount === 0) {
-      return;
-    }
-    const caret = document.createRange();
-    caret.setStart(selection.focusNode!, selection.focusOffset);
-    const node = caret.startContainer;
-    // an empty line has no rect of its own
-    const measured =
-      caret.getClientRects().length > 0 ? caret : elementOf(node)!;
-    const rect = this.api.getViewportRect
-      ? this.api.getViewportRect(measured)!
-      : measured.getBoundingClientRect();
-    const port = this.context.port;
-    const shown = port.shown;
-    const x = past(rect.left, rect.right, shown.left, shown.right);
-    const y = past(rect.top, rect.bottom, shown.top, shown.bottom);
-    if (x !== 0 || y !== 0) {
-      (port.scroller ?? window).scrollBy({
-        left: x,
-        top: y,
-        behavior: "instant",
-      });
+      this.parts.editing.revealCaret();
     }
   }
 

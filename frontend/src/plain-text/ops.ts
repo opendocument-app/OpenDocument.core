@@ -13,6 +13,8 @@ export interface Change {
   type: "insertText" | "removeText";
   text: string;
   position: LinePosition;
+  /// Whether it is one undo with the change before it.
+  joined?: boolean;
 }
 
 export function invertChange(change: Change): Change {
