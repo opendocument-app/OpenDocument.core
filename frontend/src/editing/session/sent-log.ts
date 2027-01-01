@@ -5,8 +5,9 @@ import type { Op, SentLog } from "../../odr.ts";
 interface SentEntry {
   transaction: number;
   takeBack: (() => void) | null;
-  inverse: Op[] | null;
   ops: Op[];
+  /// Whether every op has an inverse, which a rewritten one does not tell.
+  invertible: boolean;
 }
 
 /// The ops that take @p ops back, last first; null where @p invert answers
@@ -26,9 +27,8 @@ export function inverseOf(ops: Op[], invert: (op: Op) => Op | null) {
 /// What an editor sent and the session has not answered yet, oldest first,
 /// each with how to take it back should the session refuse it: `takeBack`
 /// puts the page back, until another participant's edit lands after it; then
-/// `inverse`, the ops that take it back, rewritten past that edit, null where
-/// one has none. @p invert answers the op that takes one back, or null;
-/// @p apply runs ops on the page and answers whether it could; @p takenBack
+/// the inverse of `ops`, which are rewritten past that edit. @p invert answers
+/// the op that takes one back, or null; @p apply runs ops on the page and answers whether it could; @p takenBack
 /// hears of the ops a rollback took back.
 export function sentLog(
   invert: (op: Op) => Op | null,
@@ -36,6 +36,21 @@ export function sentLog(
   takenBack: (inverse: Op[]) => void,
 ): SentLog {
   let sent: SentEntry[] = [];
+  const inverseNow = (entry: SentEntry) =>
+    entry.invertible ? inverseOf(entry.ops, invert) : null;
+  /// Takes @p ops back one by one, as an inverse may depend on what the page
+  /// shows then. Answers what it ran.
+  const undoOps = (ops: Op[]) => {
+    const ran: Op[] = [];
+    for (let i = ops.length - 1; i >= 0; --i) {
+      const op = invert(ops[i]);
+      if (op === null || !apply([op])) {
+        break;
+      }
+      ran.push(op);
+    }
+    return ran;
+  };
   return {
     clear() {
       sent = [];
@@ -48,8 +63,8 @@ export function sentLog(
       sent.push({
         transaction,
         takeBack,
-        inverse: inverseOf(ops, invert),
         ops,
+        invertible: inverseOf(ops, invert) !== null,
       });
     },
     /// Whether an unanswered transaction puts in the element @p id.
@@ -63,48 +78,34 @@ export function sentLog(
     acknowledged(transaction) {
       sent = sent.filter((entry) => entry.transaction > transaction);
     },
-    /// One take-back for what @p event's transaction sent, its inverse
-    /// rewritten past the ops another participant's edit ran as after it.
+    /// One take-back for what @p event's transaction sent: the inverse of its
+    /// ops as rewritten, as some of them may do nothing any more.
     rebase(event) {
-      let ops: Op[] = [];
-      let inverse: Op[] | null = [];
-      let at = -1;
-      for (let i = sent.length - 1; i >= 0; --i) {
-        if (sent[i].transaction === event.transaction) {
-          inverse =
-            inverse === null || sent[i].inverse === null
-              ? null
-              : inverse.concat(sent[i].inverse!);
-          ops = sent[i].ops.concat(ops);
-          sent.splice(i, 1);
-          at = i;
-        }
-      }
+      const transaction = event.transaction;
+      const at = sent.findIndex((entry) => entry.transaction === transaction);
       if (at === -1) {
         return;
       }
-      if (inverse !== null) {
-        const moved = event.transform(inverse, event.ops, true);
-        inverse = moved === null || moved.conflict ? null : moved.ops!;
-      }
+      const invertible = sent.every(
+        (entry) => entry.transaction !== transaction || entry.invertible,
+      );
+      sent = sent.filter((entry) => entry.transaction !== transaction);
       sent.splice(at, 0, {
-        transaction: event.transaction,
+        transaction,
         takeBack: null,
-        inverse,
-        ops,
+        ops: event.ops,
+        invertible,
       });
     },
     /// The ops `rollback` of @p transactions runs, null where one has none.
     inverses(transactions) {
-      return sent.reduceRight<Op[] | null>(
-        (ops, entry) =>
-          !transactions.includes(entry.transaction)
-            ? ops
-            : ops === null || entry.inverse === null
-              ? null
-              : ops.concat(entry.inverse),
-        [],
-      );
+      return sent.reduceRight<Op[] | null>((ops, entry) => {
+        if (ops === null || !transactions.includes(entry.transaction)) {
+          return ops;
+        }
+        const inverse = inverseNow(entry);
+        return inverse === null ? null : ops.concat(inverse);
+      }, []);
     },
     /// Takes back what the refused @p transactions sent, newest first. False
     /// where one has no inverse past another participant's edit.
@@ -114,13 +115,17 @@ export function sentLog(
         const entry = sent[i];
         if (transactions.includes(entry.transaction)) {
           sent.splice(i, 1);
+          let inverse: Op[] | null;
           if (entry.takeBack !== null) {
+            inverse = inverseNow(entry);
             entry.takeBack();
-          } else if (entry.inverse === null || !apply(entry.inverse)) {
-            taken = false;
+          } else {
+            inverse = entry.invertible ? undoOps(entry.ops) : [];
+            taken =
+              taken && entry.invertible && inverse.length === entry.ops.length;
           }
-          if (entry.inverse !== null) {
-            takenBack(entry.inverse);
+          if (inverse !== null) {
+            takenBack(inverse);
           }
         }
       }

@@ -74,6 +74,23 @@ export function splitLevel(
   return copy;
 }
 
+/// The last element of @p paragraph an op can name, before @p end unless that
+/// is null.
+export function lastAddressed(paragraph: HTMLElement, end: Node | null) {
+  const addressed = Array.from(
+    paragraph.querySelectorAll<HTMLElement>("[data-odr-id]"),
+  ).filter(
+    (element) =>
+      // its own, not one of a text box it holds
+      element.parentElement!.closest("x-p[data-odr-id]") === paragraph &&
+      (end === null ||
+        (element.compareDocumentPosition(end) &
+          Node.DOCUMENT_POSITION_FOLLOWING) !==
+          0),
+  );
+  return addressed.pop() ?? null;
+}
+
 /// No `after` splits before every child, stated as an absent key.
 function splitOp(paragraph: Element, after: Element | null, id: ElementId) {
   const op: Op = { op: "splitParagraph", paragraph: idOf(paragraph), id };
@@ -114,6 +131,9 @@ export class Paragraphs extends Part<DocumentEditor> {
           level = level.parentNode as HTMLElement;
         }
         tail = splitLevel(paragraph, stays, id, undoLog, copies);
+        copies.forEach((copy, level) => {
+          undoLog.push(this.owner.removed.moveEnds(level, copy));
+        });
         const unsplit = this.owner.lists.splitItem(paragraph, tail);
         if (unsplit !== null) {
           undoLog.push(unsplit);
@@ -139,20 +159,10 @@ export class Paragraphs extends Part<DocumentEditor> {
       paragraph: idOf(paragraph),
       next: idOf(paragraphAfter(paragraph)),
     };
-    // its own, not one of a text box it holds
-    const addressed = Array.from(
-      paragraph.querySelectorAll("[data-odr-id]"),
-    ).filter(
-      (element) =>
-        element.parentElement!.closest("x-p[data-odr-id]") === paragraph,
-    );
-    merges.set(
-      op,
-      addressed.length === 0 ? null : idOf(addressed[addressed.length - 1]),
-    );
     return {
       ops: [op],
       apply: () => {
+        merges.set(op, idOf(lastAddressed(paragraph, null)));
         next = paragraphAfter(paragraph)!;
         const parent = next.parentNode as Element;
         listed = isListBox(parent);

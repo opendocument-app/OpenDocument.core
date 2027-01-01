@@ -4,7 +4,10 @@
 import type { Op, SentLog } from "../../odr.ts";
 import type { ElementId } from "../../../page-api";
 import { invertOp } from "./inverse.ts";
+import { idOf } from "../model.ts";
+import { lastAddressed } from "../paragraphs.ts";
 import { leaving } from "../removed.ts";
+import { merges } from "../steps.ts";
 import type { Step } from "../steps.ts";
 import { Part } from "../../lifecycle.ts";
 import type { DocumentEditor } from "../document-editor.ts";
@@ -12,15 +15,43 @@ import type { DocumentEditor } from "../document-editor.ts";
 export class Sending extends Part<DocumentEditor> {
   readonly sent: SentLog;
 
+  // what `merges` holds of the merges sent, by the paragraph each took: an op
+  // rewritten past another's edit is a new object
+  private readonly seams = new Map<ElementId, ElementId | null>();
+
   /// @p applyRemote applies ops to the page as another participant's.
   constructor(owner: DocumentEditor, applyRemote: (ops: Op[]) => boolean) {
     super(owner);
-    this.sent = this.parts.editing.sentLog(invertOp, applyRemote);
+    this.sent = this.parts.editing.sentLog(this.invertShown, applyRemote);
   }
+
+  /// The op that takes @p op back from the page as it is now: others may have
+  /// put something at the end of a paragraph that took the next.
+  private readonly invertShown = (op: Op) => {
+    const moved =
+      op.op === "mergeParagraph"
+        ? this.owner.removed.elements.get(String(op.next))?.odrRemovedFrom
+            ?.moved
+        : undefined;
+    if (moved !== undefined) {
+      const end = moved.find((node) => node.isConnected) ?? null;
+      const paragraph = this.owner.removed.byId(op.paragraph);
+      merges.set(op, idOf(lastAddressed(paragraph, end)));
+    } else if (op.op === "mergeParagraph" && !merges.has(op)) {
+      merges.set(op, this.seams.get(op.next) ?? null);
+    }
+    return invertOp(op);
+  };
 
   /// Sends @p ops at once where the page is connected; @p takeBack runs where
   /// the session refuses them.
   send(ops: Op[], takeBack: () => void) {
+    ops.forEach((op) => {
+      const seam = merges.get(op);
+      if (seam !== undefined) {
+        this.seams.set(op.next, seam);
+      }
+    });
     this.sent.remember(this.parts.editing.submit(ops), ops, takeBack);
   }
 

@@ -27,6 +27,7 @@ serve(
         "paste.html",
         "hidden.html",
         "concurrent.html",
+        "random-sharing.html",
         "presence.html",
         "slide-presence.html",
         "presence-edges.html",

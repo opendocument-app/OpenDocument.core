@@ -5,11 +5,10 @@ import { caretAfter, moved } from "../src/editing/session/selection.ts";
 import type { MovePosition } from "../src/editing/session/selection.ts";
 import { sentLog } from "../src/editing/session/sent-log.ts";
 import { touches } from "../src/editing/strokes.ts";
-import type { Op, Transform } from "../src/odr.ts";
+import type { Op } from "../src/odr.ts";
 
 const invert = (op: Op): Op | null =>
   op.op === "deleteRows" ? null : { op: "undo", of: op.name };
-const same: Transform = (ops) => ({ ops });
 
 function log() {
   const events: string[] = [];
@@ -46,15 +45,15 @@ test("past another's edit a transaction is taken back by its inverse", () => {
   const { sent, events, remember } = log();
   remember(1, "a");
   remember(1, "b");
-  sent.rebase({ transaction: 1, ops: [], transform: same });
+  sent.rebase({ transaction: 1, ops: [{ op: "edit", name: "c" }] });
   assert.equal(sent.rollback([1]), true);
-  assert.deepEqual(events, ["apply b,a", "moved b,a"]);
+  assert.deepEqual(events, ["apply c", "moved c"]);
 });
 
 test("an op without an inverse cannot be taken back past another's edit", () => {
   const { sent } = log();
   sent.remember(1, [{ op: "deleteRows" }], () => {});
-  sent.rebase({ transaction: 1, ops: [], transform: same });
+  sent.rebase({ transaction: 1, ops: [{ op: "deleteRows" }] });
   assert.equal(sent.rollback([1]), false);
 });
 

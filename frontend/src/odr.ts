@@ -228,8 +228,8 @@ export type Transform = (
 
 export interface RebaseEvent {
   transaction: number;
+  /// The ops of the transaction, rewritten to run after the other's edit.
   ops: Op[];
-  transform: Transform;
 }
 
 export interface SentLog {
