@@ -325,6 +325,10 @@ export interface PrintOptions extends TimeoutOptions {
    * when unstated, or where there is no such page, which is then not
    * `complete`. */
   page?: number | null;
+  /** Whether `page` stays the only one until `preparePrint` is called again. For
+   * a web view that renders again for another paper, as Android's does: it ends
+   * each of these prints with an `afterprint`. */
+  keep?: boolean;
 }
 
 export interface PageChangeDetail {

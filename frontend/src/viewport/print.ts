@@ -33,8 +33,9 @@ export class Print extends Part<Viewport> {
     return style;
   }
 
-  /// Has a print show @p page alone, until it is over; null for every page.
-  private narrow(page: Element | null) {
+  /// Has a print show @p page alone, until it is over, or with @p keep until the
+  /// next call; null for every page.
+  private narrow(page: Element | null, keep: boolean) {
     this.widen?.();
     if (page === null) {
       return;
@@ -48,9 +49,9 @@ export class Print extends Part<Viewport> {
     document.head.appendChild(style);
     this.owner.body.setAttribute("data-odr-print-page", "");
     page.classList.add("odr-page-printed");
-    const unlisten = this.context.listen(window, "afterprint", () =>
-      this.widen?.(),
-    );
+    const unlisten = keep
+      ? null
+      : this.context.listen(window, "afterprint", () => this.widen?.());
     const release = this.context.own(() => {
       style.remove();
       this.owner.body.removeAttribute("data-odr-print-page");
@@ -58,7 +59,7 @@ export class Print extends Part<Viewport> {
     });
     this.widen = () => {
       this.widen = null;
-      unlisten();
+      unlisten?.();
       release();
     };
   }
@@ -69,12 +70,13 @@ export class Print extends Part<Viewport> {
     // to `odr.onPrintReady`, at the latest after `timeout` milliseconds (30000):
     // `{complete}`, false where a chunk did not load or the time ran out. An
     // image or a font that fails to load does not count. With `page`, the print
-    // shows that one alone and loads no other.
+    // shows that one alone and loads no other, with `keep` also after an
+    // `afterprint`.
     this.api.preparePrint = (options) => {
       const index = options?.page ?? null;
       const page = index === null ? null : (this.owner.pageList[index] ?? null);
       const missing = index !== null && page === null;
-      this.narrow(page);
+      this.narrow(page, options?.keep === true);
       const all = Array.from(this.owner.chunks.all).filter(
         (chunk) => page === null || page.contains(chunk),
       );

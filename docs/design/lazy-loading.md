@@ -99,7 +99,9 @@ since the decode reads the whole XML anyway.
 `beforeprint` cannot wait, so a host awaits `odr.preparePrint({timeout})`,
 which loads every chunk, font and image (with `page`, those of the one page the
 print then shows) and answers `{complete}` (also
-`onPrintReady`/`printReady`). `odr.chunks.loadAll()` loads the chunks
+`onPrintReady`/`printReady`). An Android web view renders again for each paper
+chosen and fires `afterprint` after every one, so a host there passes `keep`,
+and the page stays the only one until the next call. `odr.chunks.loadAll()` loads the chunks
 alone and reports `onChunksLoaded`/`chunksLoaded`.
 
 ## Open work

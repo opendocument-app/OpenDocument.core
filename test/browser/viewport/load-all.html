@@ -115,6 +115,11 @@
         check("and is the one printed", ready.complete === true && other.textContent === "loaded 11" && printed() === "later", printed());
         window.dispatchEvent(new Event("afterprint"));
         check("until the print is over", printed() === false && document.querySelector(".odr-page-printed") === null);
+        await odr.preparePrint({ page: 1, keep: true });
+        window.dispatchEvent(new Event("afterprint"));
+        check("with keep, for the prints after it too", printed() === "later", printed());
+        await odr.preparePrint();
+        check("until the next call", printed() === false);
         await odr.preparePrint({ page: 1 });
         ready = await odr.preparePrint({ page: 7 });
         check("a page there is not is told, and all print", ready.complete === false && printed() === false, ready);
