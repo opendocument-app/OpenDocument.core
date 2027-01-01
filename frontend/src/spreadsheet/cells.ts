@@ -1,6 +1,7 @@
 // The cells of a sheet by position: rows by their labels, merges, and the
 // order a sort shows the rows in.
 import type { CellPosition } from "../../page-api";
+import type { SelectedCell } from "../odr.ts";
 import type { SheetMarkup } from "./markup.ts";
 import { placeCells } from "./spans.ts";
 import type { Covering, Spanning } from "./spans.ts";
@@ -171,6 +172,23 @@ export class SheetCells {
       return entry.cells;
     }
     return Array.from(entry.tr.cells).slice(1);
+  }
+
+  /// Every cell in columns @p columns, `[first, last]`, of @p rows once, at the
+  /// position an op names it by: a merge answers with its anchor.
+  cellsIn(columns: [number, number], rows: number[]) {
+    const result: SelectedCell[] = [];
+    const seen = new Set<HTMLTableCellElement>();
+    rows.forEach((row) => {
+      for (let column = columns[0]; column <= columns[1]; ++column) {
+        const cell = this.cellAt(column, row);
+        if (cell !== null && !seen.has(cell)) {
+          seen.add(cell);
+          result.push({ cell, ...this.positionOf(cell)! });
+        }
+      }
+    });
+    return result;
   }
 
   // Whether a `rowspan` starting above @p row reaches it, so an edge there

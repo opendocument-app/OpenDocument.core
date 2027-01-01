@@ -112,7 +112,7 @@ export class Cells {
             ),
           }
         : { formula: null, reads: null };
-    const shownBefore = this.sheet.shownValue(cell, column, row);
+    const shownBefore = this.sheet.api.shownAt(column, row)!;
     const shown: CellValue =
       value.type === "formula" ? { type: "empty" } : value;
     const computed = this.formulas.computed;

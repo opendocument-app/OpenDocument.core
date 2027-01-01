@@ -1,6 +1,6 @@
 // What is pinned in a sheet, and the selection it spans with the focus.
 import type { CellPosition, PinnedCell } from "../../page-api";
-import type { SelectedCell, SheetSelection } from "../odr.ts";
+import type { SheetSelection } from "../odr.ts";
 import { rowOf } from "./cells.ts";
 import type { SheetCells } from "./cells.ts";
 import type { SheetGrid } from "./grid.ts";
@@ -36,14 +36,11 @@ export class CellSelection {
     this.wash = wash;
     this.grid = grid;
     this.activate = activate;
-    markup.context.own(() => this.pin(-1, null, null));
+    markup.context.own(() => this.pin(null));
   }
 
-  pin(
-    column: number,
-    row: HTMLTableRowElement | null,
-    cell: HTMLTableCellElement | null,
-  ) {
+  /// Pins @p cell, a header for its whole row or column; null clears the pin.
+  pin(cell: HTMLTableCellElement | null) {
     this.raised.lower();
     this.focus = null;
     this.grid.mark(null);
@@ -54,8 +51,11 @@ export class CellSelection {
       this.pinnedCell.classList.remove("odr-sheet-pinned-cell");
     }
 
-    this.wash.pinnedColumn = column;
-    this.pinnedRow = row;
+    this.wash.pinnedColumn = this.wash.rulerColumn(cell);
+    this.pinnedRow =
+      cell === null || cell.classList.contains("odr-sheet-column-header")
+        ? null
+        : (cell.parentElement as HTMLTableRowElement);
     this.pinnedCell = cell;
     if (cell !== null) {
       this.activate();
@@ -123,31 +123,11 @@ export class CellSelection {
     return result;
   }
 
-  // Every cell of the selection once, at the position an op names it by: a
-  // merge answers with its anchor.
   selectedCells() {
     const range = this.selectionOf();
-    const result: SelectedCell[] = [];
-    if (range === null) {
-      return result;
-    }
-    const seen = new Set<HTMLTableCellElement>();
-    this.selectedRows().forEach((row) => {
-      for (
-        let column = range.columns[0];
-        column <= range.columns[1];
-        ++column
-      ) {
-        const cell = this.cells.cellAt(column, row);
-        if (cell === null || seen.has(cell)) {
-          continue;
-        }
-        seen.add(cell);
-        const position = this.cells.positionOf(cell)!;
-        result.push({ cell, column: position.column, row: position.row });
-      }
-    });
-    return result;
+    return range === null
+      ? []
+      : this.cells.cellsIn(range.columns, this.selectedRows());
   }
 
   // The pin's outline marks a single cell, so only a wider selection is washed.
@@ -220,7 +200,7 @@ export class CellSelection {
   // False where the sheet holds no such cell.
   pinAt(position: CellPosition | null) {
     if (position === null) {
-      this.pin(-1, null, null);
+      this.pin(null);
       return true;
     }
     const cell = this.cells.cellAt(position.column, position.row);
@@ -229,16 +209,12 @@ export class CellSelection {
         return false;
       }
       this.grid.hold(position.column, position.row);
-      this.pin(-1, null, null);
+      this.pin(null);
       this.grid.mark({ column: position.column, row: position.row });
       this.activate();
       return true;
     }
-    this.pin(
-      this.wash.rulerColumn(cell),
-      cell.parentElement as HTMLTableRowElement,
-      cell,
-    );
+    this.pin(cell);
     return true;
   }
 
@@ -248,7 +224,7 @@ export class CellSelection {
       this.pinnedRow !== null &&
       !this.markup.table.contains(this.pinnedRow)
     ) {
-      this.pin(-1, null, null);
+      this.pin(null);
     } else {
       this.paintSelection();
     }
@@ -261,12 +237,10 @@ export class CellSelection {
       this.pinnedCell !== null &&
       !this.markup.table.contains(this.pinnedCell)
     ) {
-      this.pin(-1, null, null);
+      this.pin(null);
       return;
     }
-    if (this.wash.pinnedColumn >= 0) {
-      this.wash.pinnedColumn = this.wash.rulerColumn(this.pinnedCell);
-    }
+    this.wash.pinnedColumn = this.wash.rulerColumn(this.pinnedCell);
     this.wash.paint();
     this.paintSelection();
   }

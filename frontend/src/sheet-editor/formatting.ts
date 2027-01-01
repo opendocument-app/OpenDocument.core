@@ -225,26 +225,17 @@ export class Formatting {
   }
 
   /// The cells @p op names: one, or each of a row or column the page shows.
-  /// A cell of the grid past the content is made, and the step owns it.
-  private cellsOf(op: Op): SelectedCell[] {
-    if (op.op === "setCellStyle") {
-      const cell = this.sheet.api.cellAt(op.column, op.row);
-      return cell === null ? [] : [{ cell, column: op.column, row: op.row }];
-    }
-    const extent = this.sheet.api.extent();
-    const result: SelectedCell[] = [];
-    const seen = new Set<HTMLTableCellElement>();
-    const length = op.op === "setRowStyle" ? extent.columns : extent.rows;
-    for (let i = 0; i < length; ++i) {
-      const column = op.op === "setRowStyle" ? i : op.column;
-      const row = op.op === "setRowStyle" ? op.row : i;
-      const at = this.sheet.api.cellAt(column, row);
-      if (at !== null && !seen.has(at)) {
-        seen.add(at);
-        result.push({ cell: at, column, row });
-      }
-    }
-    return result;
+  private cellsOf(op: Op) {
+    const api = this.sheet.api;
+    const extent = api.extent();
+    return api.cellsIn(
+      op.op === "setRowStyle"
+        ? [0, extent.columns - 1]
+        : [op.column, op.column],
+      op.op === "setColumnStyle"
+        ? Array.from({ length: extent.rows }, (_, row) => row)
+        : [op.row],
+    );
   }
 
   /// Paints @p style on @p cells as one step of @p ops.

@@ -40,7 +40,7 @@ export class SheetKeyboard {
     if (markup.context.takesKeys("navigation")) {
       markup.context.listenToKeys((event) => {
         if (event.key === "Escape") {
-          this.selection.pin(-1, null, null);
+          this.selection.pin(null);
         }
       });
       markup.context.listenToKeys((event) => this.navigationKey(event), true);

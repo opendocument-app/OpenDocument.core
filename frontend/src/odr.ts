@@ -499,10 +499,14 @@ export interface Sheet extends OdrSheet {
   pin(position: CellPosition | null): boolean;
   pinned(): PinnedCell | null;
   lower(): void;
+  /// The cells in columns @p columns, `[first, last]`, of @p rows once each.
+  cellsIn(columns: [number, number], rows: number[]): SelectedCell[];
+  /// What a cell shows, as `setCell` states it.
   valueAt(column: number, row: number): CellValue | null;
+  /// What a cell shows, as a formula reads it.
+  shownAt(column: number, row: number): CellValue | null;
   formulaAt(column: number, row: number): string | null;
   showValue(column: number, row: number, value: CellValue): boolean;
-  reflow(row: number): boolean;
   reflowRows(rows: number[]): boolean;
   together(work: () => void): void;
   selection(): SheetSelection | null;
@@ -532,7 +536,6 @@ export interface Sheet extends OdrSheet {
   extent(): SheetExtent;
   /// The extent of the whole sheet, null where the page shows all of it.
   cut(): SheetExtent | null;
-  reach(): CellPosition;
   materialize(column: number, row: number): MadeCells | null;
   unmaterialize(made: MadeCells): void;
   rematerialize(made: MadeCells): void;

@@ -150,7 +150,7 @@ export class Formulas {
     if (!this.computed.has(entry.cell)) {
       this.computed.set(
         entry.cell,
-        this.sheet.shownValue(entry.cell, entry.at.column, entry.at.row),
+        this.sheet.api.shownAt(entry.at.column, entry.at.row)!,
       );
     }
     this.sheet.api.showValue(entry.at.column, entry.at.row, value);

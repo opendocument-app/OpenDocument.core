@@ -2,7 +2,7 @@
 // among the sheets, what of it the page leaves out, and its refusals.
 
 import type { EditRefusedReason } from "../../page-api";
-import type { CellValue, Sheet } from "../odr.ts";
+import type { Sheet } from "../odr.ts";
 import type { Stop } from "../lifecycle.ts";
 import { statedName } from "./ops.ts";
 import type { SheetEditing } from "./sheet-editing.ts";
@@ -99,24 +99,5 @@ export class EditedSheet {
         rows: cut.rows,
       });
     }
-  }
-
-  /// What a cell holds as the evaluator reads it, from what the page shows.
-  shownValue(cell: Element, column: number, row: number): CellValue {
-    const type = cell.getAttribute("data-odr-type");
-    const value = this.api.valueAt(column, row)!;
-    if (type === "boolean") {
-      return {
-        type: "boolean",
-        number: cell.getAttribute("data-odr-value") === "1" ? 1 : 0,
-        text: value.text!,
-      };
-    }
-    // without a text it is empty, and its formula computes as one without a
-    // result
-    if (type === "error" && value.type !== "empty") {
-      return { type: "error", text: value.text };
-    }
-    return value;
   }
 }

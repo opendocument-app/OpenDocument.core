@@ -48,8 +48,7 @@ export function evaluate(
   const unanswered = entries.filter(
     (entry) =>
       !entry.marked &&
-      sheet.shownValue(entry.cell, entry.at.column, entry.at.row).type ===
-        "empty",
+      sheet.api.shownAt(entry.at.column, entry.at.row)!.type === "empty",
   );
   // `NOW` reads the moment of the edit, in days since 1899-12-30 local time
   const moment = new Date();
@@ -124,11 +123,10 @@ class PageCells implements FormulaSource {
       return this.evaluator.syntax === "opendocument"
         ? { type: "empty" }
         : this.evaluator.toFormula(
-            this.computed.get(cell) ??
-              this.edited.shownValue(cell, column, row),
+            this.computed.get(cell) ?? this.edited.api.shownAt(column, row)!,
           );
     }
-    return this.evaluator.toFormula(this.edited.shownValue(cell, column, row));
+    return this.evaluator.toFormula(this.edited.api.shownAt(column, row)!);
   }
 
   extent(): SheetExtent {

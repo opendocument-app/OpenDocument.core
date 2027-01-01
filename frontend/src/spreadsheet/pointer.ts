@@ -76,7 +76,7 @@ export class SheetPointer {
         (event.target as Element).closest(".odr-sheet") !== table &&
         (event.target as Element).closest(".odr-sheet-editor") === null
       ) {
-        this.selection.pin(-1, null, null);
+        this.selection.pin(null);
       }
     });
   }
@@ -137,24 +137,14 @@ export class SheetPointer {
       const takenByEditor =
         editingEnabled(this.markup.context.inner) && cell.tagName === "TD";
       if (event.detail <= 1 && !takenByEditor) {
-        this.selection.pin(-1, null, null);
+        this.selection.pin(null);
       }
       return;
     }
 
-    if (cell.classList.contains("odr-sheet-column-header")) {
-      this.selection.pin(this.wash.rulerColumn(cell), null, cell);
-    } else if (cell.classList.contains("odr-sheet-row-header")) {
-      this.selection.pin(-1, cell.parentElement as HTMLTableRowElement, cell);
-    } else if (cell.classList.contains("odr-sheet-corner")) {
-      this.selection.pin(-1, null, null);
-    } else {
-      this.selection.pin(
-        this.wash.rulerColumn(cell),
-        cell.parentElement as HTMLTableRowElement,
-        cell,
-      );
-    }
+    this.selection.pin(
+      cell.classList.contains("odr-sheet-corner") ? null : cell,
+    );
   }
 
   // A mouse drawn across cells spans a selection, and within one cell selects
@@ -184,11 +174,7 @@ export class SheetPointer {
       return;
     }
     if (this.selection.pinnedCell !== this.dragFrom) {
-      this.selection.pin(
-        this.wash.rulerColumn(this.dragFrom),
-        this.dragFrom.parentElement as HTMLTableRowElement,
-        this.dragFrom,
-      );
+      this.selection.pin(this.dragFrom);
     }
     event.preventDefault();
     window.getSelection()!.removeAllRanges();
