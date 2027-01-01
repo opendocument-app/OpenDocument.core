@@ -1,14 +1,14 @@
 // What the host and the other participants hear of a sheet's selection, and
 // how one of theirs shows here.
 
-import type { CellSelection } from "../../page-api";
+import type { CellSelection as SheetPresence } from "../../page-api";
 import type { OutlineBox, ShownSelection } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { CellOverlay } from "./overlay.ts";
 import { KEYS, styleOf } from "./styles.ts";
 import type { CellStyle } from "./styles.ts";
 
-export class SheetSelection {
+export class SelectionReport {
   private readonly sheet: EditedSheet;
   private readonly overlay: CellOverlay;
   private lastReported: string | null = null;
@@ -16,7 +16,7 @@ export class SheetSelection {
   constructor(sheet: EditedSheet, overlay: CellOverlay) {
     this.sheet = sheet;
     this.overlay = overlay;
-    sheet.page.context.listen(sheet.table, "odr-sheet-select", () => {
+    sheet.page.context.listen(sheet.element, "odr-sheet-select", () => {
       this.report(false);
       this.sheet.editing.selectionMoved();
     });
@@ -60,7 +60,7 @@ export class SheetSelection {
   /// The pin and the focus as `collaborative-editing.md` presence item 2
   /// addresses them; a header's row or column spans what the page renders.
   /// Null where nothing is pinned.
-  presence(): CellSelection | null {
+  presence(): SheetPresence | null {
     const range = this.sheet.api.selection();
     if (range === null) {
       return null;
@@ -88,7 +88,7 @@ export class SheetSelection {
 
   /// Where @p selection shows: its focus cell outlined, dashed until its
   /// owner has the editor open, and a range wider than that cell tinted.
-  resolveSelection(selection: CellSelection): ShownSelection {
+  resolveSelection(selection: SheetPresence): ShownSelection {
     const boxes: OutlineBox[] = [];
     selection.ranges.forEach((range) => {
       const focus = range.focus;
@@ -131,9 +131,9 @@ export class SheetSelection {
       ranges: [],
       caret: null,
       boxes,
-      target: target ?? this.sheet.table,
+      target: target ?? this.sheet.element,
       away:
-        unfilled && this.sheet.table.getBoundingClientRect().height > 0
+        unfilled && this.sheet.element.getBoundingClientRect().height > 0
           ? "bottom"
           : undefined,
     };

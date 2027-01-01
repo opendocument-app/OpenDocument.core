@@ -10,7 +10,7 @@ import type {
 } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { SheetEvaluator } from "./evaluator.ts";
-import type { MovedReader } from "./readers.ts";
+import type { MovedFormulaCell } from "./formula-cells.ts";
 
 /// The expression @p name stands for on the sheet @p at: a name local to the
 /// sheet before one of the whole document.
@@ -39,7 +39,7 @@ export function evaluate(
   sheet: EditedSheet,
   evaluator: SheetEvaluator,
   computed: Map<HTMLTableCellElement, CellValue>,
-  entries: MovedReader[],
+  entries: MovedFormulaCell[],
   names: FormulaName[],
 ) {
   const marked = entries.filter((entry) => entry.marked);
@@ -48,8 +48,7 @@ export function evaluate(
   const unanswered = entries.filter(
     (entry) =>
       !entry.marked &&
-      sheet.shownValue(entry.cell, entry.at.column, entry.at.row).type ===
-        "empty",
+      sheet.api.shownAt(entry.at.column, entry.at.row)!.type === "empty",
   );
   // `NOW` reads the moment of the edit, in days since 1899-12-30 local time
   const moment = new Date();
@@ -87,7 +86,7 @@ class PageCells implements FormulaSource {
     edited: EditedSheet,
     evaluator: SheetEvaluator,
     computed: Map<HTMLTableCellElement, CellValue>,
-    marked: MovedReader[],
+    marked: MovedFormulaCell[],
     names: FormulaName[],
   ) {
     this.edited = edited;
@@ -124,11 +123,10 @@ class PageCells implements FormulaSource {
       return this.evaluator.syntax === "opendocument"
         ? { type: "empty" }
         : this.evaluator.toFormula(
-            this.computed.get(cell) ??
-              this.edited.shownValue(cell, column, row),
+            this.computed.get(cell) ?? this.edited.api.shownAt(column, row)!,
           );
     }
-    return this.evaluator.toFormula(this.edited.shownValue(cell, column, row));
+    return this.evaluator.toFormula(this.edited.api.shownAt(column, row)!);
   }
 
   extent(): SheetExtent {
@@ -138,7 +136,7 @@ class PageCells implements FormulaSource {
     }
     if (this.whole === null) {
       const extent = { columns: 0, rows: 0 };
-      this.edited.table.querySelectorAll("td").forEach((cell) => {
+      this.edited.element.querySelectorAll("td").forEach((cell) => {
         const at = this.edited.api.positionOf(cell);
         if (at !== null) {
           extent.rows = Math.max(extent.rows, at.row + 1);

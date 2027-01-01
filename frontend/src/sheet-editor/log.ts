@@ -1,9 +1,9 @@
 // The log of one sheet: its steps on the history all sheets share.
 
-import type { Op } from "../odr.ts";
+import type { MadeCells, Op } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import { coalesced } from "./ops.ts";
-import type { WrittenFormula } from "./readers.ts";
+import type { WrittenFormula } from "./formula-cells.ts";
 
 /// A change already on the page.
 export interface Step {
@@ -37,32 +37,54 @@ export class SheetLog {
   coalesced() {
     return coalesced(
       this.sheet.page.history.entries,
-      this.sheet.table,
+      this.sheet.element,
       this.written,
     );
   }
 
-  /// Joins what is already on the page to the log as one entry.
-  add(ops: Op[], undo: () => void, redo: () => void) {
+  /// Joins what is already on the page to the log as one entry. The rows and
+  /// columns @p made for it go with its undo.
+  add(
+    ops: Op[],
+    undo: () => void,
+    redo: () => void,
+    made: MadeCells | null = null,
+  ) {
+    const api = this.sheet.api;
     this.sheet.page.history.record({
       sheet: this.sheet.index,
-      table: this.sheet.table,
+      element: this.sheet.element,
       replay: this.replay,
       ops,
-      undo,
-      redo,
+      undo: () => {
+        undo();
+        if (made !== null) {
+          api.unmaterialize(made);
+        }
+      },
+      redo: () => {
+        if (made !== null) {
+          api.rematerialize(made);
+        }
+        redo();
+      },
     });
   }
 
   /// As `add`, for ops a formula may read or move with.
-  addOps(ops: Op[], undo: () => void, redo: () => void) {
-    this.add(ops, undo, redo);
+  addOps(
+    ops: Op[],
+    undo: () => void,
+    redo: () => void,
+    made?: MadeCells | null,
+  ) {
+    this.add(ops, undo, redo, made);
     this.sheet.page.editors.repaintAll();
     this.sheet.editing.changed();
   }
 
   /// Joins @p steps, already on the page, to the log as one.
-  addSteps(steps: Step[]) {
+  addSteps(steps: Step[], made?: MadeCells | null) {
     this.addOps(
       steps.map((step) => step.op),
       () => {
@@ -82,6 +104,7 @@ export class SheetLog {
           });
         });
       },
+      made,
     );
   }
 }

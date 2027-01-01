@@ -2,15 +2,20 @@
 // log, and shown with what they compute, or as stale.
 
 import type { CellPosition } from "../../page-api";
-import type { CellValue } from "../odr.ts";
+import type { CellValue, Op } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import { evaluate } from "./evaluation.ts";
 import { evaluatorOf } from "./evaluator.ts";
 import type { SheetEvaluator } from "./evaluator.ts";
 import type { SheetLog } from "./log.ts";
 import { arrayOf, positionsOf } from "./ranges.ts";
-import { boxesOf, markDependents, movedReaders } from "./readers.ts";
-import type { LinkedSheet, MovedReader, Reader } from "./readers.ts";
+import { boxesOf, markDependents, movedFormulaCells } from "./formula-cells.ts";
+import type { FormulaCell, LinkedSheet } from "./formula-cells.ts";
+
+/// A sheet as its log leaves it, and the log.
+interface LoggedSheet extends LinkedSheet {
+  ops: Op[];
+}
 
 export class Formulas {
   /// Null where the page carries none, or it does not run.
@@ -21,7 +26,7 @@ export class Formulas {
   private readonly log: SheetLog;
   private loading: Promise<boolean> | null = null;
   /// What each formula cell reads, off `data-odr-reads`.
-  private readers: Reader[] | null = null;
+  private cells: FormulaCell[] | null = null;
   private stale: HTMLTableCellElement[] = [];
   private staleKey = "";
   /// The formula cells marked the last time, by an edit of another sheet too.
@@ -67,7 +72,7 @@ export class Formulas {
   /// does: the file spelled them in the language of whoever saved it.
   private shownBooleanWords() {
     const shown = ["", ""];
-    this.sheet.table
+    this.sheet.element
       .querySelectorAll('td[data-odr-type="boolean"]')
       .forEach((cell) => {
         const i = cell.getAttribute("data-odr-value") === "1" ? 0 : 1;
@@ -80,7 +85,7 @@ export class Formulas {
 
   /// Every formula, including one with no reads: ROW() and COLUMN() still
   /// change when their own cell moves.
-  private readerOf(cell: HTMLTableCellElement): Reader | null {
+  private formulaCellOf(cell: HTMLTableCellElement): FormulaCell | null {
     const at = this.sheet.api.positionOf(cell);
     const stated = cell.getAttribute("data-odr-reads");
     const array = arrayOf(cell);
@@ -98,32 +103,37 @@ export class Formulas {
   }
 
   /// The formula cells as the page held them ahead of the log, read once.
-  readersOf() {
-    if (this.readers !== null) {
-      return this.readers;
+  formulaCells() {
+    if (this.cells !== null) {
+      return this.cells;
     }
-    const readers: Reader[] = [];
-    const cells = this.sheet.table.querySelectorAll<HTMLTableCellElement>(
+    const cells: FormulaCell[] = [];
+    const stated = this.sheet.element.querySelectorAll<HTMLTableCellElement>(
       "td[data-odr-formula]",
     );
-    for (const cell of cells) {
-      const entry = this.readerOf(cell);
+    for (const cell of stated) {
+      const entry = this.formulaCellOf(cell);
       if (entry !== null) {
-        readers.push(entry);
+        cells.push(entry);
       }
     }
-    this.readers = readers;
-    return readers;
+    this.cells = cells;
+    return cells;
   }
 
   /// The formula cells as @p ops, by default the log, leave them.
   moved(ops = this.log.coalesced()) {
-    return movedReaders(this.readersOf(), ops, this.log.written, this.sheet.id);
+    return movedFormulaCells(
+      this.formulaCells(),
+      ops,
+      this.log.written,
+      this.sheet.id,
+    );
   }
 
   /// The formula of @p entry after its row and column ops, null where the
   /// page cannot move it. The ops wait in the entry until the module loads.
-  private movedFormula(entry: Reader) {
+  private movedFormula(entry: FormulaCell) {
     const evaluator = this.evaluator;
     return entry.moves.reduce<string | null>(
       (formula, op) =>
@@ -134,10 +144,11 @@ export class Formulas {
 
   /// Follows a save, which takes the log away.
   committed() {
+    const ops = this.log.coalesced();
     // what the formula cells and the names read, where the saved rows put it
-    this.readers = this.moved();
+    this.cells = this.moved(ops);
     if (this.evaluator !== null) {
-      this.evaluator.saved(this.log.coalesced());
+      this.evaluator.saved(ops);
     }
     // the results shown are the ones the save wrote
     this.computed.clear();
@@ -150,7 +161,7 @@ export class Formulas {
     if (!this.computed.has(entry.cell)) {
       this.computed.set(
         entry.cell,
-        this.sheet.shownValue(entry.cell, entry.at.column, entry.at.row),
+        this.sheet.api.shownAt(entry.at.column, entry.at.row)!,
       );
     }
     this.sheet.api.showValue(entry.at.column, entry.at.row, value);
@@ -176,10 +187,11 @@ export class Formulas {
     this.stale = [];
   }
 
-  /// The sheet as the log leaves it, for `markLinked`.
-  linked(): LinkedSheet {
+  /// The sheet as the log leaves it, for `markLinked`, and the log.
+  linked(): LoggedSheet {
     const ops = this.log.coalesced();
     return {
+      ops,
       id: this.sheet.id,
       written: ops
         .filter((op) => op.op === "setCell")
@@ -192,12 +204,12 @@ export class Formulas {
   /// it made stale and a save clears them with the log. A formula cell
   /// reading a marked one is marked too. Where the page computes, a marked
   /// cell shows its result instead, and only one without an answer is stale, as
-  /// one that reads another sheet. @p entries come marked; without them, the log
+  /// one that reads another sheet. @p given comes marked; without it, the log
   /// has not moved since.
-  repaint(entries?: MovedReader[]) {
-    const ops = this.log.coalesced();
-    if (entries === undefined) {
-      entries = this.moved(ops);
+  repaint(given?: LoggedSheet) {
+    const linked = given ?? this.linked();
+    const entries = linked.entries;
+    if (given === undefined) {
       entries.forEach((entry) => {
         entry.marked ||= this.marked.has(entry.cell);
       });
@@ -234,7 +246,7 @@ export class Formulas {
           evaluator,
           this.computed,
           entries,
-          evaluator.namesAfter(ops),
+          evaluator.namesAfter(linked.ops),
         );
       } catch {
         // a trap can leave the module's memory broken, so it computes no more

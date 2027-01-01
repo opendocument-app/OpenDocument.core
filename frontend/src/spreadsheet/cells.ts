@@ -1,6 +1,7 @@
 // The cells of a sheet by position: rows by their labels, merges, and the
 // order a sort shows the rows in.
 import type { CellPosition } from "../../page-api";
+import type { SelectedCell } from "../odr.ts";
 import type { SheetMarkup } from "./markup.ts";
 import { placeCells } from "./spans.ts";
 import type { Covering, Spanning } from "./spans.ts";
@@ -41,12 +42,12 @@ export class SheetCells {
 
   constructor(markup: SheetMarkup) {
     this.markup = markup;
-    const table = markup.table;
-    this.merged = table.querySelector("td[colspan],td[rowspan]") !== null;
+    const element = markup.element;
+    this.merged = element.querySelector("td[colspan],td[rowspan]") !== null;
 
     // the position map is built off the rows the page has, and a chunk that
     // loads later may bring a merge
-    markup.context.listen(table, "odr-chunk-filled", (event) => {
+    markup.context.listen(element, "odr-chunk-filled", (event) => {
       this.index = null;
       this.merged ||=
         (event.target as Element).querySelector("td[colspan],td[rowspan]") !==
@@ -135,9 +136,9 @@ export class SheetCells {
   }
 
   // Where a `td` sits, the way an op names it. Null for anything else - a
-  // header, a cell of another table, one an edit took away.
+  // header, a cell of another sheet, one an edit took away.
   positionOf(cell: Element | null): CellPosition | null {
-    if (cell?.tagName !== "TD" || !this.markup.table.contains(cell)) {
+    if (cell?.tagName !== "TD" || !this.markup.element.contains(cell)) {
       return null;
     }
     if (this.merged) {
@@ -161,16 +162,33 @@ export class SheetCells {
   }
 
   // A row's cells by position, a covered one answering with the cell covering
-  // it. Null past the sheet's last row.
-  rowCells(row: number): HTMLTableCellElement[] | null {
+  // it. None past the sheet's last row.
+  rowCells(row: number): HTMLTableCellElement[] {
     const entry = this.indexed().rows.get(row);
     if (entry === undefined) {
-      return null;
+      return [];
     }
     if (this.merged) {
       return entry.cells;
     }
     return Array.from(entry.tr.cells).slice(1);
+  }
+
+  /// Every cell in columns @p columns, `[first, last]`, of @p rows once, at the
+  /// position an op names it by: a merge answers with its anchor.
+  cellsIn(columns: [number, number], rows: number[]) {
+    const result: SelectedCell[] = [];
+    const seen = new Set<HTMLTableCellElement>();
+    rows.forEach((row) => {
+      for (let column = columns[0]; column <= columns[1]; ++column) {
+        const cell = this.cellAt(column, row);
+        if (cell !== null && !seen.has(cell)) {
+          seen.add(cell);
+          result.push({ cell, ...this.positionOf(cell)! });
+        }
+      }
+    });
+    return result;
   }
 
   // Whether a `rowspan` starting above @p row reaches it, so an edge there
@@ -180,7 +198,7 @@ export class SheetCells {
       return false;
     }
     const cells =
-      this.markup.table.querySelectorAll<HTMLTableCellElement>("td[rowspan]");
+      this.markup.element.querySelectorAll<HTMLTableCellElement>("td[rowspan]");
     for (const cell of cells) {
       const top = rowOf(cell.parentElement as HTMLTableRowElement);
       if (top < row && top + Number(cell.getAttribute("rowspan")) > row) {
@@ -193,7 +211,7 @@ export class SheetCells {
   // Whether a `colspan` starting left of @p column reaches it, so an edge
   // there would cut a merge.
   colspanReaches(column: number) {
-    const cells = this.markup.table.querySelectorAll("td[colspan]");
+    const cells = this.markup.element.querySelectorAll("td[colspan]");
     for (const cell of cells) {
       const left = this.positionOf(cell)!.column;
       if (

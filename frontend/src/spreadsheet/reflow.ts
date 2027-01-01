@@ -1,5 +1,6 @@
 // How far the text of a cell runs over the empty cells beside it, measured
 // again when a value changes.
+import { rowOf } from "./cells.ts";
 import type { SheetCells } from "./cells.ts";
 import type { SheetMarkup } from "./markup.ts";
 
@@ -47,24 +48,18 @@ export function findBounds<Cell>(line: CellState<Cell>[]) {
 
 export class SheetReflow {
   private readonly cells: SheetCells;
-  // The rows a `reflow` waits on, by label.
-  private readonly waiting = new Set<number>();
+  // The rows whose chunk is far, by element: an edit above moves the labels.
+  private readonly waiting = new Set<HTMLTableRowElement>();
   // The rows `together` has yet to reflow, null outside of one.
   private reflows: Set<number> | null = null;
 
   constructor(markup: SheetMarkup, cells: SheetCells) {
     this.cells = cells;
-    markup.context.listen(markup.table, "odr-chunk-near", (event) => {
-      this.waiting.forEach((row) => {
-        const entry = this.cells.rows().get(row);
-        if (
-          entry === undefined ||
-          (event.target as Element).contains(entry.tr)
-        ) {
-          this.waiting.delete(row);
-          if (entry !== undefined) {
-            this.reflow(row);
-          }
+    markup.context.listen(markup.element, "odr-chunk-near", (event) => {
+      this.waiting.forEach((tr) => {
+        if ((event.target as Element).contains(tr)) {
+          this.waiting.delete(tr);
+          this.reflow(rowOf(tr));
         }
       });
     });
@@ -73,11 +68,8 @@ export class SheetReflow {
   // The row's cells once each, with what `translate_sheet` states about them:
   // `max-width:0` where the column states a width, which is where it also
   // clips, and `nowrap` where the string may run past the cell.
-  private rowState(row: number): CellState[] | null {
+  private rowState(row: number) {
     const cells = this.cells.rowCells(row);
-    if (cells === null) {
-      return null;
-    }
     const line: CellState[] = [];
     for (let i = 0; i < cells.length; ++i) {
       if (cells[i] === cells[i - 1]) {
@@ -102,9 +94,9 @@ export class SheetReflow {
   reflow(row: number) {
     if (this.reflows !== null) {
       this.reflows.add(row);
-      return true;
+    } else {
+      this.reflowRows([row]);
     }
-    return this.reflowRows([row]);
   }
 
   // Runs @p work, which shows many values, with one reflow at its end.
@@ -123,37 +115,28 @@ export class SheetReflow {
     }
   }
 
-  // Reads every row before it writes one, so the browser lays out once. False
-  // where the sheet holds none of them.
+  // Reads every row before it writes one, so the browser lays out once.
   reflowRows(rows: number[]) {
     const spills = rows.map((row) => this.spillsOf(row));
     spills.forEach((row) => {
-      (row ?? []).forEach((entry) => {
+      row.forEach((entry) => {
         entry.cell.style.overflow = entry.overflow;
         entry.cell.style.clipPath = entry.clipPath;
       });
     });
-    return spills.some((row) => row !== null);
   }
 
-  // How far each cell of row @p row spills; none for a row that waits, null
-  // for one the sheet does not hold.
-  private spillsOf(row: number): Spill[] | null {
+  // How far each cell of row @p row spills; none for a row that waits.
+  private spillsOf(row: number): Spill[] {
     // a far chunk has no geometry: its rows wait until it is near
-    const at = this.cells.rows().get(row);
-    const chunk = at === undefined ? null : at.tr.closest(".odr-chunk");
+    const tr = this.cells.rows().get(row)?.tr;
     // without lazy layout, the rows are in no chunk
-    if (chunk !== null && !chunk.classList.contains("odr-chunk-near")) {
-      this.waiting.add(row);
+    if (tr?.closest(".odr-chunk:not(.odr-chunk-near)")) {
+      this.waiting.add(tr);
       return [];
     }
     const line = this.rowState(row);
-    if (line === null) {
-      return null;
-    }
-
     findBounds(line);
-
     return line
       .filter((entry) => entry.sized && entry.nowrap)
       .map((entry) => {

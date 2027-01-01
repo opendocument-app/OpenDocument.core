@@ -6,10 +6,44 @@ import type { CellValue, MadeCells, Op, SelectedCell } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formulas } from "./formulas.ts";
 import type { SheetLog, Step } from "./log.ts";
-import { formulaOf, fromValue, same } from "./values.ts";
-import type { CellFormula, WrittenValue } from "./values.ts";
+import { same } from "./typed-input.ts";
 
-export class Cells {
+/// What `setCell` writes into a cell.
+export type WrittenValue = CellValue | { type: "formula"; formula: string };
+
+/// What a formula cell states, both null for another cell.
+interface StatedFormula {
+  formula: string | null;
+  reads: string | null;
+}
+
+/// What a cell held as an op's `from`: its formula where it states one,
+/// else its value as `setCell` spells one.
+function fromValue(before: CellValue, formula: StatedFormula): WrittenValue {
+  if (formula.formula !== null) {
+    return { type: "formula", formula: formula.formula };
+  }
+  switch (before.type) {
+    case "empty":
+    case "number":
+    case "date":
+    case "time":
+    case "string":
+      return before;
+    default:
+      return { type: "string", text: before.text || "" };
+  }
+}
+
+/// The formula a cell states, and what it reads, both null for none.
+function formulaOf(cell: Element): StatedFormula {
+  return {
+    formula: cell.getAttribute("data-odr-formula"),
+    reads: cell.getAttribute("data-odr-reads"),
+  };
+}
+
+export class CellWriter {
   private readonly sheet: EditedSheet;
   private readonly log: SheetLog;
   private readonly formulas: Formulas;
@@ -68,17 +102,17 @@ export class Cells {
       : formula === null && same(this.sheet.api.valueAt(column, row)!, value);
   }
 
-  /// Writes @p value at a position as one step. False where that changes
-  /// nothing.
+  /// Writes @p value at a position as one step, which owns the rows and columns
+  /// @p made for the cell. False where that changes nothing.
   write(
     column: number,
     row: number,
     value: WrittenValue,
     made?: MadeCells | null,
   ) {
-    const step = this.change(column, row, value, made);
+    const step = this.change(column, row, value);
     if (step !== null) {
-      this.log.addSteps([step]);
+      this.log.addSteps([step], made);
     }
     return step !== null;
   }
@@ -86,12 +120,11 @@ export class Cells {
   /// Shows @p value at a position. The step it is, with the value it replaced
   /// in its op; null where nothing changes. A formula value states its
   /// expression in the syntax of the file, and shows nothing until it is
-  /// computed. The rows and columns @p made for the cell go with its undo.
+  /// computed.
   private change(
     column: number,
     row: number,
     value: WrittenValue,
-    made?: MadeCells | null,
   ): Step | null {
     const cell = this.sheet.api.cellAt(column, row);
     const before = this.sheet.api.valueAt(column, row);
@@ -99,10 +132,10 @@ export class Cells {
       return null;
     }
     // the log replays from the formulas the file states
-    this.formulas.readersOf();
+    this.formulas.formulaCells();
     const formulaBefore = formulaOf(cell);
     const evaluator = this.formulas.evaluator!;
-    const formula: CellFormula =
+    const formula: StatedFormula =
       value.type === "formula"
         ? {
             formula: value.formula,
@@ -112,7 +145,7 @@ export class Cells {
             ),
           }
         : { formula: null, reads: null };
-    const shownBefore = this.sheet.shownValue(cell, column, row);
+    const shownBefore = this.sheet.api.shownAt(column, row)!;
     const shown: CellValue =
       value.type === "formula" ? { type: "empty" } : value;
     const computed = this.formulas.computed;
@@ -120,7 +153,7 @@ export class Cells {
 
     // what a repaint computes for the cell, and what an undo puts back
     const apply = (
-      state: CellFormula,
+      state: StatedFormula,
       show: CellValue,
       result: CellValue | undefined,
     ) => {
@@ -159,14 +192,8 @@ export class Cells {
       op,
       undo: () => {
         apply(formulaBefore, shownBefore, computedBefore);
-        if (made) {
-          this.sheet.api.unmaterialize(made);
-        }
       },
       redo: () => {
-        if (made) {
-          this.sheet.api.rematerialize(made);
-        }
         apply(formula, shown, undefined);
       },
     };
@@ -190,7 +217,7 @@ export class Cells {
   }
 
   /// Applies another participant's `setCell` @p op; false where it cannot.
-  apply(op: Op) {
+  applyRemote(op: Op) {
     if (op.value.type === "formula" && this.formulas.ready() === null) {
       return false;
     }

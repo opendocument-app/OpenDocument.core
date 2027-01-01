@@ -5,12 +5,12 @@ import type { Op } from "../odr.ts";
 
 export type Axis = "row" | "column";
 
-/// A sheet's table, as far as an op names it.
+/// A sheet's element, as far as an op names it.
 export type NamedSheet = Pick<Element, "getAttribute">;
 
-/// A step of the log, on no one sheet where `table` is null.
+/// A step of the log, on no one sheet where `element` is null.
 export interface LoggedOps {
-  table: NamedSheet | null;
+  element: NamedSheet | null;
   ops: Op[];
 }
 
@@ -81,19 +81,19 @@ export function inverseOf(op: Op): Op | null {
 
 /// Coalesces values and style keys by position, with later writes winning.
 /// Overlapping style operations and structural edits are merge barriers.
-/// Where @p table is null, the wire operations. Otherwise the operations of
+/// Where @p element is null, the wire operations. Otherwise the operations of
 /// that sheet and the other sheets' reference moves, tagged with their stable
 /// names. An op folded from one in @p written takes its entry.
 export function coalesced<Written>(
   history: LoggedOps[],
-  table: NamedSheet | null,
+  element: NamedSheet | null,
   written: WeakMap<Op, Written>,
 ) {
-  const all = table === null;
+  const all = element === null;
   const result: Op[] = [];
   const byKey = new Map<string, number>();
   for (const step of history) {
-    const otherSheet = step.table !== table;
+    const otherSheet = step.element !== element;
     const ops = step.ops;
     for (let op of ops) {
       if (isStrokeOp(op)) {
@@ -110,8 +110,8 @@ export function coalesced<Written>(
       if (!all && structure) {
         op = {
           ...op,
-          sheetName: statedName(step.table!),
-          sheetId: Number(step.table!.getAttribute("data-odr-sheet")),
+          sheetName: statedName(step.element!),
+          sheetId: Number(step.element!.getAttribute("data-odr-sheet")),
           otherSheet,
         };
       }

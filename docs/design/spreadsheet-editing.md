@@ -215,10 +215,10 @@ the evaluator computes.
 
 A whole-document view holds every sheet in one page.
 
-- Every `.odr-sheet` has a `SheetTable` (`spreadsheet/sheet.ts`) and a
+- Every `.odr-sheet` has a `SheetView` (`spreadsheet/sheet.ts`) and a
   `SheetEditor` (`sheet-editor/sheet.ts`) of its own, with its pin, selection,
   row index, grid, overlay and formula state. What the editors share, the
-  history first, is in `sheet-editor/shared.ts`.
+  history first, is in `sheet-editor/history.ts`.
 - `odr.sheet` is the sheet the reader is in (pinned last, or shown under the
   single-page layout); `odr.sheets` lists all. One pin on the page. A sheet's
   editor works on its own sheet's interface (`Sheets.of(table)`), so a
@@ -262,8 +262,6 @@ Sheet-level edits are in [structure editing](structure-editing.md#open-work).
 - Merge and unmerge cells; column widths and row heights; freeze panes (the
   grid starts past them once they render).
 - Inverses for `deleteRows` and `deleteColumns`.
-- A value write on one sheet does not mark formulas on another that read it
-  stale in the page; the save computes them.
 - xlsx: hyperlinks and comments are not modelled; no `cellStyleXfs`
   inheritance; `sheetFormatPr` is not read for the rendered default size.
 - The grid stops at the browser's height limit; a spacer could stand in for

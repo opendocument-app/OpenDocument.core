@@ -71,7 +71,7 @@ export class ReadingStart extends Part<ReadAloud> {
   rootOf() {
     const sheet = this.sheetShown();
     if (sheet !== null) {
-      return sheet.table;
+      return sheet.element;
     }
     const view = this.parts.documentView;
     return view?.source ?? this.context.root;
@@ -88,7 +88,7 @@ export class ReadingStart extends Part<ReadAloud> {
     return (
       sheets.find((sheet) => sheet.pinned() !== null) ??
       sheets.find((sheet) => {
-        const rect = sheet.table.getBoundingClientRect();
+        const rect = sheet.element.getBoundingClientRect();
         return (
           rect.height > 0 && rect.bottom > port.top && rect.top < port.bottom
         );

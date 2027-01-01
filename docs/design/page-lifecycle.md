@@ -81,7 +81,7 @@ the host removes it. Operations that were not saved are lost, so a host reads
 
 ### 4. State belongs to an instance
 
-A module variable that changes becomes a field of a class, as `SheetTable`
+A module variable that changes becomes a field of a class, as `SheetView`
 already is for a sheet. `install` makes the one of the bundle, an `Installed`,
 which makes the others, each a `Part` that reaches them through it.
 

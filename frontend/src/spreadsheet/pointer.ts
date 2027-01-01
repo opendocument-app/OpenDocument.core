@@ -50,21 +50,21 @@ export class SheetPointer {
       context.listen(grid.layers.right, "click", clicked);
     }
 
-    const table = markup.table;
-    context.listen(table, "mouseover", (event) => {
+    const element = markup.element;
+    context.listen(element, "mouseover", (event) => {
       this.hover(
         this.wash.rulerColumn(
           (event.target as Element).closest<HTMLTableCellElement>("td,th"),
         ),
       );
     });
-    context.listen(table, "mouseleave", () => {
+    context.listen(element, "mouseleave", () => {
       this.wash.hovered = -1;
       this.wash.paint();
     });
-    context.listen(table, "click", (event) => this.clicked(event));
-    context.listen(table, "pointerdown", (event) => this.pressed(event));
-    context.listen(table, "pointermove", (event) => this.moved(event));
+    context.listen(element, "click", (event) => this.clicked(event));
+    context.listen(element, "pointerdown", (event) => this.pressed(event));
+    context.listen(element, "pointermove", (event) => this.moved(event));
     const endDrag = () => this.endDrag();
     context.listen(document, "pointerup", endDrag);
     context.listen(document, "pointercancel", endDrag);
@@ -73,10 +73,10 @@ export class SheetPointer {
     context.listen(document, "click", (event) => {
       if (
         context.reaches(event.target) &&
-        (event.target as Element).closest(".odr-sheet") !== table &&
+        (event.target as Element).closest(".odr-sheet") !== element &&
         (event.target as Element).closest(".odr-sheet-editor") === null
       ) {
-        this.selection.pin(-1, null, null);
+        this.selection.pin(null);
       }
     });
   }
@@ -111,7 +111,7 @@ export class SheetPointer {
     if (
       event.shiftKey &&
       cell.tagName === "TD" &&
-      this.selection.select(this.cells.positionOf(cell)!)
+      this.selection.extendTo(this.cells.positionOf(cell)!)
     ) {
       return;
     }
@@ -137,24 +137,14 @@ export class SheetPointer {
       const takenByEditor =
         editingEnabled(this.markup.context.inner) && cell.tagName === "TD";
       if (event.detail <= 1 && !takenByEditor) {
-        this.selection.pin(-1, null, null);
+        this.selection.pin(null);
       }
       return;
     }
 
-    if (cell.classList.contains("odr-sheet-column-header")) {
-      this.selection.pin(this.wash.rulerColumn(cell), null, cell);
-    } else if (cell.classList.contains("odr-sheet-row-header")) {
-      this.selection.pin(-1, cell.parentElement as HTMLTableRowElement, cell);
-    } else if (cell.classList.contains("odr-sheet-corner")) {
-      this.selection.pin(-1, null, null);
-    } else {
-      this.selection.pin(
-        this.wash.rulerColumn(cell),
-        cell.parentElement as HTMLTableRowElement,
-        cell,
-      );
-    }
+    this.selection.pin(
+      cell.classList.contains("odr-sheet-corner") ? null : cell,
+    );
   }
 
   // A mouse drawn across cells spans a selection, and within one cell selects
@@ -184,21 +174,17 @@ export class SheetPointer {
       return;
     }
     if (this.selection.pinnedCell !== this.dragFrom) {
-      this.selection.pin(
-        this.wash.rulerColumn(this.dragFrom),
-        this.dragFrom.parentElement as HTMLTableRowElement,
-        this.dragFrom,
-      );
+      this.selection.pin(this.dragFrom);
     }
     event.preventDefault();
     window.getSelection()!.removeAllRanges();
-    this.markup.table.classList.add("odr-sheet-dragging");
+    this.markup.element.classList.add("odr-sheet-dragging");
     this.dragged = true;
-    this.selection.select(this.cells.positionOf(cell)!);
+    this.selection.extendTo(this.cells.positionOf(cell)!);
   }
 
   private endDrag() {
     this.dragFrom = null;
-    this.markup.table.classList.remove("odr-sheet-dragging");
+    this.markup.element.classList.remove("odr-sheet-dragging");
   }
 }

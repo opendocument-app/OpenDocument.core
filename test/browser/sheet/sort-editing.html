@@ -23,7 +23,7 @@
       }
       function select(from, to) {
         odrFrontend.home.parts.sheets.current().pin({ column: 0, row: from });
-        odrFrontend.home.parts.sheets.current().select({ column: 0, row: to });
+        odrFrontend.home.parts.sheets.current().extendTo({ column: 0, row: to });
       }
       function selected() {
         return odrFrontend.home.parts.sheets.current().selectedCells().map(function (at) {

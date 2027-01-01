@@ -140,6 +140,14 @@
         far.style.overflow === "visible" && far.style.clipPath !== "",
         far.style.overflow + " " + far.style.clipPath
       );
+      last.classList.remove("odr-chunk-near");
+      far.style.clipPath = "";
+      odrFrontend.home.parts.sheets.current().showValue(1, 4, { type: "string", text: "a string far too long for its cell" });
+      odrFrontend.home.parts.sheets.current().insertRows(0, 1);
+      last.classList.add("odr-chunk-near");
+      last.dispatchEvent(new CustomEvent("odr-chunk-near", { bubbles: true }));
+      check("also where a row went in above it meanwhile", far.style.clipPath !== "");
+      odrFrontend.home.parts.sheets.current().deleteRows(0, 1);
 
       note("search");
       // the report is text of the page too, so the hits are counted in the sheet

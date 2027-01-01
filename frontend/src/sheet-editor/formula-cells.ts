@@ -20,7 +20,7 @@ export interface ElsewhereBox {
 }
 
 /// A formula cell, what it reads in its own sheet, and what in others.
-export interface Reader<Cell = HTMLTableCellElement> extends FormulaPlace {
+export interface FormulaCell<Cell = HTMLTableCellElement> extends FormulaPlace {
   cell: Cell;
   formula: string | null;
   /// The row and column ops `formula` has yet to be moved by.
@@ -29,8 +29,10 @@ export interface Reader<Cell = HTMLTableCellElement> extends FormulaPlace {
   elsewhere: ElsewhereBox[];
 }
 
-/// A reader as the log leaves it; `marked` where its result may differ.
-export interface MovedReader<Cell = HTMLTableCellElement> extends Reader<Cell> {
+/// A formula cell as the log leaves it; `marked` where its result may differ.
+export interface MovedFormulaCell<
+  Cell = HTMLTableCellElement,
+> extends FormulaCell<Cell> {
   marked: boolean;
 }
 
@@ -85,13 +87,13 @@ function movedBox(op: Op, box: CellBox): CellBox | null {
 
 /// Moves formula positions and dependencies through @p ops, marking changed
 /// inputs and omitting deleted cells.
-export function movedReaders<Cell>(
-  readers: Reader<Cell>[],
+export function movedFormulaCells<Cell>(
+  cells: FormulaCell<Cell>[],
   ops: Op[],
   written: WeakMap<Op, WrittenFormula<Cell>>,
   sheetId: number,
 ) {
-  let entries = readers.map((entry): MovedReader<Cell> => ({
+  let entries = cells.map((entry): MovedFormulaCell<Cell> => ({
     cell: entry.cell,
     formula: entry.formula,
     moves: entry.moves.slice(),
@@ -153,7 +155,7 @@ export function movedReaders<Cell>(
   return entries;
 }
 
-function allPositionsOf(entries: MovedReader<unknown>[]) {
+function allPositionsOf(entries: MovedFormulaCell<unknown>[]) {
   const positions: CellPosition[] = [];
   entries.forEach((entry) => {
     positions.push(...positionsOf(entry));
@@ -165,7 +167,7 @@ function allPositionsOf(entries: MovedReader<unknown>[]) {
 export interface LinkedSheet<Cell = HTMLTableCellElement> {
   id: number;
   written: CellPosition[];
-  entries: MovedReader<Cell>[];
+  entries: MovedFormulaCell<Cell>[];
 }
 
 /// Marks the formulas that a write reaches across @p sheets, on its own sheet
@@ -216,7 +218,7 @@ export function markLinked(sheets: LinkedSheet<unknown>[]) {
 }
 
 /// Marks every one of @p entries that reads a marked one, through others too.
-export function markDependents(entries: MovedReader<unknown>[]) {
+export function markDependents(entries: MovedFormulaCell<unknown>[]) {
   let frontier = entries.filter((entry) => entry.marked);
   while (frontier.length > 0) {
     const positions = allPositionsOf(frontier);

@@ -40,8 +40,8 @@ test("writes into one cell fold, and keep what the first replaced", () => {
   written.set(last, "reads");
   const ops = coalesced(
     [
-      { table: one, ops: [setCell(0, 1, 2)] },
-      { table: one, ops: [last] },
+      { element: one, ops: [setCell(0, 1, 2)] },
+      { element: one, ops: [last] },
     ],
     one,
     written,
@@ -54,9 +54,9 @@ test("no write folds across a row op", () => {
   const insert = { op: "insertRows", sheet: 0, row: 4, count: 1 };
   const ops = coalesced(
     [
-      { table: one, ops: [setCell(0, 1, 2)] },
-      { table: one, ops: [insert] },
-      { table: one, ops: [setCell(0, 2, 3)] },
+      { element: one, ops: [setCell(0, 1, 2)] },
+      { element: one, ops: [insert] },
+      { element: one, ops: [setCell(0, 2, 3)] },
     ],
     null,
     new WeakMap(),
@@ -82,7 +82,7 @@ test("no cell style folds across a row style over it", () => {
   });
   const fold = (at: number) =>
     coalesced(
-      [{ table: one, ops: [cell(true), row(at), cell(true)] }],
+      [{ element: one, ops: [cell(true), row(at), cell(true)] }],
       null,
       new WeakMap(),
     ).length;
@@ -93,9 +93,9 @@ test("no cell style folds across a row style over it", () => {
 test("a sheet's log holds the row ops of the others, not their values", () => {
   const insert = { op: "insertRows", sheet: 1, row: 0, count: 1 };
   const history = [
-    { table: two, ops: [setCell(1, 1, 2), insert] },
-    { table: null, ops: [{ op: "moveSheet", sheet: 0, index: 1 }] },
-    { table: one, ops: [{ op: "insertStroke", sheet: 0 }] },
+    { element: two, ops: [setCell(1, 1, 2), insert] },
+    { element: null, ops: [{ op: "moveSheet", sheet: 0, index: 1 }] },
+    { element: one, ops: [{ op: "insertStroke", sheet: 0 }] },
   ];
   assert.deepEqual(coalesced(history, one, new WeakMap()), [
     { ...insert, sheetName: "two", sheetId: 1, otherSheet: true },

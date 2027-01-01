@@ -1,11 +1,11 @@
 // Formatting cells, rows and columns.
 
 import type { FormatStyle, ToggleProperty } from "../../page-api";
-import type { Op, SelectedCell } from "../odr.ts";
+import type { MadeCells, Op, SelectedCell } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { SheetLog } from "./log.ts";
 import type { CellOverlay } from "./overlay.ts";
-import type { SheetSelection } from "./selection.ts";
+import type { SelectionReport } from "./selection-report.ts";
 import {
   TOGGLES,
   internedColors,
@@ -22,13 +22,13 @@ export class Formatting {
   private readonly sheet: EditedSheet;
   private readonly log: SheetLog;
   private readonly overlay: CellOverlay;
-  private readonly selection: SheetSelection;
+  private readonly selection: SelectionReport;
 
   constructor(
     sheet: EditedSheet,
     log: SheetLog,
     overlay: CellOverlay,
-    selection: SheetSelection,
+    selection: SelectionReport,
   ) {
     this.sheet = sheet;
     this.log = log;
@@ -57,27 +57,9 @@ export class Formatting {
       }
       this.sheet.api.pin({ column: pin.column, row: pin.row });
     }
-    const steps = this.sheet.page.history.entries.length;
-    const done = this.formatCells(style);
-    if (made !== null) {
-      if (done && this.sheet.page.history.entries.length > steps) {
-        const entry =
-          this.sheet.page.history.entries[
-            this.sheet.page.history.entries.length - 1
-          ];
-        const undo = entry.undo;
-        const redo = entry.redo;
-        entry.undo = () => {
-          undo();
-          this.sheet.api.unmaterialize(made);
-        };
-        entry.redo = () => {
-          this.sheet.api.rematerialize(made);
-          redo();
-        };
-      } else {
-        this.sheet.api.unmaterialize(made);
-      }
+    const done = this.formatCells(style, made);
+    if (!done && made !== null) {
+      this.sheet.api.unmaterialize(made);
     }
     return done;
   }
@@ -85,8 +67,7 @@ export class Formatting {
   /// A mixed selection turns on, as Word does.
   toggle(property: ToggleProperty) {
     if (!TOGGLES.includes(property)) {
-      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
-      return false;
+      return this.sheet.deny("unsupportedEdit");
     }
     const style: FormatStyle = {};
     style[property as SheetToggle] =
@@ -95,8 +76,8 @@ export class Formatting {
   }
 
   /// Applies another participant's style @p op; false where it cannot.
-  apply(op: Op) {
-    if (!this.sheet.page.values.styles || !valid(op.style)) {
+  applyRemote(op: Op) {
+    if (!this.sheet.page.takesStyles || !valid(op.style)) {
       return false;
     }
     const api = this.sheet.api;
@@ -107,44 +88,25 @@ export class Formatting {
         return false;
       }
     }
-    this.paint(this.cellsOf(op), op.style, [op]);
-    if (made !== null) {
-      const entry =
-        this.sheet.page.history.entries[
-          this.sheet.page.history.entries.length - 1
-        ];
-      const undo = entry.undo;
-      entry.undo = () => {
-        undo();
-        api.unmaterialize(made);
-      };
-    }
+    this.paint(this.cellsOf(op), op.style, [op], made);
     return true;
   }
 
   /// States @p style on every selected cell as one undo step. A lock refuses
   /// a value, not a style.
-  private formatCells(style: FormatStyle) {
+  private formatCells(style: FormatStyle, made: MadeCells | null) {
     this.overlay.finish();
-    if (!this.sheet.mode.isEnabled()) {
-      return false;
-    }
-    if (!this.sheet.mode.isEditable()) {
-      this.sheet.editing.refuse("readOnly", { sheet: this.sheet.index });
-      return false;
-    }
-    if (!this.sheet.page.values.styles) {
-      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
+    if (!this.sheet.takesEdit()) {
       return false;
     }
     const cells = this.sheet.api.selectedCells();
     if (
+      !this.sheet.page.takesStyles ||
       cells.length === 0 ||
       Object.keys(style).length === 0 ||
       !valid(style)
     ) {
-      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
-      return false;
+      return this.sheet.deny("unsupportedEdit");
     }
     const ops: Op[] = [];
     const interned =
@@ -190,7 +152,7 @@ export class Formatting {
         );
       });
     }
-    this.paint(cells, style, ops);
+    this.paint(cells, style, ops, made);
     this.selection.report(true);
     return true;
   }
@@ -225,30 +187,27 @@ export class Formatting {
   }
 
   /// The cells @p op names: one, or each of a row or column the page shows.
-  /// A cell of the grid past the content is made, and the step owns it.
-  private cellsOf(op: Op): SelectedCell[] {
-    if (op.op === "setCellStyle") {
-      const cell = this.sheet.api.cellAt(op.column, op.row);
-      return cell === null ? [] : [{ cell, column: op.column, row: op.row }];
-    }
-    const extent = this.sheet.api.extent();
-    const result: SelectedCell[] = [];
-    const seen = new Set<HTMLTableCellElement>();
-    const length = op.op === "setRowStyle" ? extent.columns : extent.rows;
-    for (let i = 0; i < length; ++i) {
-      const column = op.op === "setRowStyle" ? i : op.column;
-      const row = op.op === "setRowStyle" ? op.row : i;
-      const at = this.sheet.api.cellAt(column, row);
-      if (at !== null && !seen.has(at)) {
-        seen.add(at);
-        result.push({ cell: at, column, row });
-      }
-    }
-    return result;
+  private cellsOf(op: Op) {
+    const api = this.sheet.api;
+    const extent = api.extent();
+    return api.cellsIn(
+      op.op === "setRowStyle"
+        ? [0, extent.columns - 1]
+        : [op.column, op.column],
+      op.op === "setColumnStyle"
+        ? Array.from({ length: extent.rows }, (_, row) => row)
+        : [op.row],
+    );
   }
 
-  /// Paints @p style on @p cells as one step of @p ops.
-  private paint(cells: SelectedCell[], style: FormatStyle, ops: Op[]) {
+  /// Paints @p style on @p cells as one step of @p ops, which owns the rows and
+  /// columns @p made for it.
+  private paint(
+    cells: SelectedCell[],
+    style: FormatStyle,
+    ops: Op[],
+    made: MadeCells | null,
+  ) {
     const befores: StyledNode[][] = [];
     const afters: StyledNode[][] = [];
     const rows = new Set<number>();
@@ -271,6 +230,7 @@ export class Formatting {
         afters.forEach(restore);
         reflow();
       },
+      made,
     );
     reflow();
     this.sheet.editing.changed();

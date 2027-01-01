@@ -3,16 +3,7 @@
 
 import type { CellValue } from "../odr.ts";
 import { Part } from "../lifecycle.ts";
-import type { SheetEditing } from "./sheet-editing.ts";
-
-/// What `setCell` writes into a cell.
-export type WrittenValue = CellValue | { type: "formula"; formula: string };
-
-/// What a formula cell states, both null for another cell.
-export interface CellFormula {
-  formula: string | null;
-  reads: string | null;
-}
+import type { WorkbookEditor } from "./workbook-editor.ts";
 
 interface Moment {
   type: "date" | "time";
@@ -198,46 +189,13 @@ export function same(one: CellValue, other: CellValue) {
   }
 }
 
-/// What a cell held as an op's `from`: its formula where it states one,
-/// else its value as `setCell` spells one.
-export function fromValue(
-  before: CellValue,
-  formula: CellFormula,
-): WrittenValue {
-  if (formula.formula !== null) {
-    return { type: "formula", formula: formula.formula };
-  }
-  switch (before.type) {
-    case "empty":
-    case "number":
-    case "date":
-    case "time":
-    case "string":
-      return before;
-    default:
-      return { type: "string", text: before.text || "" };
-  }
-}
-
-/// The formula a cell states, and what it reads, both null for none.
-export function formulaOf(cell: Element): CellFormula {
-  return {
-    formula: cell.getAttribute("data-odr-formula"),
-    reads: cell.getAttribute("data-odr-reads"),
-  };
-}
-
-export class Values extends Part<SheetEditing> {
+export class TypedInput extends Part<WorkbookEditor> {
   private readonly locale = this.context.root.getAttribute("data-odr-locale");
   private readonly decimal = decimalOf(this.locale);
   private readonly number = numberOf(this.decimal);
   private readonly dateFormat = dateFormatOf(this.locale);
   private readonly dateOrder = dateOrderOf(this.dateFormat);
   private readonly localDate = localDateOf(this.dateOrder.separator);
-
-  // A csv states no style.
-  readonly styles =
-    this.context.root.getAttribute("data-odr-sheet-styles") !== "false";
 
   /// A typed date as days since 1899-12-30; a two-digit year below 30 is 20xx,
   /// as Excel reads one.
@@ -301,7 +259,8 @@ export class Values extends Part<SheetEditing> {
         text: content,
       };
     }
-    const moment = quoted || !this.styles ? null : this.readMoment(content);
+    const moment =
+      quoted || !this.owner.takesStyles ? null : this.readMoment(content);
     if (moment !== null) {
       return Object.assign(moment, { text: content });
     }

@@ -71,7 +71,7 @@
 
       note("a range");
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
-      odrFrontend.home.parts.sheets.current().select({ column: 1, row: 2 });
+      odrFrontend.home.parts.sheets.current().extendTo({ column: 1, row: 2 });
       var before = sheetOps().length;
       pressKey("Delete");
       check("Delete clears all of it", shownRows() === "1 saved kept c1|2   c2|3   c3", shownRows());
@@ -81,14 +81,14 @@
 
       odr.sheet.cellAt(1, 2).setAttribute("data-odr-lock", "rich");
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
-      odrFrontend.home.parts.sheets.current().select({ column: 1, row: 2 });
+      odrFrontend.home.parts.sheets.current().extendTo({ column: 1, row: 2 });
       pressKey("Delete");
       check("a lock in it refuses all of it", odr.sheet.cellAt(0, 1).textContent === "a2");
       odr.sheet.cellAt(1, 2).removeAttribute("data-odr-lock");
 
       note("every row");
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
-      odrFrontend.home.parts.sheets.current().select({ column: 0, row: 2 });
+      odrFrontend.home.parts.sheets.current().extendTo({ column: 0, row: 2 });
       check("can go", odr.editing.deleteRows() === true && shownRows() === "", shownRows());
       odr.editing.undo();
       check("and come back", shownRows() === "1 saved kept c1|2 a2 b2 c2|3 a3 b3 c3", shownRows());
@@ -98,7 +98,7 @@
 
       note("a selection that reaches past the content");
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 5 });
-      odrFrontend.home.parts.sheets.current().select({ column: 0, row: 1 });
+      odrFrontend.home.parts.sheets.current().extendTo({ column: 0, row: 1 });
       odr.editing.deleteRows();
       check("deletes the rows there are", odrFrontend.home.parts.sheets.current().extent().rows === 1 && sheetOps().pop().count === 2, [odrFrontend.home.parts.sheets.current().extent(), sheetOps()]);
       odr.editing.undo();

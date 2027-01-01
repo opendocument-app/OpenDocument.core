@@ -4,9 +4,9 @@
 import type { Op } from "../odr.ts";
 import { isStrokeOp } from "./ops.ts";
 import { Part } from "../lifecycle.ts";
-import type { SheetEditing } from "./sheet-editing.ts";
+import type { WorkbookEditor } from "./workbook-editor.ts";
 
-export class Remote extends Part<SheetEditing> {
+export class Remote extends Part<WorkbookEditor> {
   private get history() {
     return this.owner.history;
   }
@@ -17,7 +17,7 @@ export class Remote extends Part<SheetEditing> {
     const moves =
       ops === null || ops.some((op) => /(Rows|Columns|Sheet)$/.test(op.op));
     const resumes = this.owner.editors.all.map((editor) =>
-      editor.suspend(moves),
+      editor.overlay.suspend(moves),
     );
     return (ran: Op[] | null) => {
       resumes.forEach((resume) => {
@@ -32,11 +32,11 @@ export class Remote extends Part<SheetEditing> {
     const resume = this.suspendAll(ops);
     const start = this.history.entries.length;
     let applied = true;
-    this.history.remote = true;
+    this.history.applyingRemote = true;
     try {
       for (let i = 0; i < ops.length && applied; ++i) {
         if (ops[i].op.endsWith("Sheet")) {
-          applied = this.owner.sheets.runSheetOp(ops[i]) !== null;
+          applied = this.owner.sheetOps.runSheetOp(ops[i]) !== null;
           continue;
         }
         if (isStrokeOp(ops[i])) {
@@ -44,7 +44,7 @@ export class Remote extends Part<SheetEditing> {
           continue;
         }
         const editor = this.owner.editors.editorOf(ops[i].sheet);
-        applied = editor?.apply(ops[i]) ?? false;
+        applied = editor?.applyRemote(ops[i]) ?? false;
       }
     } catch {
       applied = false;
@@ -54,7 +54,7 @@ export class Remote extends Part<SheetEditing> {
         this.history.entries.pop()!.undo();
       }
     }
-    this.history.remote = false;
+    this.history.applyingRemote = false;
     if (applied) {
       this.history.floor = this.history.entries.length;
       this.history.undone = [];

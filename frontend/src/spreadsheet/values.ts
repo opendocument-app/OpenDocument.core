@@ -80,6 +80,29 @@ export class CellValues {
     return text === "" ? { type: "empty" } : { type: "string", text };
   }
 
+  /// As `valueAt`, with a boolean and an error as what they are, which a formula
+  /// reads and `setCell` does not state.
+  shownAt(column: number, row: number): CellValue | null {
+    const value = this.valueAt(column, row);
+    if (value === null) {
+      return null;
+    }
+    const cell = this.cells.cellAt(column, row)!;
+    const type = cell.getAttribute("data-odr-type");
+    if (type === "boolean") {
+      return {
+        type: "boolean",
+        number: cell.getAttribute("data-odr-value") === "1" ? 1 : 0,
+        text: value.text!,
+      };
+    }
+    // without a text it is empty, and its formula computes as one without a
+    // result
+    return type === "error" && value.type !== "empty"
+      ? { type: "error", text: value.text }
+      : value;
+  }
+
   // The expression a formula cell computes, as the file spells it. Null for a
   // cell holding none, and for a read-only render, which writes no scaffolding.
   formulaAt(column: number, row: number) {
