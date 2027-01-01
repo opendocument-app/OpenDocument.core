@@ -79,6 +79,7 @@
           ops()[0].text === "firstX line\nsecond line\nthird line"
       );
       check("with no id, because a plain file has no elements", ops()[0].id === undefined);
+      check("a host is told there is nothing to redo", changes[changes.length - 1].canRedo === false);
 
       caretAt(0, 6);
       input("insertText", "Y");

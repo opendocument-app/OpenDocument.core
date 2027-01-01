@@ -219,6 +219,14 @@
         w.dispatchEvent(new Event("scroll"));
         return api.getState().complete;
       });
+      told.length = 0;
+      w.odr.onPaginationChange = function (state) {
+        told.push(state);
+      };
+      w.dispatchEvent(new w.Event("scroll"));
+      await delay(150);
+      check(told.length === 0, "a scroll of a complete text tells the host nothing", told);
+      w.odr.onPaginationChange = null;
       check(
         rendered(originals[0]).closest(".odr-pagination-page") !==
           rendered(originals[1]).closest(".odr-pagination-page"),

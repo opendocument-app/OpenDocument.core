@@ -530,6 +530,10 @@
       check("each its own step", odr.editing.undo() && shape(flow).startsWith("oneX two|"));
       check("not without text", !odr.editing.paste({}) && refusals.join() === "unsupportedEdit", refusals);
 
+      reset();
+      getSelection().removeAllRanges();
+      check("nor before the reader put a caret", !odr.editing.paste({ text: "x" }) && refusals.join() === "range", refusals);
+
       // last, as the page sends a transaction once the script has run
       reset();
       while (odr.editing.undo());

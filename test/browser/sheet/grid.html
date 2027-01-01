@@ -52,6 +52,8 @@
       check("the row numbers go on from 4", shownLabels("gutter")[0] === "4", shownLabels("gutter"));
       check("the column letters go on from D", shownLabels("ruler")[0] === "D", shownLabels("ruler"));
       check("and stop at the format's last column", shownLabels("ruler").join() === "D,E,F", shownLabels("ruler"));
+      var lefts = Array.from(layer("ruler").querySelectorAll(".odr-sheet-grid-label"), (label) => label.offsetLeft);
+      check("each over its column", lefts.join() === "0,50,100", lefts);
       check("the rows stop at its last row", shownLabels("gutter").join() === "4,5,6,7,8", shownLabels("gutter"));
       check("below holds the rows past the content", layer("below").offsetHeight === 100, layer("below").offsetHeight);
       check("the ruler past the content is three columns wide", layer("ruler").offsetWidth === 150, layer("ruler").offsetWidth);
@@ -77,6 +79,9 @@
         new MouseEvent("click", { bubbles: true, clientX: box.left + 30 + 80 + 10, clientY: box.top + 20 + 5 })
       );
       check("on the grid pins the empty cell under it", JSON.stringify(pinned()) === '{"column":1,"row":4,"empty":true}', pinned());
+      box = layer("right").getBoundingClientRect();
+      layer("right").dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: box.left + 50 + 10, clientY: box.top + 20 + 5 }));
+      check("and beside the content too", JSON.stringify(pinned()) === '{"column":4,"row":1,"empty":true}', pinned());
 
       note("editing");
       check("the mode turns on", odr.editing.enable() === true);

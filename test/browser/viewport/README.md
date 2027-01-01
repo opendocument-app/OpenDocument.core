@@ -62,7 +62,8 @@ neither search hits, the marks on a sheet nor a slide show. It needs no
 server.
 
 `check-pinch.cjs` pinches over the DevTools protocol, which only chromium has:
-the current page and the slide of an edit are the ones zoomed in on.
+the current page and the slide of an edit are the ones zoomed in on, and the
+page is centred in the height a wide page gives a phone's web view.
 
 `links.html` clicks fragment links in a `srcdoc` frame, which must stay on its
 document, and in a page with a URL of its own, which the browser scrolls.

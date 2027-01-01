@@ -140,6 +140,19 @@
         .then(function (text) {
           var first = column.querySelectorAll(".odr-page")[2].querySelector(".odr-pagination-body").textContent;
           check("and from a later page, its first paragraph", text !== null && text !== "T" && first.indexOf(text) === 0, [text, first]);
+          // the pages are made anew under the highlight
+          column.querySelectorAll(".odr-page").forEach((page) => page.classList.add("old"));
+          odr.pagination.setOptions({ enabled: false });
+          odr.pagination.setOptions({ enabled: true });
+          return until(() => odr.pagination.getState().complete && column.querySelector(".old") === null);
+        })
+        .then(frames)
+        .then(function () {
+          check(
+            "the highlight moves to pages laid out again",
+            host.highlight("odr-read-block") === odr.readAloud.current().text && projected("odr-read-block"),
+            host.highlight("odr-read-block")
+          );
           odr.readAloud.stop();
         });
     </script>

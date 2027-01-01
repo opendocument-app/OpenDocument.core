@@ -242,6 +242,13 @@
       check("and a selection keeps its ends",
         selected(run(17).firstChild, 0, run(19).firstChild, 3));
 
+      reset();
+      run(19).textContent = "a  b";
+      select(run(19).firstChild, 2);
+      odr.editing.toggle("unorderedList");
+      check("a caret in no word is kept too",
+        selected(run(19).firstChild, 2, run(19).firstChild, 2));
+
       // a numbered paragraph next to a numbered list joins it
       reset();
       select(run(19).firstChild, 2);
@@ -322,6 +329,25 @@
         outline(flow) === "before (1.{a (a){x})}) b (2.{c}) after",
         outline(flow)
       );
+
+      // a second paragraph of the item stays below it
+      reset();
+      var second = run(11).parentNode.cloneNode(true);
+      second.setAttribute("data-odr-id", "50");
+      second.querySelector(".odr-list-marker").remove();
+      second.querySelector("x-s").setAttribute("data-odr-id", "51");
+      run(11).parentNode.after(second);
+      run(51).textContent = "y";
+      var twoParagraphs = flow.innerHTML;
+      select(run(11).firstChild, 0);
+      press("Tab", { shiftKey: true });
+      check(
+        "Shift+Tab keeps the rest of its item",
+        outline(flow) === "before (1.{a} 2.{x ({y})} 3.{b} 4.{c}) after",
+        outline(flow)
+      );
+      odr.editing.undo();
+      check("and undo puts it back", flow.innerHTML === twoParagraphs);
 
       reset();
       select(run(7).firstChild, 0);
@@ -615,6 +641,7 @@
         flow.querySelector("div.odr-list-item").getAttribute("data-odr-count").replace(',"restart":true', "").replace(/"/g, "&quot;") +
         '"><x-p style="display:block;" data-odr-id="40"><x-s class="odr-list-marker">4.&#9;</x-s>' +
         '<x-s data-odr-id="41">d</x-s><wbr></x-p></div>';
+      var nextTo = continued.cloneNode(true);
       flow.appendChild(continued);
       odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
       odr.editing.receive({ type: "transaction", revision: 2, ops: [
@@ -626,6 +653,24 @@
         outline(flow)
       );
       odr.editing.disconnect();
+
+      // the list joins the one right before it, and the caret moves along
+      reset();
+      var count = JSON.parse(nextTo.firstElementChild.getAttribute("data-odr-count"));
+      nextTo.firstElementChild.setAttribute("data-odr-count", JSON.stringify(Object.assign(count, { restart: true })));
+      run(17).closest("div.odr-list").after(nextTo);
+      run(41).textContent = "a  b";
+      select(run(41).firstChild, 2);
+      odr.editing.format({ listStart: null });
+      check(
+        "counting on joins the list right before",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c} 4.{a  b}) after",
+        outline(flow)
+      );
+      check("and keeps a caret in no word", selected(run(41).firstChild, 2, run(41).firstChild, 2));
+      // elsewhere, as the same summary is not reported twice
+      select(run(19).firstChild, 0);
+      document.dispatchEvent(new Event("selectionchange"));
 
       note("list labels");
 
@@ -675,6 +720,17 @@
       odr.editing.undo();
       odr.editing.undo();
       check("undo takes both back", flow.innerHTML === source);
+
+      reset();
+      select(run(14).firstChild, 0);
+      odr.editing.format({ listLabel: { format: "roman_upper" } });
+      select(run(19).firstChild, 0);
+      odr.editing.toggle("orderedList");
+      check(
+        "a paragraph that joins later takes the new format",
+        outline(flow) === "before (I.{a (a){x})} II.{b} III.{c} IV.{after})",
+        outline(flow)
+      );
 
       // the lists a cut made share the style
       reset();

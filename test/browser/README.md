@@ -61,6 +61,9 @@ documentation build runs it.
   `requestAnimationFrame`. Headless Chrome works. A page that loads the wasm
   module compiles it in real time, so drive it over the DevTools protocol, not
   `--virtual-time-budget`.
+- `run.cjs` takes a page for done once no `wait` or `until` of `checks.js` is
+  pending and no check came for 1.5 s. Race a promise that may never settle
+  against `wait`, or the checks after it go missing unseen.
 - `run.cjs` and the script-driven checks (`check*.cjs`) use Playwright.
   `PLAYWRIGHT_MODULE` points at `playwright` or `playwright-core` when Node
   cannot find it, `BROWSER=firefox` switches the engine (Chromium is the
