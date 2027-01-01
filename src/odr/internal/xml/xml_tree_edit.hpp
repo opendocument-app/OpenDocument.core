@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <functional>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -167,9 +168,12 @@ public:
   /// with the list items and lists it emptied, and moves everything after
   /// @p after_id into it, splitting as @ref split does. Where a list change
   /// took its place away it goes in as the copy a split makes would.
+  /// @p is_locked tells a field, which no edit names, so it may follow
+  /// @p after_id and still be @p element_id's own.
   void unmerge(const ElementIdentifier element_id,
                const ElementIdentifier after_id,
-               const ElementIdentifier next_id) const {
+               const ElementIdentifier next_id,
+               const std::function<bool(ElementIdentifier)> &is_locked) const {
     if (m_registry->parked_root(next_id) != m_registry->resolve_id(next_id)) {
       throw std::invalid_argument("element " + std::to_string(next_id) +
                                   " has not been removed");
@@ -179,7 +183,7 @@ public:
       throw std::invalid_argument("TreeEditor::unmerge: not a paragraph");
     }
     const ElementIdentifier cut_id =
-        m_registry->unmerge_cut(element_id, after_id, next_id);
+        m_registry->unmerge_cut(element_id, after_id, next_id, is_locked);
     const bool merged = m_registry->is_merged_into(next_id, element_id);
     const bool in_place = restore_following_(next_id, element_id, merged);
     if (!in_place) {

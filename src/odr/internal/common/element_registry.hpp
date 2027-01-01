@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <deque>
+#include <functional>
 #include <limits>
 #include <optional>
 #include <stdexcept>
@@ -221,12 +222,12 @@ public:
 
   /// Where to cut @p element_id to give back what a merge took from the parked
   /// @p next_id: @p after_id, or the last after it that no edit names, as a
-  /// span whose runs are gone, and the merge did not bring. Null cuts before
-  /// every child.
+  /// span whose runs are gone or what @p is_locked holds for, and the merge did
+  /// not bring. Null cuts before every child.
   [[nodiscard]] ElementIdentifier
   unmerge_cut(this const auto &self, const ElementIdentifier element_id,
-              const ElementIdentifier after_id,
-              const ElementIdentifier next_id) {
+              const ElementIdentifier after_id, const ElementIdentifier next_id,
+              const std::function<bool(ElementIdentifier)> &is_locked = {}) {
     const auto entry = self.m_parked.find(self.resolve_id(next_id));
     if (entry == std::end(self.m_parked)) {
       return after_id;
@@ -235,7 +236,7 @@ public:
                              ElementIdentifier at_id) {
       while (at_id != null_element_id &&
              !std::ranges::contains(entry->second.merged, at_id) &&
-             self.is_bare_(at_id)) {
+             self.is_bare_(at_id, is_locked)) {
         stays_id = at_id;
         at_id = self.element_at(at_id).next_sibling_id;
       }
@@ -545,7 +546,12 @@ protected:
 
   /// Whether @p id is a wrapper of text, or a mark in it, that holds nothing
   /// an edit names.
-  [[nodiscard]] bool is_bare_(const ElementIdentifier id) const {
+  [[nodiscard]] bool
+  is_bare_(const ElementIdentifier id,
+           const std::function<bool(ElementIdentifier)> &is_locked = {}) const {
+    if (is_locked && is_locked(id)) {
+      return true;
+    }
     const Element &element = m_elements[id - 1];
     if (!is_wrapper_(id) && element.type != ElementType::bookmark) {
       return false;
@@ -553,7 +559,7 @@ protected:
     for (ElementIdentifier child_id = element.first_child_id;
          child_id != null_element_id;
          child_id = m_elements[child_id - 1].next_sibling_id) {
-      if (!is_bare_(child_id)) {
+      if (!is_bare_(child_id, is_locked)) {
         return false;
       }
     }
@@ -571,7 +577,8 @@ protected:
 
   [[nodiscard]] bool is_wrapper_(const ElementIdentifier id) const {
     const ElementType type = m_elements[id - 1].type;
-    return type == ElementType::span || type == ElementType::link;
+    return type == ElementType::span || type == ElementType::link ||
+           type == ElementType::group;
   }
 
   /// The child of @p parent_id that is @p id or holds it, null for none.
