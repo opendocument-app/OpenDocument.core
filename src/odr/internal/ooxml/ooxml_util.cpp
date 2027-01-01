@@ -98,6 +98,14 @@ xml::NodeSpan ooxml::write_text_nodes(pugi::xml_node parent,
   return span;
 }
 
+bool ooxml::has_ancestor_or_self(pugi::xml_node node,
+                                 const std::string_view name) {
+  while (node && name != node.name()) {
+    node = node.parent();
+  }
+  return static_cast<bool>(node);
+}
+
 bool ooxml::is_decorative(const pugi::xml_node properties) {
   for (const pugi::xml_node extension :
        properties.child("a:extLst").children("a:ext")) {

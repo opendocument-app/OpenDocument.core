@@ -39,6 +39,8 @@ xml::NodeSpan write_text_nodes(pugi::xml_node parent, pugi::xml_node before,
 
 /// `RRGGBB`, as `w:color/@w:val` and `a:srgbClr/@val` spell one.
 std::string hex_color(const Color &color);
+/// Whether @p node or a node around it is a @p name.
+bool has_ancestor_or_self(pugi::xml_node node, std::string_view name);
 /// The `w:highlight` name of @p color, where it is one of the sixteen
 /// ([ECMA-376] 17.18.40).
 std::optional<std::string_view> highlight_name(const Color &color);

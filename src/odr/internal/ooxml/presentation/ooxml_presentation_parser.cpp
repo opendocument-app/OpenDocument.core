@@ -189,6 +189,7 @@ parse_any_element_tree(ElementRegistry &registry, const ParseContext &context,
       {"a:br", create_default_tree_parser(ElementType::line_break)},
       {"a:p", create_default_tree_parser(ElementType::paragraph)},
       {"a:r", create_default_tree_parser(ElementType::span)},
+      {"a:fld", create_default_tree_parser(ElementType::group)},
       {"a:tbl", parse_table_element},
       {"a:tc", create_default_tree_parser(ElementType::table_cell)},
   };

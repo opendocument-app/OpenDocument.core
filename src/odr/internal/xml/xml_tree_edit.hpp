@@ -202,8 +202,8 @@ public:
 
   /// Splits @p element_id after @p after_id - one of its descendants, or null
   /// to move every child - and answers the copy holding what followed. Every
-  /// element on the way up is split too, and only a span and a link are ones
-  /// it will split through.
+  /// element on the way up is split too, and only a span, a link and a group
+  /// are ones it will split through.
   ElementIdentifier split(const ElementIdentifier element_id,
                           const ElementIdentifier after_id) const {
     check_split_(element_id, after_id);
@@ -528,7 +528,8 @@ private:
     for (ElementIdentifier at_id = level_id; at_id != element_id;
          at_id = m_registry->element_at(at_id).parent_id) {
       const ElementType type = m_registry->element_at(at_id).type;
-      if (type != ElementType::span && type != ElementType::link) {
+      if (type != ElementType::span && type != ElementType::link &&
+          type != ElementType::group) {
         throw UnsupportedOperation();
       }
     }

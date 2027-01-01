@@ -72,8 +72,9 @@ Justified is `both` ([ECMA-376] 17.18.44); the reader also accepts `justify`.
 ## Features
 
 - [x] read: paragraphs, headings, runs, line breaks, tabs, hyperlinks,
-  bookmarks, tables (`w:gridSpan`, `w:vMerge`), images, `w:sdt` as groups,
-  comments
+  bookmarks, tables (`w:gridSpan`, `w:vMerge`), images, comments;
+  `w:sdt`, `w:customXml`, `w:smartTag`, `w:fldSimple`, `w:ins`, `w:moveTo`,
+  `w:bdo` and `w:dir` as groups; `w:del` and `w:moveFrom` are not shown
 - [x] lists: bullets and numbering (`w:numFmt`, `w:lvlText`, `w:start`,
   `w:lvlOverride`, `w:numStyleLink`)
 - [x] text style: font family (literal and Latin theme), embedded `.odttf`

@@ -694,6 +694,10 @@ Paragraph Document::split_paragraph(const Paragraph &paragraph,
   // an element that does not exist splits before every child: Enter at the
   // start of the paragraph
   const ElementIdentifier after_id = after ? check_(after) : null_element_id;
+  // a field is not cut in two
+  if (after && !after.parent().is_editable()) {
+    throw UnsupportedOperation();
+  }
 
   const internal::abstract::ElementView *view = m_impl->element_view();
   const ElementIdentifier identifier =

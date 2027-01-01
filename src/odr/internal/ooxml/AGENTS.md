@@ -17,8 +17,9 @@ readers (`ooxml_util`). Text and presentation also share list grouping
 ## Element model
 
 As in [`odf/`](../odf/), the parsed XML parts stay resident and the registry
-indexes live `pugi::xml_node`s. An unknown tag is skipped, and its children are
-still visited. Text runs coalesce into one `text` element over a node span.
+indexes live `pugi::xml_node`s. An unknown tag is skipped with its children, so
+a tag that only wraps content is a `group`; a simple field is one that is not
+editable. Text runs coalesce into one `text` element over a node span.
 Edits splice the live nodes. `save` re-serialises the parts that can have
 changed and byte-copies the rest.
 

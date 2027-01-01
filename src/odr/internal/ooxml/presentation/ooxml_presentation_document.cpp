@@ -1657,9 +1657,9 @@ public:
   ElementAdapter(Document &document, ElementRegistry &registry)
       : AdapterBase(registry), m_document(&document) {}
 
-  [[nodiscard]] bool element_is_editable(
-      [[maybe_unused]] const ElementIdentifier element_id) const override {
-    return true;
+  [[nodiscard]] bool
+  element_is_editable(const ElementIdentifier element_id) const override {
+    return !has_ancestor_or_self(get_node(element_id), "a:fld");
   }
 
   [[nodiscard]] ListType
@@ -2658,7 +2658,8 @@ private:
       resolve_paragraph_properties(own, result.paragraph_style);
       return result;
     }
-    if (element.type == ElementType::span) {
+    if (element.type == ElementType::span ||
+        std::string_view(element.node.name()) == "a:fld") {
       ResolvedStyle result;
       resolve_text_properties(element.node.child("a:rPr"),
                               get_theme(element_id), result.text_style);
