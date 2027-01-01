@@ -1,5 +1,5 @@
 // An edit the browser writes although the editor does it: an old Chrome lets
-// no key be cancelled.
+// no key be cancelled, and WebKit does not ask before each.
 
 import type { Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";
@@ -34,7 +34,8 @@ function revert(records: MutationRecord[]) {
 
 export class RevertedEdit extends Part<DocumentEditor> {
   private finish: (() => Edit) | null = null;
-  private stop = () => {};
+  /// Ends a watch: the browser asks for the edit after all.
+  stop = () => {};
 
   /// Whether the browser writes what the `beforeinput` @p event announces, and
   /// more than text inside a run, which is recorded as it stands.

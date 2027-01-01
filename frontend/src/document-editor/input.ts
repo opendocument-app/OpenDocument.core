@@ -70,9 +70,17 @@ export class Input extends Part<DocumentEditor> {
       event.shiftKey &&
       (event.ctrlKey || event.metaKey) &&
       event.key.toLowerCase() === "v";
+    // in a text with nothing in it, WebKit takes all markup away unasked
+    if (event.key === "Backspace" && event.target === this.model.root) {
+      this.owner.revertedEdit.watch(
+        "deleteContentBackward",
+        this.owner.caret.spanOf({}),
+      );
+    }
   };
 
   private readonly onBeforeInput = (event: InputEvent) => {
+    this.owner.revertedEdit.stop();
     if (
       this.api.editing.isEnabled() &&
       this.owner.revertedEdit.reshapes(event)
