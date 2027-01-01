@@ -2,7 +2,7 @@
 // among the sheets, what of it the page leaves out, and its refusals.
 
 import type { EditRefusedReason } from "../../page-api";
-import type { CellValue, Sheet, SheetExtent } from "../odr.ts";
+import type { CellValue, Sheet } from "../odr.ts";
 import type { Stop } from "../lifecycle.ts";
 import { statedName } from "./ops.ts";
 import type { SheetEditing } from "./sheet-editing.ts";
@@ -17,8 +17,6 @@ export class EditedSheet {
   index: number;
   /// what the rendered reads and names call it, wherever it moves
   readonly id: number;
-  /// The extent of the whole sheet, stated only where the page renders less.
-  readonly cut: SheetExtent | null;
 
   private outlined: HTMLElement | null = null;
   private outlinedTimer: Stop | null = null;
@@ -29,13 +27,6 @@ export class EditedSheet {
     this.api = page.parts.sheets!.of(table)!;
     this.index = Number(table.getAttribute("data-odr-sheet") || 0);
     this.id = this.index;
-    const stated = table.getAttribute("data-odr-cut");
-    if (stated === null) {
-      this.cut = null;
-    } else {
-      const extent = stated.split(",").map(Number);
-      this.cut = { columns: extent[0], rows: extent[1] };
-    }
   }
 
   get editing() {
@@ -79,31 +70,33 @@ export class EditedSheet {
 
   /// Refuses a move to a position the sheet has and the page does not.
   refuseCut(column: number, row: number) {
+    const cut = this.api.cut();
     if (
-      this.cut !== null &&
+      cut !== null &&
       column >= 0 &&
       row >= 0 &&
-      column < this.cut.columns &&
-      row < this.cut.rows &&
+      column < cut.columns &&
+      row < cut.rows &&
       this.api.cellAt(column, row) === null
     ) {
       this.editing.refuse("sheetCut", {
         sheet: this.index,
         column,
         row,
-        columns: this.cut.columns,
-        rows: this.cut.rows,
+        columns: cut.columns,
+        rows: cut.rows,
       });
     }
   }
 
   /// Tells the host of what the page does not show, where that is some.
   refuseWholeCut() {
-    if (this.cut !== null) {
+    const cut = this.api.cut();
+    if (cut !== null) {
       this.editing.refuse("sheetCut", {
         sheet: this.index,
-        columns: this.cut.columns,
-        rows: this.cut.rows,
+        columns: cut.columns,
+        rows: cut.rows,
       });
     }
   }

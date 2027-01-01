@@ -112,7 +112,7 @@ class PageCells implements FormulaSource {
     const cell = this.edited.api.cellAt(column, row);
     if (cell === null) {
       // the page shows all of the sheet, or not what lies past the cut
-      return this.edited.cut === null ? { type: "empty" } : null;
+      return this.edited.api.cut() === null ? { type: "empty" } : null;
     }
     const position = this.edited.api.positionOf(cell)!;
     if (position.column !== column || position.row !== row) {
@@ -132,9 +132,9 @@ class PageCells implements FormulaSource {
   }
 
   extent(): SheetExtent {
-    const cut = this.edited.cut;
+    const cut = this.edited.api.cut();
     if (cut !== null) {
-      return { columns: cut.columns, rows: cut.rows };
+      return cut;
     }
     if (this.whole === null) {
       const extent = { columns: 0, rows: 0 };
