@@ -26,6 +26,7 @@
     <script src="document-editor.js"></script>
     <script src="odr-page.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
       var flow = document.getElementById("flow");
       var source = flow.innerHTML;
@@ -33,31 +34,10 @@
       var revision = 0;
       odr.onEditRefused = function () {};
 
-      function byId(id) {
-        return document.querySelector('[data-odr-id="' + id + '"]');
-      }
-      function select(from, fromOffset, to, toOffset) {
-        window.getSelection().setBaseAndExtent(byId(from).firstChild, fromOffset, byId(to).firstChild, toOffset);
-      }
-      function input(type, data) {
-        document.body.dispatchEvent(
-          new InputEvent("beforeinput", { inputType: type, data: data === undefined ? null : data, bubbles: true, cancelable: true })
-        );
-      }
       function paste(text) {
         var data = new DataTransfer();
         data.setData("text/plain", text);
-        document.body.dispatchEvent(
-          new InputEvent("beforeinput", { inputType: "insertFromPaste", dataTransfer: data, bubbles: true, cancelable: true })
-        );
-      }
-      function wait() {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, 0);
-        });
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
+        input("insertFromPaste", null, { dataTransfer: data });
       }
       /// The runs of each paragraph in order, by id and text.
       function state() {
@@ -102,10 +82,10 @@
 
       note("undo and redo");
       [
-        ["what is typed after Enter", function () { select(19, 4, 19, 4); input("insertParagraph"); input("insertText", "x"); }],
-        ["a pasted last line", function () { select(19, 2, 19, 2); paste("a\nb"); }],
-        ["a pasted empty line", function () { select(19, 2, 19, 2); paste("a\n\nb"); }],
-        ["what follows a list ended with Enter", function () { select(11, 3, 11, 3); input("insertParagraph"); input("insertParagraph"); input("insertText", "x"); }],
+        ["what is typed after Enter", function () { selectRuns(19, 4); input("insertParagraph"); input("insertText", "x"); }],
+        ["a pasted last line", function () { selectRuns(19, 2); paste("a\nb"); }],
+        ["a pasted empty line", function () { selectRuns(19, 2); paste("a\n\nb"); }],
+        ["what follows a list ended with Enter", function () { selectRuns(11, 3); input("insertParagraph"); input("insertParagraph"); input("insertText", "x"); }],
       ].forEach(function (each) {
         reset();
         each[1]();
@@ -128,11 +108,11 @@
       note("a paste before a field");
       ["x\n\ny", "\n\ny"].forEach(function (text) {
         reset();
-        select(16, 5, 16, 5);
+        selectRuns(16, 5);
         paste(text);
         check("that would move the field changes nothing", state() === start && ops().length === 0, [state(), ops()]);
       });
-      select(16, 5, 16, 5);
+      selectRuns(16, 5);
       paste("x\ny");
       check("and one that does not goes in", state().indexOf("16=Page x|") !== -1, state());
 
@@ -150,7 +130,7 @@
             return before
               .then(function () {
                 connect();
-                select(cut[1], cut[2], cut[3], cut[4]);
+                selectRuns(cut[1], cut[2], cut[3], cut[4]);
                 backspace();
                 return wait();
               })
@@ -169,7 +149,7 @@
             return before
               .then(function () {
                 connect();
-                select(cut[1], cut[2], cut[3], cut[4]);
+                selectRuns(cut[1], cut[2], cut[3], cut[4]);
                 backspace();
                 return wait();
               })
@@ -196,7 +176,7 @@
 
           note("the undo of an insertion, refused after another's edit");
           connect();
-          select(19, 2, 19, 2);
+          selectRuns(19, 2);
           input("insertLineBreak");
           return wait();
         })

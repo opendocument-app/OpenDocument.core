@@ -32,14 +32,8 @@
     <script src="document-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason);
-      };
+      var refusals = recorded("onEditRefused", (event) => event.reason);
       var page = document.querySelector("[data-odr-page]");
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
       function strokes() {
         return page.querySelectorAll(".odr-stroke").length;
       }
@@ -70,11 +64,6 @@
           pointer("pointermove", points[i], points[i + 1]);
         }
         pointer("pointerup", points[points.length - 2], points[points.length - 1]);
-      }
-      function near(actual, expected) {
-        return actual.length === expected.length && actual.every(function (value, i) {
-          return Math.abs(value - expected[i]) < 0.6;
-        });
       }
 
       check("no tool while editing is off", odr.editing.setTool("pen") === false && odr.editing.getTool() === null);

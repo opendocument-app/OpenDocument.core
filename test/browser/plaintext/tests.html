@@ -31,67 +31,13 @@
     <script src="editing.js"></script>
     <script src="text.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
+    <script src="lines.js"></script>
     <script>
-      var refusals = [];
-      var changes = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason + " " + event.code);
-      };
-      odr.onEditChange = function (event) {
-        changes.push(event);
-      };
+      var refusals = recorded("onEditRefused", (event) => event.reason + " " + event.code);
+      var changes = recorded("onEditChange");
 
       var body = document.querySelector(".odr-text-body");
-
-      function lineNodes() {
-        return body.querySelectorAll(".odr-text-lines > div");
-      }
-      function lines() {
-        return Array.prototype.map
-          .call(lineNodes(), function (line) {
-            return line.textContent;
-          })
-          .join("|");
-      }
-      /// The number each chunk counts from.
-      function starts() {
-        return Array.prototype.map
-          .call(body.children, function (chunk) {
-            return chunk.firstElementChild.style.counterReset.replace(
-              "odr-line ",
-              ""
-            );
-          })
-          .join("|");
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-      /// Puts the caret at an offset in one of the lines.
-      function caretAt(lineNr, offset) {
-        var line = lineNodes()[lineNr];
-        var range = document.createRange();
-        range.setStart(line.firstChild, offset);
-        range.collapse(true);
-        var selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-      /// `"taken"` where the editor did the edit, `"refused"` where it said
-      /// no - both cancel the `beforeinput`, as in the document editor.
-      function input(type, data, transfer, targetRanges) {
-        var before = refusals.length;
-        var event = new InputEvent("beforeinput", {
-          inputType: type,
-          data: data === undefined ? null : data,
-          dataTransfer: transfer === undefined ? null : transfer,
-          targetRanges: targetRanges === undefined ? [] : targetRanges,
-          bubbles: true,
-          cancelable: true,
-        });
-        body.dispatchEvent(event);
-        return refusals.length > before ? "refused" : "taken";
-      }
 
       // ------------------------------------------------------------ the mode
 
@@ -133,6 +79,7 @@
           ops()[0].text === "firstX line\nsecond line\nthird line"
       );
       check("with no id, because a plain file has no elements", ops()[0].id === undefined);
+      check("a host is told there is nothing to redo", changes[changes.length - 1].canRedo === false);
 
       caretAt(0, 6);
       input("insertText", "Y");
@@ -260,7 +207,7 @@
           endContainer: node,
           endOffset: c[2],
         });
-        check(c[0] + " is taken", input(c[0], null, undefined, [target]) === "taken");
+        check(c[0] + " is taken", input(c[0], null, { targetRanges: [target] }) === "taken");
         check("and removes the stated range", lineNodes()[0].textContent === c[3]);
         odr.editing.undo();
         check("and undo restores it", lineNodes()[0].textContent === "first line");
@@ -283,7 +230,7 @@
           endContainer: lineNodes()[1],
           endOffset: lineNodes()[1].childNodes.length,
         });
-        input(c[0], null, undefined, [target]);
+        input(c[0], null, { targetRanges: [target] });
         check(
           c[0] + " from " + c[1] + " takes no more than its line",
           lineNodes()[0].textContent === c[2] &&
@@ -361,7 +308,7 @@
       window.getSelection().addRange(word);
       check(
         "a suggestion replacing a word is taken",
-        input("insertReplacementText", undefined, suggestion) === "taken"
+        input("insertReplacementText", null, { dataTransfer: suggestion }) === "taken"
       );
       check("and puts its text in", lineNodes()[0].textContent === "Lines 1");
 

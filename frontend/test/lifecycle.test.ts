@@ -171,3 +171,27 @@ test("a cleanup that throws does not hide why a feature failed", () => {
   });
   assert.throws(() => registry.create(root(), api()), /install/);
 });
+
+test("destroy cancels the frames that did not run yet", () => {
+  const registry = new Registry();
+  const queued: (() => void)[] = [];
+  const canceled: number[] = [];
+  Object.assign(globalThis, {
+    requestAnimationFrame: (work: () => void) => queued.push(work),
+    cancelAnimationFrame: (id: number) => canceled.push(id),
+  });
+  let context!: Context;
+  registry.define({
+    name: "a",
+    install(given) {
+      context = given;
+      given.frame(() => {});
+      given.frame(() => {});
+    },
+  });
+  registry.create(root(), api());
+  queued[0]();
+  canceled.length = 0;
+  context.destroy();
+  assert.deepEqual(canceled, [2]);
+});

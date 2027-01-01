@@ -101,6 +101,8 @@
         var first = create(one);
         var second = create(two);
         await laidOut(first.api);
+        // a text far below the screen is laid out later
+        two.scrollIntoView();
         await laidOut(second.api);
         check("each lays out its text", one.querySelector(".odr-page").textContent.indexOf("b 1") === 0 &&
           two.querySelector(".odr-page").textContent.indexOf("c 1") === 0);

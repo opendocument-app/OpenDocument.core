@@ -5,6 +5,7 @@
     <title>sheet checks over chunks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
     <!-- A sheet in three chunks, as `translate_sheet` writes a long one
@@ -79,16 +80,6 @@
             return tr.cells[0].textContent;
           })
           .join("");
-      }
-      function column(index) {
-        var texts = [];
-        for (var row = 0; odr.sheet.cellAt(index, row) !== null; ++row) {
-          texts.push(odr.sheet.cellAt(index, row).textContent);
-        }
-        return texts.join(",");
-      }
-      function click(element) {
-        element.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       }
 
       note("positions");

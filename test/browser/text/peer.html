@@ -26,6 +26,7 @@
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
     <script src="odr-page.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
       var flow = document.getElementById("flow");
       var refusals = [];
@@ -37,36 +38,10 @@
         errors.push(message);
       };
 
-      function run(id) {
-        return document.querySelector('x-s[data-odr-id="' + id + '"]');
-      }
-      function texts() {
-        return Array.prototype.map
-          .call(flow.querySelectorAll("x-p[data-odr-id]"), function (p) {
-            return p.textContent;
-          })
-          .join("|");
-      }
-      function input(id, offset, type, data) {
-        var range = document.createRange();
-        range.setStart(run(id).firstChild, offset);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-        document.body.dispatchEvent(
-          new InputEvent("beforeinput", {
-            inputType: type,
-            data: data === undefined ? null : data,
-            bubbles: true,
-            cancelable: true,
-          })
-        );
-      }
-      function type(id, offset, text) {
-        input(id, offset, "insertText", text);
-      }
       /// Deletes the character before @p offset.
       function erase(id, offset) {
-        input(id, offset, "deleteContentBackward");
+        selectRuns(id, offset);
+        input("deleteContentBackward");
       }
       odr.editing.enable();
     </script>

@@ -28,45 +28,11 @@
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason);
-      };
+      var refusals = recorded("onEditRefused", (event) => event.reason);
       var flow = document.getElementById("flow");
       var source = flow.innerHTML;
-
-      function run(id) {
-        return document.querySelector('x-s[data-odr-id="' + id + '"]');
-      }
-      function texts() {
-        return Array.prototype.map
-          .call(flow.querySelectorAll("x-p[data-odr-id]"), function (p) {
-            return p.textContent;
-          })
-          .join("|");
-      }
-      function caretIn(node, offset) {
-        var range = document.createRange();
-        range.setStart(node, offset);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-      }
-      function input(type, data) {
-        var event = new InputEvent("beforeinput", {
-          inputType: type,
-          data: data === undefined ? null : data,
-          bubbles: true,
-          cancelable: true,
-        });
-        document.body.dispatchEvent(event);
-      }
-      /// What the editor sent, once the task that recorded it is over.
-      function settled() {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, 0);
-        });
-      }
 
       var sent = [];
       odr.editing.enable();
@@ -84,11 +50,11 @@
         }) === true && odr.editing.isConnected()
       );
 
-      caretIn(run(11).firstChild, 5);
+      select(run(11).firstChild, 5);
       input("insertText", "X");
       check("nothing goes out within the task that typed", sent.length === 0);
 
-      settled()
+      wait()
         .then(function () {
           check(
             "the keystroke goes out as one transaction",
@@ -102,9 +68,9 @@
                 '[{"op":"insertText","id":11,"offset":5,"text":"X"}]',
             sent
           );
-          caretIn(run(11).firstChild, 6);
+          select(run(11).firstChild, 6);
           input("insertText", "Y");
-          return settled();
+          return wait();
         })
         .then(function () {
           check("the next waits for the first to be answered", sent.length === 1, sent);
@@ -128,9 +94,9 @@
           odr.editing.receive({ type: "ack", id: 2, revision: 9 });
 
           note("a refusal");
-          caretIn(run(11).firstChild, 3);
+          select(run(11).firstChild, 3);
           input("insertParagraph");
-          return settled();
+          return wait();
         })
         .then(function () {
           var enter = sent[2];
@@ -156,7 +122,7 @@
           note("undo while connected");
           check("undo is taken", odr.editing.undo() === true);
           check("and takes the last keystroke back", texts() === "helloX|world", texts());
-          return settled();
+          return wait();
         })
         .then(function () {
           var undo = sent[sent.length - 1];
@@ -168,7 +134,7 @@
           );
           odr.editing.receive({ type: "ack", id: undo.id, revision: 10 });
           check("redo is taken", odr.editing.redo() === true && texts() === "helloXY|world");
-          return settled();
+          return wait();
         })
         .then(function () {
           var redo = sent[sent.length - 1];
@@ -181,9 +147,9 @@
           odr.editing.receive({ type: "ack", id: redo.id, revision: 11 });
 
           note("a merge undone and redone");
-          caretIn(run(21).firstChild, 0);
+          select(run(21).firstChild, 0);
           input("deleteContentBackward");
-          return settled();
+          return wait();
         })
         .then(function () {
           var merge = sent[sent.length - 1];
@@ -195,7 +161,7 @@
           );
           odr.editing.receive({ type: "ack", id: merge.id, revision: 12 });
           odr.editing.undo();
-          return settled();
+          return wait();
         })
         .then(function () {
           var split = sent[sent.length - 1];
@@ -207,7 +173,7 @@
           );
           odr.editing.receive({ type: "ack", id: split.id, revision: 13 });
           odr.editing.redo();
-          return settled();
+          return wait();
         })
         .then(function () {
           var again = sent[sent.length - 1];
@@ -244,7 +210,7 @@
           check("at the session's revision", odr.editing.revision() === 15);
           check("and this page's undo history ends there", odr.editing.undo() === false);
 
-          caretIn(run(11).firstChild, 5);
+          select(run(11).firstChild, 5);
           odr.editing.receive({ type: "transaction", revision: 16, ops: [{ op: "insertText", id: 11, offset: 1, text: "__" }] });
           check(
             "the caret stays with its text",
@@ -341,9 +307,9 @@
               }
             },
           });
-          caretIn(run(11).firstChild, 0);
+          select(run(11).firstChild, 0);
           input("insertText", "#");
-          return settled().then(function () {
+          return wait().then(function () {
             var errors = 0;
             var report = odr.onError;
             odr.onError = function () {
@@ -377,7 +343,7 @@
             });
           }
           function peer() {
-            return odr.editing.peers().find(function (p) { return p.client === 7; });
+            return odr.editing.peers().find((p) => p.client === 7);
           }
           var selection = { ranges: [{
             anchor: { element: 11, offset: 0 },
@@ -403,34 +369,28 @@
           odr.editing.disconnect();
 
           note("the bridge");
-          var bridged = [];
-          odr.onTransaction = function (message) {
-            bridged.push(message);
-          };
+          var bridged = recorded("onTransaction");
           odr.editing.disconnect();
           check("a page disconnects", odr.editing.isConnected() === false);
-          caretIn(run(11).firstChild, 0);
+          select(run(11).firstChild, 0);
           input("insertText", "-");
           check(
             "and does not connect again over edits it has not handed over",
             odr.editing.connect({ client: 4 }) === false
           );
           odr.editing.committed();
-          caretIn(run(11).firstChild, 0);
+          select(run(11).firstChild, 0);
           input("insertText", "+");
           odr.editing.undo();
-          var redo = [];
-          odr.onEditChange = function (change) {
-            redo.push(change.canRedo);
-          };
+          var redo = recorded("onEditChange", (change) => change.canRedo);
           odr.editing.connect({ client: 4 });
           check(
             "a connection drops the redo and says so",
             redo.pop() === false && odr.editing.redo() === false
           );
-          caretIn(run(11).firstChild, 0);
+          select(run(11).firstChild, 0);
           input("insertText", "Z");
-          return settled().then(function () {
+          return wait().then(function () {
             check(
               "without a submit, a transaction goes to onTransaction",
               bridged.length === 1 && bridged[0].client === 4,

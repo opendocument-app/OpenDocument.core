@@ -27,10 +27,7 @@
     <script src="lifecycle.js"></script>
     <script>
       function text(more) {
-        var root = rootOf(
-          '<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">some text</x-s><wbr></x-p></div>' +
-            (more || ""),
-        );
+        var root = rootOf(textMarkup("some text") + (more || ""));
         root.setAttribute("data-odr-editable", "true");
         return root;
       }

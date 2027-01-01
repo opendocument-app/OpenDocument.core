@@ -8,28 +8,12 @@
     sent.push(detail);
   };
 
-  /// Resolves with `condition()` once it holds, or after a few seconds.
-  function until(condition) {
-    return new Promise(function (resolve) {
-      var tries = 0;
-      (function poll() {
-        var value = condition();
-        if (value || ++tries > 250) {
-          resolve(value);
-        } else {
-          setTimeout(poll, 20);
-        }
-      })();
-    });
-  }
-
   function current() {
     return odr.readAloud.current();
   }
 
   window.host = {
     sent: sent,
-    until: until,
     /// Starts reading, with what the page sent before forgotten.
     start: function (from, options) {
       sent.length = 0;
@@ -80,15 +64,6 @@
         texts.push(range.toString());
       });
       return texts.join("|");
-    },
-    frames: function () {
-      return new Promise(function (resolve) {
-        requestAnimationFrame(function () {
-          requestAnimationFrame(function () {
-            setTimeout(resolve, 0);
-          });
-        });
-      });
     },
   };
 })();

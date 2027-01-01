@@ -14,30 +14,16 @@
     <div id="report"></div>
     <script src="checks.js"></script>
     <script src="lifecycle.js"></script>
+    <script src="sheet-helpers.js"></script>
     <script src="base.js"></script>
     <script src="spreadsheet.js"></script>
     <script>
-      function sheet(index, name) {
-        var cols = '<col class="odr-sheet-gutter"><col style="width: 80px"><col style="width: 80px">';
-        var rows = [3, 1, 2]
-          .map(function (value, i) {
-            return '<tr><th class="odr-sheet-row-header">' + (i + 1) + '</th><td class="odr-value-type-float">' + value +
-              "</td><td>" + name + value + "</td></tr>";
-          })
-          .join("");
-        return '<div class="odr-sheet" data-odr-sheet="' + index + '" data-odr-sheet-extent="2,3" data-odr-sheet-max="6,2000"' +
-          ' data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter: 14px; --odr-sheet-width: 174px;">' +
-          '<table class="odr-sheet-head">' + cols + '<thead><tr><th class="odr-sheet-corner"></th>' +
-          '<th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead></table>' +
-          '<table class="odr-sheet-rows odr-chunk odr-chunk-near">' + cols + "<tbody>" + rows + "</tbody></table></div>";
-      }
       function sheets(name) {
-        var root = rootOf(sheet(0, name) + sheet(1, name));
+        var rows = [[3, name + 3], [1, name + 1], [2, name + 2]];
+        var given = { grid: "6,2000", plain: true };
+        var root = rootOf(sheetMarkup(0, rows, given) + sheetMarkup(1, rows, given));
         root.setAttribute("data-odr-keyboard", "navigation");
         return root;
-      }
-      function key(name) {
-        document.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
       }
 
       window.addEventListener("load", async function () {
@@ -49,7 +35,7 @@
             check("draws the grid", root.querySelector(".odr-sheet-grid-below") !== null);
             root.querySelector("td").click();
             check("pins a cell", api.sheet.pinned().row === 0 && root.querySelector(".odr-sheet-pinned-cell") !== null);
-            key("ArrowDown");
+            press("ArrowDown");
             check("a key moves the pin", api.sheet.pinned().row === 1, api.sheet.pinned());
             root.children[1].querySelector("td").click();
             check("pins in the other sheet", api.sheet === api.sheets[1]);
@@ -74,7 +60,7 @@
         var table = edited.firstElementChild;
         context.parts.sheets.all[0].insertColumns(1, 1, "40px");
         context.destroy();
-        check("a column put in stays, and the width of it", table.style.getPropertyValue("--odr-sheet-width") === "214px" &&
+        check("a column put in stays, and the width of it", table.style.getPropertyValue("--odr-sheet-width") === "230px" &&
           table.querySelectorAll(".odr-sheet-column-header").length === 3, table.style.cssText);
         check("without its sort control", table.querySelector(".odr-sheet-sort") === null);
         edited.remove();

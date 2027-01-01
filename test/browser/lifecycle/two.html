@@ -24,14 +24,12 @@
     <script src="presentation.js"></script>
     <script>
       function made(markup) {
-        var root = rootOf(markup);
-        root.setAttribute("data-odr-editable", "true");
-        root.setAttribute("data-odr-keyboard", "navigation shortcuts");
+        var root = editable(rootOf(markup));
         return { root: root, api: odr.create(root) };
       }
       function text(name) {
         return made(
-          '<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">' + name + "</x-s><wbr></x-p></div>" +
+          textMarkup(name) +
             '<a href="#place">there</a><div style="height: 40px;"></div><p id="place">place</p>',
         );
       }
@@ -53,17 +51,11 @@
         return made('<div class="odr-pages"><div class="odr-page" style="width:200px;height:100px;">' + name + " 1</div>" +
           '<div class="odr-page" style="width:200px;height:100px;">' + name + " 2</div></div>");
       }
-      function key(target, options) {
-        target.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ bubbles: true, cancelable: true }, options)));
-      }
-      function press(target) {
+      function point(target) {
         target.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
       }
       function select(node, from, to) {
         window.getSelection().setBaseAndExtent(node, from, node, to);
-      }
-      function type(root, data) {
-        root.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: data, bubbles: true, cancelable: true }));
       }
       function run(at) {
         return at.root.querySelector("x-s");
@@ -81,23 +73,22 @@
       window.addEventListener("load", async function () {
         var one = text("one");
         var two = text("two");
-        var undo = { key: "z", ctrlKey: true };
         [one, two].forEach(function (at) {
           at.api.editing.enable();
           select(run(at).firstChild, 0, 0);
           type(at.root, "X");
         });
         check("each logs what is typed in it", ops(one) === 1 && ops(two) === 1);
-        press(two.root);
-        key(document.body, undo);
+        point(two.root);
+        press("z", { ctrlKey: true }, document.body);
         check("a key with no focus is of the one last used", ops(one) === 1 && ops(two) === 0, [ops(one), ops(two)]);
-        key(one.root, undo);
+        press("z", { ctrlKey: true }, one.root);
         check("a key is of the one it is pressed in", ops(one) === 0);
         type(one.root, "X");
         select(run(one).firstChild, 0, 0);
         type(one.root, "X");
-        press(one.root);
-        key(document.getElementById("host"), undo);
+        point(one.root);
+        press("z", { ctrlKey: true }, document.getElementById("host"));
         check("a key of the host is nobody's", ops(one) === 1, ops(one));
 
         select(run(two).firstChild, 0, 2);
@@ -124,8 +115,8 @@
         two = sheet();
         one.api.goToCell(0, 0);
         two.api.goToCell(0, 0);
-        press(two.root);
-        key(document.body, { key: "ArrowDown" });
+        point(two.root);
+        press("ArrowDown", {}, document.body);
         check("an arrow moves one pin", one.api.sheet.pinned().row === 0 && two.api.sheet.pinned().row === 1,
           [one.api.sheet.pinned().row, two.api.sheet.pinned().row]);
         two.root.querySelector("td").click();

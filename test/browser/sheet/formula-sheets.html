@@ -13,6 +13,7 @@
         }
       }
     </style>
+    <script src="sheet-helpers.js"></script>
   </head>
   <body
     class="odr-body odr-gridlines-soft"
@@ -24,89 +25,16 @@
     <!-- A workbook's whole-document view as `translate_sheet` writes it: every
          sheet in one page, each an `odr-page`
          (`spreadsheet-editing.md` decision 12). -->
-    <div
-      class="odr-sheet odr-page"
-      data-odr-sheet="0"
-      data-odr-sheet-name="Übersicht"
-      data-odr-sheet-extent="2,2"
-      data-odr-sheet-max="6,8"
-      data-odr-sheet-default-size="50,20"
-      style="--odr-sheet-gutter: 30px; --odr-sheet-width: 190px"
-    >
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td
-              data-odr-formula="two!A1+B1"
-              data-odr-reads="1,0,0,0,0 0,1,1,0,0"
-            >
-              7
-            </td>
-            <td>b1</td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td>a2</td>
-            <td>b2</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-    <div
-      class="odr-sheet odr-page"
-      data-odr-sheet="1"
-      data-odr-sheet-name="two"
-      data-odr-sheet-extent="2,2"
-      data-odr-sheet-max="6,8"
-      data-odr-sheet-default-size="50,20"
-      style="--odr-sheet-gutter: 30px; --odr-sheet-width: 190px"
-    >
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td>x1</td>
-            <td>y1</td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td>x2</td>
-            <td>y2</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        [{ text: "7", formula: "two!A1+B1", reads: "1,0,0,0,0 0,1,1,0,0" }, "b1"],
+        ["a2", "b2"],
+      ], { class: "odr-page", name: "Übersicht", grid: "6,8", plain: true });
+      buildSheet(1, [
+        ["x1", "y1"],
+        ["x2", "y2"],
+      ], { class: "odr-page", name: "two", grid: "6,8", plain: true });
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -131,10 +59,7 @@
         function formula() {
           return odrFrontend.home.parts.sheets.all[0].formulaAt(0, 0);
         }
-        var told = [];
-        odr.onCellsStale = function (detail) {
-          told.push(detail);
-        };
+        var told = recorded("onCellsStale");
         var reading = odr.sheets[0].cellAt(0, 0);
         odr.setPage(1);
         odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });

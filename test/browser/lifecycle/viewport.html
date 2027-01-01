@@ -66,8 +66,8 @@
         image.loading = "lazy";
         var printed = context.api.preparePrint({ timeout: 60000 });
         context.destroy();
-        check("a position that waits is given up", (await reached) === false);
-        check("and a print", (await printed).complete === false);
+        check("a position that waits is given up", (await Promise.race([reached, wait(1000)])) === false);
+        check("and a print", (await Promise.race([printed, wait(1000)]))?.complete === false);
         root.remove();
 
         await lifecycle("chunks", {

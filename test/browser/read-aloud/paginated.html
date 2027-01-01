@@ -57,10 +57,7 @@
         return all.length > 0 && all.every(Boolean);
       }
 
-      host
-        .until(function () {
-          return odr.pagination.getState().complete;
-        })
+      until(() => odr.pagination.getState().complete)
         .then(function () {
           check("the pages are laid out", odr.pagination.getState().pageCount >= 3, odr.pagination.getState());
           host.start("start");
@@ -78,7 +75,7 @@
         })
         .then(function () {
           odr.readAloud.progress(odr.readAloud.current().id, 0, 9);
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check(
@@ -95,14 +92,14 @@
             return done.then(function () {
               var before = odr.readAloud.current().text;
               odr.readAloud.next();
-              return host.until(function () {
+              return until(function () {
                 return odr.readAloud.current() !== null && odr.readAloud.current().text !== before;
               });
             });
           }, Promise.resolve());
         })
         .then(function () {
-          return host.frames();
+          return frames();
         })
         .then(function () {
           var ranges = [];
@@ -119,13 +116,13 @@
           var runs = source.querySelectorAll("x-s");
           runs[0].textContent = "T";
           runs[1].textContent = "A line that reaches past the middle of the page.";
-          return host.until(function () {
+          return until(function () {
             return odr.pagination.getState().complete && column.textContent.indexOf("past the middle") !== -1;
           });
         })
         .then(function () {
           window.scrollTo(0, 0);
-          return host.frames();
+          return frames();
         })
         .then(function () {
           host.start("view");
@@ -134,7 +131,7 @@
         .then(function (text) {
           check("from the view, a short title is not passed over", text === "T", text);
           column.querySelectorAll(".odr-page")[2].scrollIntoView({ block: "start" });
-          return host.frames();
+          return frames();
         })
         .then(function () {
           host.start("view");
@@ -143,6 +140,19 @@
         .then(function (text) {
           var first = column.querySelectorAll(".odr-page")[2].querySelector(".odr-pagination-body").textContent;
           check("and from a later page, its first paragraph", text !== null && text !== "T" && first.indexOf(text) === 0, [text, first]);
+          // the pages are made anew under the highlight
+          column.querySelectorAll(".odr-page").forEach((page) => page.classList.add("old"));
+          odr.pagination.setOptions({ enabled: false });
+          odr.pagination.setOptions({ enabled: true });
+          return until(() => odr.pagination.getState().complete && column.querySelector(".old") === null);
+        })
+        .then(frames)
+        .then(function () {
+          check(
+            "the highlight moves to pages laid out again",
+            host.highlight("odr-read-block") === odr.readAloud.current().text && projected("odr-read-block"),
+            host.highlight("odr-read-block")
+          );
           odr.readAloud.stop();
         });
     </script>

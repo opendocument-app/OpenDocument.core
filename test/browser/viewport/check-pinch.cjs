@@ -58,6 +58,47 @@ run(
       assert.equal(await current(), index, JSON.stringify(await view()));
     }
     console.log("PASS the current page is the one zoomed in on");
+
+    // a page wider than a phone makes its web view higher, which only the
+    // visual viewport tells
+    const phone = await page
+      .context()
+      .browser()
+      .newPage({ viewport: { width: 400, height: 800 }, isMobile: true });
+    await phone.setContent(
+      `<!doctype html><meta name="viewport" content="width=device-width,minimum-scale=0.25">
+      <style>body{margin:0}.odr-page{width:400px;height:300px}</style>
+      <body><div class="odr-pages"><div class="odr-page"></div></div>` +
+        script("base.js") +
+        script("viewport.js"),
+    );
+    const heights = () =>
+      phone.evaluate(() => [
+        innerHeight,
+        parseFloat(
+          getComputedStyle(document.body).getPropertyValue("--odr-view-height"),
+        ),
+      ]);
+    // past the frames that state it on opening
+    await phone.waitForTimeout(300);
+    assert.deepEqual(await heights(), [800, 800]);
+    await phone.evaluate(() => {
+      window.resizes = 0;
+      addEventListener("resize", () => ++resizes);
+      document.querySelector(".odr-page").style.width = "1200px";
+    });
+    const phoneClient = await phone.context().newCDPSession(phone);
+    await phoneClient.send("Input.synthesizePinchGesture", {
+      x: 200,
+      y: 400,
+      scaleFactor: 1.5,
+    });
+    await phone.waitForTimeout(300);
+    assert.deepEqual(await heights(), [2400, 2400]);
+    assert.equal(await phone.evaluate(() => resizes), 0);
+    console.log(
+      "PASS the page is centred in a web view a wide page made higher",
+    );
   },
   { chromiumOnly: true },
 );

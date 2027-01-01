@@ -129,23 +129,15 @@
     <script src="document-editor.js"></script>
     <script src="search.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      var refusals = [];
       var errors = [];
-      var changes = [];
-      var selections = [];
-      odr.onSelectionChange = function (style) {
-        selections.push(style);
-      };
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason + " " + event.code);
-      };
+      var selections = recorded("onSelectionChange");
+      var refusals = recorded("onEditRefused", (event) => event.reason + " " + event.code);
       odr.onError = function (code, message) {
         errors.push(code + " " + message);
       };
-      odr.onEditChange = function (event) {
-        changes.push(event);
-      };
+      var changes = recorded("onEditChange");
 
       var flow = document.getElementById("flow");
       var extra = document.getElementById("extra");
@@ -161,15 +153,12 @@
         extra.innerHTML = extraSource;
         odr.editing.committed();
         odr.editing.enable();
-        refusals = [];
+        refusals.length = 0;
         errors = [];
-        changes = [];
-        selections = [];
+        changes.length = 0;
+        selections.length = 0;
       }
 
-      function run(id) {
-        return document.querySelector('x-s[data-odr-id="' + id + '"]');
-      }
       function paragraph(id) {
         return document.querySelector('x-p[data-odr-id="' + id + '"]');
       }
@@ -178,17 +167,6 @@
         var holder = paragraph(70);
         var wrapper = holder.querySelector('x-s[contenteditable="false"]');
         return Array.prototype.indexOf.call(holder.childNodes, wrapper) + 1;
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-      /// The text of every paragraph in the flow.
-      function texts() {
-        return Array.prototype.map
-          .call(flow.querySelectorAll("x-p[data-odr-id]"), function (p) {
-            return p.textContent;
-          })
-          .join("|");
       }
       /// The line box each paragraph ends with: `br` where it holds nothing,
       /// `wbr` where it holds something, as a fresh render would write it.
@@ -202,46 +180,6 @@
           .join(" ");
       }
 
-      /// Puts the caret or a selection where the next edit lands. A synthetic
-      /// `InputEvent` carries no target range, so the editor reads the
-      /// selection - which is what a browser with no `getTargetRanges` does.
-      function select(startNode, startOffset, endNode, endOffset) {
-        var range = document.createRange();
-        range.setStart(startNode, startOffset);
-        range.setEnd(
-          endNode === undefined ? startNode : endNode,
-          endOffset === undefined ? startOffset : endOffset
-        );
-        var selection = window.getSelection();
-        selection.removeAllRanges();
-        selection.addRange(range);
-      }
-      /// Selects from an offset in one run's text to an offset in another's.
-      function selectRuns(fromId, fromOffset, toId, toOffset) {
-        select(
-          run(fromId).firstChild,
-          fromOffset,
-          run(toId).firstChild,
-          toOffset
-        );
-      }
-      /// `"taken"` where the editor did the edit itself, `"refused"` where it
-      /// said no. Both cancel the `beforeinput`, so the refusal channel is
-      /// what tells them apart, not `defaultPrevented`.
-      var prevented = null;
-      function input(type, data, clipboard) {
-        var before = refusals.length;
-        var event = new InputEvent("beforeinput", {
-          inputType: type,
-          data: data === undefined ? null : data,
-          dataTransfer: clipboard === undefined ? null : clipboard,
-          bubbles: true,
-          cancelable: true,
-        });
-        document.body.dispatchEvent(event);
-        prevented = event.defaultPrevented;
-        return refusals.length > before ? "refused" : "taken";
-      }
       /// Where the caret sits afterwards, as `<run id>:<offset>`.
       function caret() {
         var selection = window.getSelection();
@@ -320,7 +258,7 @@
       selectRuns(11, 0, 11, 2);
       check(
         "a suggestion replacing a word is taken",
-        input("insertReplacementText", undefined, suggestion) === "taken"
+        input("insertReplacementText", null, { dataTransfer: suggestion }) === "taken"
       );
       check("and puts its text in", run(11).textContent === "Hello run ");
 
@@ -581,7 +519,7 @@
       select(run(13).firstChild, 3);
       check("so is a rule", input("insertHorizontalRule") === "refused");
       check("under the same reason", refusals.pop() === "unsupportedEdit 1007");
-      refusals = [];
+      refusals.length = 0;
 
       // A paragraph holding no run has nothing an operation can name, so the
       // edit is taken and changes nothing rather than being refused.
@@ -1299,7 +1237,7 @@
         select(run(31).firstChild, 2);
         check(
           "a one-line paste is taken",
-          input("insertFromPaste", undefined, oneLine) === "taken"
+          input("insertFromPaste", null, { dataTransfer: oneLine }) === "taken"
         );
         check("into the run", run(31).textContent === "thflatird");
 
@@ -1308,7 +1246,7 @@
         select(run(13).firstChild, 2);
         check(
           "a paste holding a line break is refused",
-          input("insertFromPaste", undefined, twoLines) === "refused"
+          input("insertFromPaste", null, { dataTransfer: twoLines }) === "refused"
         );
         check("as out of scope", refusals.pop() === "outOfScope 1010");
       }

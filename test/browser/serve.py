@@ -3,8 +3,9 @@
 A page links `viewport.js` or `spreadsheet.css` by name; those are not in the
 check directory. They are built out of `frontend/` into `.frontend/` on start as
 the library embeds them, so what runs here is what ships.
-`ODR_FRONTEND_MINIFY=OFF` leaves them readable. `checks.js` is shared by every
-check directory and sits here, which is the second place a name is looked up.
+`ODR_FRONTEND_MINIFY=OFF` leaves them readable. `checks.js` and the helpers are
+shared by the check directories and sit here, which is the second place a name is
+looked up.
 
 `error-codes.js` is the third case: the library writes that table into the page
 itself (`html/frontend.cpp::write_error_codes`), so there is no file to serve.

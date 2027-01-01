@@ -35,11 +35,9 @@
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason);
-      };
+      var refusals = recorded("onEditRefused", (event) => event.reason);
       var flow = document.getElementById("flow");
       var pages = document.getElementById("pages");
       var source = flow.innerHTML + pages.innerHTML;
@@ -51,34 +49,7 @@
         pages.innerHTML = '<div class="odr-page-outer"' + parts[1];
         odr.editing.committed();
         odr.editing.enable();
-        refusals = [];
-      }
-      function byId(id) {
-        return document.querySelector('[data-odr-id="' + id + '"]');
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-      function caret(node, offset) {
-        var range = document.createRange();
-        range.setStart(node, offset);
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-      }
-      function input(type, data) {
-        var event = new InputEvent("beforeinput", {
-          inputType: type,
-          data: data === undefined ? null : data,
-          bubbles: true,
-          cancelable: true,
-        });
-        document.body.dispatchEvent(event);
-        return event.defaultPrevented;
-      }
-      function key(name) {
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true })
-        );
+        refusals.length = 0;
       }
       function removed(id) {
         return ops().length === 1 && ops()[0].op === "removeElement" &&
@@ -103,7 +74,7 @@
 
       note("tables");
       reset();
-      caret(byId(8).firstChild, 2);
+      select(byId(8).firstChild, 2);
       check("removeTable is a gesture", odr.editing.supports("removeTable"));
       check("removeTable takes the table the caret is in", odr.editing.removeTable());
       check("as one removal", byId(6) === null && removed(6), ops());
@@ -118,14 +89,14 @@
       byId(5).insertAdjacentHTML("afterend",
         '<div class="odr-text-frame" data-odr-id="20"><x-p data-odr-id="21">' +
         '<x-s data-odr-id="22">box</x-s><wbr></x-p></div>');
-      caret(byId(8).firstChild, 2);
+      select(byId(8).firstChild, 2);
       odr.editing.removeTable();
       range = window.getSelection().getRangeAt(0);
       check("after a last table it goes to the paragraph before, not into its text box",
         range.startContainer === byId(5).firstChild && range.startOffset === 1);
 
       reset();
-      caret(byId(18).firstChild, 1);
+      select(byId(18).firstChild, 1);
       odr.editing.removeTable();
       check(
         "a table that is all its frame holds goes with the frame",
@@ -133,14 +104,14 @@
         ops()
       );
       reset();
-      caret(byId(10).firstChild, 1);
+      select(byId(10).firstChild, 1);
       check("outside a table it refuses", odr.editing.removeTable() === false &&
         refusals.pop() === "range" && ops().length === 0);
 
       note("frames on a slide");
       reset();
-      caret(byId(14).firstChild, 1);
-      key("Escape");
+      select(byId(14).firstChild, 1);
+      press("Escape");
       range = window.getSelection().getRangeAt(0);
       check(
         "Escape in a text box selects the box",
@@ -149,7 +120,7 @@
       );
       check(
         "typing over it does nothing",
-        input("insertText", "x") === true && ops().length === 0 && refusals.length === 0
+        input("insertText", "x") === "taken" && prevented && ops().length === 0 && refusals.length === 0
       );
       input("deleteContentForward");
       check("Delete takes it away", byId(12) === null && removed(12), ops());
@@ -158,8 +129,8 @@
 
       reset();
       document.body.setAttribute("data-odr-editing-scope", "paragraph");
-      caret(byId(14).firstChild, 1);
-      key("Escape");
+      select(byId(14).firstChild, 1);
+      press("Escape");
       input("deleteContentBackward");
       check("scope paragraph keeps it", byId(12) !== null &&
         refusals.pop() === "outOfScope" && ops().length === 0);
@@ -170,11 +141,6 @@
       document.body.removeAttribute("data-odr-editing-scope");
 
       note("frame boxes");
-      function tick() {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, 0);
-        });
-      }
       function drag(handle, dx, dy, type) {
         var rect = handle.getBoundingClientRect();
         var x = rect.left + 1;
@@ -194,9 +160,9 @@
       }
       (async function () {
         reset();
-        caret(byId(14).firstChild, 1);
-        key("Escape");
-        await tick();
+        select(byId(14).firstChild, 1);
+        press("Escape");
+        await wait();
         check(
           "a text box selected whole shows its handles and a move layer",
           byId(12).querySelectorAll(".odr-frame-handle").length === 9
@@ -227,7 +193,7 @@
             ops().length === 0
         );
         drag(handle("move"), 0, 0);
-        await tick();
+        await wait();
         check(
           "a press on the move layer that does not move enters the box",
           handle("move").hasAttribute("data-odr-side") && ops().length === 0 &&
@@ -235,8 +201,8 @@
         );
 
         reset();
-        caret(byId(14).firstChild, 1);
-        await tick();
+        select(byId(14).firstChild, 1);
+        await wait();
         check(
           "the box the caret is in has handles too, and its border moves it",
           byId(12).querySelectorAll('.odr-frame-handle[data-odr-side]').length === 4 &&
@@ -263,7 +229,7 @@
         );
         odr.editing.undo();
         drag(handle("move"), 0, 0);
-        await tick();
+        await wait();
         range = window.getSelection().getRangeAt(0);
         check(
           "a press on it selects the box whole",
@@ -272,18 +238,18 @@
         );
 
         reset();
-        caret(byId(14).firstChild, 1);
-        await tick();
+        select(byId(14).firstChild, 1);
+        await wait();
         drag(handle("move"), 4, 3, "touch");
-        await tick();
+        await wait();
         check(
           "a finger that shakes on it selects the box too",
           ops().length === 0 && byId(12).querySelectorAll(".odr-frame-handle").length === 9,
           ops()
         );
         reset();
-        caret(byId(14).firstChild, 1);
-        await tick();
+        select(byId(14).firstChild, 1);
+        await wait();
         drag(handle("move"), 38, 0, "touch");
         check(
           "and one that goes farther moves it all the way",
@@ -291,15 +257,15 @@
           ops()
         );
 
-        caret(byId(10).firstChild, 1);
-        await tick();
+        select(byId(10).firstChild, 1);
+        await wait();
         check(
           "the caret elsewhere takes the handles off",
           document.querySelector(".odr-frame-handles") === null
         );
         document.body.setAttribute("data-odr-editing-scope", "paragraph");
-        caret(byId(14).firstChild, 1);
-        await tick();
+        select(byId(14).firstChild, 1);
+        await wait();
         check(
           "scope paragraph has none",
           document.querySelector(".odr-frame-handles") === null
@@ -316,8 +282,8 @@
           return hit === handle(kind);
         }
         reset();
-        caret(byId(14).firstChild, 1);
-        await tick();
+        select(byId(14).firstChild, 1);
+        await wait();
         check("a finger hits a corner from farther than a mouse",
           reach("se", "touch") && !reach("se", "mouse"));
         document.body.style.setProperty("--odr-zoom", "0.5");
@@ -332,7 +298,7 @@
         byId(4).firstChild.dispatchEvent(
           new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 })
         );
-        await tick();
+        await wait();
         check(
           "a picture in the text takes a size only",
           byId(4).querySelectorAll(".odr-frame-handle").length === 1 &&
@@ -360,7 +326,7 @@
 
         var gif = "R0lGODlhAQABAAAAACw=";
         reset();
-        caret(byId(3).firstChild, 1);
+        select(byId(3).firstChild, 1);
         var saved = pages.innerHTML;
         pages.innerHTML = "";
         check(
@@ -383,7 +349,7 @@
         );
         odr.editing.undo();
         check("and undo takes it out", picture.parentNode === null && ops().length === 0);
-        caret(byId(10).firstChild, 2);
+        select(byId(10).firstChild, 2);
         odr.editing.insertImage({
           data: gif, type: "image/gif", width: "1cm", height: "1cm",
         });
@@ -410,7 +376,7 @@
         function sizeFor(request) {
           reset();
           pages.innerHTML = request.page === 0 ? saved : "";
-          caret(byId(10).firstChild, 2);
+          select(byId(10).firstChild, 2);
           request.type = "image/gif";
           if (!odr.editing.insertImage(request)) {
             return null;
@@ -454,7 +420,7 @@
         );
 
         reset();
-        caret(byId(10).firstChild, 0);
+        select(byId(10).firstChild, 0);
         check(
           "a table goes before the paragraph the caret opens",
           odr.editing.insertTable({ rows: 2, columns: 3 }) === true,
@@ -480,7 +446,7 @@
           if (layout !== null) {
             document.body.setAttribute("data-odr-table-layout", layout);
           }
-          caret(byId(10).firstChild, 0);
+          select(byId(10).firstChild, 0);
           odr.editing.insertTable({ rows: 1, columns: 2 });
           document.body.removeAttribute("data-odr-table-layout");
           var made = byId(ops()[0].id);
@@ -495,7 +461,7 @@
           );
         });
         reset();
-        caret(byId(10).firstChild, 2);
+        select(byId(10).firstChild, 2);
         odr.editing.insertTable({});
         check(
           "within a paragraph it splits it first",
@@ -504,7 +470,7 @@
             ops()[3].rows === 2 && ops()[3].columns === 2,
           ops()
         );
-        caret(byId(8).firstChild, 1);
+        select(byId(8).firstChild, 1);
         check(
           "a cell refuses one, as does a count past the limit",
           odr.editing.insertTable({}) === false &&
@@ -514,11 +480,11 @@
         );
 
         reset();
-        caret(byId(10).firstChild, 0);
+        select(byId(10).firstChild, 0);
         odr.editing.insertTable({ rows: 2, columns: 2 });
         table = byId(ops()[0].id);
         var cells = function () { return table.querySelectorAll("td").length; };
-        caret(byId(ops()[0].paragraphs[0]), 0);
+        select(byId(ops()[0].paragraphs[0]), 0);
         check(
           "a row goes below the caret's cell, the caret in it",
           odr.editing.insertTableRow({ after: true }) === true &&
@@ -532,13 +498,13 @@
         odr.onSelectionChange = function (style) { told.push(style.table === true); };
         var landed = window.getSelection().anchorNode;
         [landed, byId(3).firstChild, landed, byId(18).firstChild].forEach(function (node) {
-          caret(node, 0);
+          select(node, 0);
           document.dispatchEvent(new Event("selectionchange"));
         });
         check("the host hears whether the caret is in a table, which none on a slide is",
           told.join() === "true,false,true,false", told);
         odr.onSelectionChange = null;
-        caret(landed, 0);
+        select(landed, 0);
         window.getSelection().anchorNode.setAttribute("data-odr-first-line", "1in");
         odr.editing.insertTableRow({});
         check(
@@ -548,7 +514,7 @@
           table.outerHTML
         );
         odr.editing.undo();
-        caret(byId(ops()[1].paragraphs[0]), 0);
+        select(byId(ops()[1].paragraphs[0]), 0);
         check(
           "a column left of it, with a col of its own",
           odr.editing.insertTableColumn({}) === true &&
@@ -573,7 +539,7 @@
         var col = table.querySelector("col:last-of-type");
         var group = col.parentNode;
         col.remove();
-        caret(table.rows[0].cells[2].querySelector("x-p"), 0);
+        select(table.rows[0].cells[2].querySelector("x-p"), 0);
         refusals.length = 0;
         check(
           "a table whose cells do not fill the stated columns refuses, as a save does",
@@ -587,7 +553,7 @@
         table.rows[0].cells[1].colSpan = 3;
         table.rows[0].removeChild(table.rows[0].cells[2]);
         table.rows[0].removeChild(table.rows[0].cells[0]);
-        caret(table.rows[1].cells[0].querySelector("x-p"), 0);
+        select(table.rows[1].cells[0].querySelector("x-p"), 0);
         check(
           "a column inside a merge widens it",
           odr.editing.insertTableColumn({ after: true }) === true &&
@@ -596,7 +562,7 @@
           ops()
         );
         refusals.length = 0;
-        caret(table.rows[0].cells[0].querySelector("x-p"), 0);
+        select(table.rows[0].cells[0].querySelector("x-p"), 0);
         check(
           "removing every column refuses",
           odr.editing.removeTableColumn() === false &&
@@ -605,12 +571,12 @@
         );
 
         reset();
-        caret(byId(10).firstChild, 0);
+        select(byId(10).firstChild, 0);
         odr.editing.insertTable({ rows: 2, columns: 2 });
         table = byId(ops()[0].id);
         table.rows[0].cells[1].rowSpan = 2;
         table.rows[1].replaceChildren();
-        caret(byId(ops()[0].paragraphs[0]), 0);
+        select(byId(ops()[0].paragraphs[0]), 0);
         check(
           "a table whose rows leave a hole refuses",
           odr.editing.insertTableRow({ after: true }) === false &&
@@ -619,21 +585,21 @@
         );
 
         reset();
-        caret(byId(10).firstChild, 0);
+        select(byId(10).firstChild, 0);
         odr.editing.insertTable({ rows: 1, columns: 2 });
         table = byId(ops()[0].id);
         var first = byId(ops()[0].paragraphs[0]);
         var second = byId(ops()[0].paragraphs[1]);
         var anchor = function () { return window.getSelection().anchorNode; };
-        caret(first, 0);
-        key("Tab");
+        select(first, 0);
+        press("Tab");
         check("Tab goes to the next cell", anchor() === second, anchor());
         document.dispatchEvent(new KeyboardEvent("keydown", {
           key: "Tab", shiftKey: true, bubbles: true, cancelable: true,
         }));
         check("Shift+Tab back", anchor() === first, anchor());
-        caret(second, 0);
-        key("Tab");
+        select(second, 0);
+        press("Tab");
         check(
           "Tab past the last cell adds a row",
           table.rows.length === 2 && ops().length === 2 &&
@@ -641,7 +607,7 @@
             anchor() === byId(ops()[1].paragraphs[0]),
           ops()
         );
-        caret(second, 0);
+        select(second, 0);
         input("deleteContentBackward");
         input("deleteContentForward");
         check(
@@ -671,7 +637,7 @@
 
         // a dialog of the host takes the selection away
         reset();
-        caret(byId(10).firstChild, 2);
+        select(byId(10).firstChild, 2);
         document.dispatchEvent(new Event("selectionchange"));
         window.getSelection().removeAllRanges();
         document.dispatchEvent(new Event("selectionchange"));
@@ -679,7 +645,7 @@
         check("an insert goes there", odr.editing.insertComment({ text: "kept" }) === true &&
           byId(10).textContent === "af" && ops()[ops().length - 1].op === "insertAnnotation", ops());
         reset();
-        caret(byId(10).firstChild, 2);
+        select(byId(10).firstChild, 2);
         document.dispatchEvent(new Event("selectionchange"));
         window.getSelection().removeAllRanges();
         byId(10).firstChild.insertData(0, "xy");
@@ -691,7 +657,7 @@
           odr.editing.insertComment({ text: "note" }) === false);
 
         reset();
-        caret(byId(3).firstChild, 1);
+        select(byId(3).firstChild, 1);
         check(
           "a comment goes in at the caret",
           odr.editing.insertComment({ text: "note", author: "Ann" }) &&
@@ -710,7 +676,7 @@
             added.contains(noteRun) && noteRun.textContent === "note",
           ops()
         );
-        caret(noteRun.firstChild, 4);
+        select(noteRun.firstChild, 4);
         input("insertText", "!");
         check(
           "its text edits in place",
@@ -718,7 +684,7 @@
             ops()[1].id === ops()[0].run,
           ops()
         );
-        caret(noteRun.firstChild, 5);
+        select(noteRun.firstChild, 5);
         input("insertParagraph");
         check(
           "Enter in it splits its paragraph within it",
@@ -728,9 +694,9 @@
           ops()
         );
         odr.editing.undo();
-        caret(noteRun.firstChild, 0);
+        select(noteRun.firstChild, 0);
         input("deleteContentBackward");
-        caret(byId(3).firstChild, 1);
+        select(byId(3).firstChild, 1);
         input("insertText", "x");
         check(
           "Backspace at its start leaves the text around it, which edits apart",
@@ -757,31 +723,25 @@
 
         // the calls of a sheet, for a host with one pair of buttons
         reset();
-        caret(byId(10).firstChild, 0);
+        select(byId(10).firstChild, 0);
         odr.editing.insertTable({ rows: 2, columns: 2 });
         var lines = byId(ops()[0].id);
-        caret(byId(ops()[0].paragraphs[0]), 0);
+        select(byId(ops()[0].paragraphs[0]), 0);
         check("rows and columns of a table by the names of a sheet",
           odr.editing.insertRows("below") && lines.rows.length === 3 && ops()[1].row === 1 &&
             odr.editing.deleteRows() && lines.rows.length === 2 &&
             odr.editing.insertColumns() && lines.rows[0].cells.length === 3 && ops()[3].column === 0 &&
             odr.editing.deleteColumns() && lines.rows[0].cells.length === 2, ops());
-        caret(byId(3).firstChild, 1);
+        select(byId(3).firstChild, 1);
         check("outside a table they are refused",
           !odr.editing.insertRows() && !odr.editing.deleteColumns(), refusals);
         check("and are not offered, which tells a sheet",
           !odr.editing.supports("insertRows") && !odr.editing.supports("deleteColumns"));
 
         // a comment goes to what is selected and not in its place
-        function selectFrom(node, offset, endNode, endOffset) {
-          var range = document.createRange();
-          range.setStart(node, offset);
-          range.setEnd(endNode, endOffset);
-          window.getSelection().removeAllRanges();
-          window.getSelection().addRange(range);
-        }
+        // a comment goes to what is selected and not in its place
         reset();
-        selectFrom(byId(10).firstChild, 1, byId(10).firstChild, 3);
+        select(byId(10).firstChild, 1, byId(10).firstChild, 3);
         check(
           "a comment on selected text keeps it",
           odr.editing.insertComment({ text: "note" }) === true &&
@@ -806,7 +766,7 @@
         reset();
         byId(9).insertAdjacentHTML("afterend",
           '<x-p style="display:block;" data-odr-id="30"><x-s data-odr-id="31">next</x-s><wbr></x-p>');
-        selectFrom(byId(10).firstChild, 0, byId(30), 0);
+        select(byId(10).firstChild, 0, byId(30), 0);
         odr.editing.insertComment({ text: "note" });
         check(
           "a comment on a whole paragraph goes to its end",
@@ -820,7 +780,7 @@
         byId(9).insertAdjacentHTML("afterend",
           '<x-p style="display:block;" data-odr-id="30"><x-s data-odr-id="31">next</x-s>' +
           '<div style="display:inline-block;width:1cm;height:1cm;" data-odr-id="32"></div><wbr></x-p>');
-        selectFrom(byId(10).firstChild, 0, byId(30), 2);
+        select(byId(10).firstChild, 0, byId(30), 2);
         odr.editing.insertComment({ text: "note" });
         check("a comment after a closing picture stays in its paragraph",
           byId(32).nextElementSibling.tagName === "X-ANNOTATION", ops());
@@ -832,7 +792,7 @@
           '<x-s data-odr-id="35">box</x-s><wbr></x-p></div>');
         byId(9).insertAdjacentHTML("afterend",
           '<x-p style="display:block;" data-odr-id="30"><x-s data-odr-id="31">next</x-s><wbr></x-p>');
-        selectFrom(byId(10).firstChild, 0, byId(30), 0);
+        select(byId(10).firstChild, 0, byId(30), 0);
         odr.editing.insertComment({ text: "note" });
         check("and one on a whole paragraph goes past its text box, not into it",
           byId(33).nextElementSibling.tagName === "X-ANNOTATION" &&
@@ -844,13 +804,13 @@
             !odr.editing.supports("insertComment") && odr.editing.supports("insertImage"));
 
         reset();
-        caret(byId(14).firstChild, 1);
+        select(byId(14).firstChild, 1);
         check(
           "a slide takes no comment",
           !odr.editing.insertComment({ text: "note" }) && ops().length === 0,
           refusals
         );
-        caret(byId(3).firstChild, 1);
+        select(byId(3).firstChild, 1);
         check(
           "a line break and a tab in one become a space",
           odr.editing.insertComment({ text: "a\r\nb\t\tc\n" }) && ops()[0].text === "a b c",
@@ -926,12 +886,12 @@
         '<div class="odr-text-frame" id="turned" style="position:absolute;left:0;top:0;width:4cm;height:2cm;transform:translate(10cm,2cm) matrix(0,1,-1,0,0,0);transform-origin:0 0;" data-odr-id="40">' + paragraph(41, "t") + "</div>" +
         '<div class="odr-text-frame" style="position:absolute;left:1cm;top:1cm;width:4cm;" data-odr-id="43">' + paragraph(44, "open") + "</div>");
       select(byId(42).firstChild);
-      key("Escape");
-      await tick();
+      press("Escape");
+      await wait();
       check("one an odf transform turns offers no move", byId(40).querySelectorAll(".odr-frame-handle").length === 1);
       select(byId(45).firstChild);
-      key("Escape");
-      await tick();
+      press("Escape");
+      await wait();
       drag(handle("e"), 38, 0);
       check("one without a height states the one it shows", ops().length === 1 && /^[0-9.]+cm$/.test(ops()[0].from.height), ops());
       odr.editing.undo();
@@ -961,7 +921,7 @@
         flow.innerHTML = html;
         odr.editing.committed();
         odr.editing.enable();
-        refusals = [];
+        refusals.length = 0;
       }
       function select(from, fromOffset, to, toOffset) {
         window.getSelection().setBaseAndExtent(from, fromOffset, to, toOffset);
@@ -1033,7 +993,7 @@
 
       show('<table data-odr-id="30"><tr><td>' + paragraph(31, run(32, "a")) + "</td><td></td><td>" + paragraph(33, run(34, "b")) + "</td></tr></table>");
       select(byId(32).firstChild, 0, byId(32).firstChild, 0);
-      key("Tab");
+      press("Tab");
       check("Tab passes a cell without a paragraph", byId(33).contains(window.getSelection().anchorNode));
 
       note("a key beside a picture the browser states no range for");
@@ -1048,13 +1008,13 @@
 
       show(paragraph(20, run(21, "a")) + paragraph(22, picture(23) + "<wbr>") + paragraph(24, run(25, "b")));
       byId(23).firstChild.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
-      key("Tab");
+      press("Tab");
       check("a selected picture takes no tab", ops().length === 0, ops());
       input("deleteContentBackward");
       check("a picture alone in its paragraph goes too", byId(23) === null && removed(23), ops());
 
       show(paragraph(20, run(21, "hello")));
-      caret(byId(21).firstChild, 3);
+      select(byId(21).firstChild, 3);
       input("insertText", "x");
       odr.editing.undo();
       input("insertText", "y");
@@ -1069,7 +1029,7 @@
       check("and one it reads is not", odr.editing.format({ color: "#ff0000" }) !== false && ops().length === 1, ops());
 
       show(paragraph(20, run(21, "hello")));
-      caret(byId(21).firstChild, 2);
+      select(byId(21).firstChild, 2);
       input("insertParagraph");
       odr.editing.undo();
       odr.editing.committed();
@@ -1078,7 +1038,7 @@
       odr.editing.disconnect();
 
       show(paragraph(20, '<x-s data-odr-id="21">a</x-s>' + picture(22) + "<wbr>") + paragraph(23, run(24, "b")));
-      caret(byId(20), 2);
+      select(byId(20), 2);
       odr.editing.insertTable({ rows: 1, columns: 1 });
       check("a table after a picture that ends its paragraph follows it",
         flow.querySelector("table") !== null &&
@@ -1086,7 +1046,7 @@
         names());
 
       show(paragraph(20, picture(22) + "<wbr>") + paragraph(23, run(24, "b")));
-      caret(byId(20), 0);
+      select(byId(20), 0);
       odr.editing.insertTable({ rows: 1, columns: 1 });
       check("and one before a picture that opens it goes ahead",
         (byId(20).compareDocumentPosition(flow.querySelector("table")) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,

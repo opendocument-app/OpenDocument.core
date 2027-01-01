@@ -39,7 +39,20 @@ documentation build runs it.
 - A page loads the scripts in the order the library writes them:
   `editing.js` first. `document-editor.js` is the text editor,
   `sheet-editor.js` the sheet editor.
-- Each page prints its own report with a count (`checks.js`).
+- Each page prints its own report with a count (`checks.js`), except in
+  `pagination`, whose pages say when they are done (`results.js`).
+- What pages share is in a few files of plain functions. A page writes its own
+  only where it checks something else:
+
+  | File | Holds |
+  |---|---|
+  | `checks.js` | `check`, `press`, `wait`, `until`, `ops`, `recorded` (what a callback is told) |
+  | `text-helpers.js` | `select`, `input`, `texts`, and how another participant shows |
+  | `sheet-helpers.js` | `buildSheet`, which writes the sheet of a page, `cell`, `editor`, `write` |
+  | `lifecycle/lifecycle.js`, `plaintext/lines.js`, `read-aloud/host.js` | the same for one directory |
+
+  `sheet-helpers.js` goes ahead of the sheet, the others after the scripts under
+  check.
 - Pages that compute formulas or transform ops load `odr-page.js`, which the
   wasm build writes (`wasm/page`). Pass it to `serve`:
   `ODR_PAGE_WASM=<build-wasm>/wasm/page/odr-page.js test/browser/<dir>/serve`.
@@ -48,6 +61,9 @@ documentation build runs it.
   `requestAnimationFrame`. Headless Chrome works. A page that loads the wasm
   module compiles it in real time, so drive it over the DevTools protocol, not
   `--virtual-time-budget`.
+- `run.cjs` takes a page for done once no `wait` or `until` of `checks.js` is
+  pending and no check came for 1.5 s. Race a promise that may never settle
+  against `wait`, or the checks after it go missing unseen.
 - `run.cjs` and the script-driven checks (`check*.cjs`) use Playwright.
   `PLAYWRIGHT_MODULE` points at `playwright` or `playwright-core` when Node
   cannot find it, `BROWSER=firefox` switches the engine (Chromium is the

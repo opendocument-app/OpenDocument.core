@@ -5,6 +5,7 @@
     <title>sheet formula input checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <body
     class="odr-body odr-gridlines-soft"
@@ -17,44 +18,11 @@
   >
     <!-- An ods sheet of a German document, as a build with the page module
          writes it: a formula cell carries no lock. C1 adds A1 and B1. -->
-    <div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-name="Tabelle1">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-            <th class="odr-sheet-column-header">C</th>
-            <th class="odr-sheet-column-header">D</th>
-            <th class="odr-sheet-column-header">E</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">1</td>
-            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">2</td>
-            <td class="odr-value-type-float" data-odr-formula="of:=[.A1]+[.B1]" data-odr-reads="0,0,1,0,0" style="max-width:0;white-space:nowrap">3</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td data-odr-format="0.00" style="max-width:0;white-space:nowrap"></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        [1, 2, { text: 3, formula: "of:=[.A1]+[.B1]", reads: "0,0,1,0,0" }, "", { format: "0.00" }],
+      ], { name: "Tabelle1" });
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -65,24 +33,9 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason);
-      };
-      function editor() {
-        return document.querySelector(".odr-sheet-editor");
-      }
-      function text(column, row) {
-        return odr.sheet.cellAt(column, row).textContent;
-      }
-      function type(column, row, typed) {
-        odrFrontend.home.parts.editing.editAt(column, row);
-        editor().value = typed;
-        editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-      }
+      var refusals = recorded("onEditRefused", (event) => event.reason);
       function lastOp() {
-        var ops = JSON.parse(odr.editing.getOperations()).ops;
-        return ops[ops.length - 1];
+        return ops()[ops().length - 1];
       }
 
       odr.editing.enable();
@@ -110,20 +63,20 @@
           JSON.stringify(lastOp())
         );
 
-        type(0, 0, "3");
+        write(0, 0, "3");
         check("an input the new formula reads computes it", text(2, 0) === "7,5", text(2, 0));
 
-        type(3, 0, "=C1*2");
+        write(3, 0, "=C1*2");
         check("a formula goes into an empty cell", text(3, 0) === "15");
         check(
           "and states what it reads",
           odr.sheet.cellAt(3, 0).getAttribute("data-odr-reads") === "0,2,2,0,0"
         );
-        type(2, 0, "=A1");
+        write(2, 0, "=A1");
         check("a formula reading the new one computes again", text(3, 0) === "6", text(3, 0));
 
-        refusals = [];
-        type(0, 0, "=SUM(");
+        refusals.length = 0;
+        write(0, 0, "=SUM(");
         check("a formula that does not parse is refused", refusals.join() === "formulaInvalid");
         check("and leaves the editor open", editor() !== null);
         editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
@@ -142,7 +95,7 @@
           text(2, 0) === "3" && odrFrontend.home.parts.sheets.current().formulaAt(2, 0) === "of:=[.A1]+[.B1]" && text(0, 0) === "1"
         );
 
-        type(2, 0, "9");
+        write(2, 0, "9");
         check(
           "a value over a formula takes the formula away",
           text(2, 0) === "9" && odrFrontend.home.parts.sheets.current().formulaAt(2, 0) === null && lastOp().value.type === "number"
@@ -150,44 +103,44 @@
         odr.editing.undo();
         check("and an undo puts it back", odrFrontend.home.parts.sheets.current().formulaAt(2, 0) === "of:=[.A1]+[.B1]" && text(2, 0) === "3");
 
-        type(1, 0, "'=text");
+        write(1, 0, "'=text");
         check("a leading apostrophe keeps a string", text(1, 0) === "=text" && lastOp().value.type === "string");
 
-        type(3, 0, "=1+2,5");
+        write(3, 0, "=1+2,5");
         check("a formula that reads no cell computes too", text(3, 0) === "3,5", text(3, 0));
-        type(3, 0, "=INDEX({1,2;3,4};2;1)");
+        write(3, 0, "=INDEX({1,2;3,4};2;1)");
         check("an array constant keeps its spelling", text(3, 0) === "3", text(3, 0));
-        type(3, 0, "=STDEV.S(A1;B1;0,5)");
+        write(3, 0, "=STDEV.S(A1;B1;0,5)");
         odrFrontend.home.parts.editing.editAt(3, 0);
         check("a function name keeps its dot", editor().value === "=STABW.S(A1;B1;0,5)", editor().value);
         editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
-        type(4, 0, "=A1/4");
+        write(4, 0, "=A1/4");
         check("a typed formula shows in the format of its cell", text(4, 0) === "0,25", text(4, 0));
 
-        type(3, 0, "=basis*10");
+        write(3, 0, "=basis*10");
         check("a formula reads a name of the document", text(3, 0) === "10", text(3, 0));
-        type(0, 0, "4");
+        write(0, 0, "4");
         check("and computes again where the name's cell changes", text(3, 0) === "40", text(3, 0));
-        type(3, 0, "=Fremd");
+        write(3, 0, "=Fremd");
         check("a name local to another sheet reads nothing here", text(3, 0) === "", text(3, 0));
-        type(3, 0, "=Basis*10");
+        write(3, 0, "=Basis*10");
         odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
         odr.editing.insertRows();
-        type(0, 1, "5");
+        write(0, 1, "5");
         check("a row edit moves the name too", text(3, 1) === "50", text(3, 1));
 
         // B2 holds the text `=text`, which `SUM` skips
-        type(4, 1, '=INDIRECT("A2")*2+SUM(OFFSET(A2;0;0;1;2))');
+        write(4, 1, '=INDIRECT("A2")*2+SUM(OFFSET(A2;0;0;1;2))');
         check("a formula that decides what it reads computes", text(4, 1) === "15,00", text(4, 1));
-        type(0, 1, "6");
+        write(0, 1, "6");
         check("and computes again where a cell of its sheet changes", text(4, 1) === "18,00", text(4, 1));
 
-        type(3, 1, "=AND(YEAR(TODAY())>2020;RAND()<1)");
+        write(3, 1, "=AND(YEAR(TODAY())>2020;RAND()<1)");
         check("the page computes with its clock and random numbers", text(3, 1) === "WAHR", text(3, 1));
-        type(3, 1, "=RAND()");
+        write(3, 1, "=RAND()");
         var drawn = text(3, 1);
-        type(0, 1, "7");
+        write(0, 1, "7");
         check("and computes a volatile cell again on every edit", text(3, 1) !== drawn, drawn + " " + text(3, 1));
         // both read all of the sheet, which looks like a cycle
         check("beside another one that reads all of its sheet", text(4, 1) === "21,00", text(4, 1));

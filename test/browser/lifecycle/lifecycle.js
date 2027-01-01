@@ -6,18 +6,55 @@
     return window.odrFrontend.registry.create(root, Object.assign({}, options));
   };
 
-  window.wait = function (ms) {
-    return new Promise(function (resolve) {
-      setTimeout(resolve, ms);
-    });
-  };
-
   /// A root with @p markup, in the page.
   window.rootOf = function (markup) {
     var root = document.createElement("div");
     root.innerHTML = markup;
     document.body.appendChild(root);
     return root;
+  };
+
+  /// Makes a root one the reader edits.
+  window.editable = function (root) {
+    root.setAttribute("data-odr-editable", "true");
+    root.setAttribute("data-odr-keyboard", "navigation shortcuts");
+    return root;
+  };
+
+  /// A text of one paragraph with one run.
+  window.textMarkup = function (text) {
+    return (
+      '<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">' +
+      text +
+      "</x-s><wbr></x-p></div>"
+    );
+  };
+
+  /// Types at the caret of `root`.
+  window.type = function (root, data) {
+    root.dispatchEvent(
+      new InputEvent("beforeinput", {
+        inputType: "insertText",
+        data: data,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+  };
+
+  window.pointer = function (page, type, x, y) {
+    page.scrollIntoView();
+    var rect = page.getBoundingClientRect();
+    page.dispatchEvent(
+      new PointerEvent(type, {
+        clientX: rect.left + x,
+        clientY: rect.top + y,
+        bubbles: true,
+        cancelable: true,
+        pointerId: 1,
+        button: 0,
+      }),
+    );
   };
 
   function outside(root) {

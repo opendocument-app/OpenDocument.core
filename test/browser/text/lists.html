@@ -42,11 +42,9 @@
     <script src="fonts.js"></script>
     <script src="document-editor.js"></script>
     <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason + " " + event.code);
-      };
+      var refusals = recorded("onEditRefused", (event) => event.reason + " " + event.code);
 
       var flow = document.getElementById("flow");
       var source = flow.innerHTML;
@@ -56,34 +54,7 @@
         flow.innerHTML = source;
         odr.editing.committed();
         odr.editing.enable();
-        refusals = [];
-      }
-      function run(id) {
-        return document.querySelector('x-s[data-odr-id="' + id + '"]');
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
-      function select(node, offset, endNode, endOffset) {
-        var range = document.createRange();
-        range.setStart(node, offset);
-        range.setEnd(
-          endNode === undefined ? node : endNode,
-          endOffset === undefined ? offset : endOffset
-        );
-        window.getSelection().removeAllRanges();
-        window.getSelection().addRange(range);
-      }
-      function input(type, data) {
-        var before = refusals.length;
-        var event = new InputEvent("beforeinput", {
-          inputType: type,
-          data: data === undefined ? null : data,
-          bubbles: true,
-          cancelable: true,
-        });
-        document.body.dispatchEvent(event);
-        return refusals.length > before ? "refused" : "taken";
+        refusals.length = 0;
       }
       /// The flow as lists and items: a list as `( … )`, an item as its
       /// marker and `{ … }`, a paragraph as its text.
@@ -271,6 +242,13 @@
       check("and a selection keeps its ends",
         selected(run(17).firstChild, 0, run(19).firstChild, 3));
 
+      reset();
+      run(19).textContent = "a  b";
+      select(run(19).firstChild, 2);
+      odr.editing.toggle("unorderedList");
+      check("a caret in no word is kept too",
+        selected(run(19).firstChild, 2, run(19).firstChild, 2));
+
       // a numbered paragraph next to a numbered list joins it
       reset();
       select(run(19).firstChild, 2);
@@ -288,10 +266,7 @@
 
       // on a collapsed caret in a list the button switches the whole list
       reset();
-      var changes = [];
-      odr.onSelectionChange = function (summary) {
-        changes.push(summary);
-      };
+      var changes = recorded("onSelectionChange");
       select(run(3).firstChild, 0);
       document.dispatchEvent(new Event("selectionchange"));
       check(
@@ -330,19 +305,10 @@
       );
 
       // Tab and Shift+Tab move an item a level
-      function key(shift) {
-        var event = new KeyboardEvent("keydown", {
-          key: "Tab",
-          shiftKey: shift,
-          bubbles: true,
-          cancelable: true,
-        });
-        document.body.dispatchEvent(event);
-        return event.defaultPrevented;
-      }
+      // Tab and Shift+Tab move an item a level
       reset();
       select(run(14).firstChild, 0);
-      check("Tab in an item is taken", key(false) === true);
+      check("Tab in an item is taken", press("Tab") === true);
       check(
         "and puts it under the item before",
         outline(flow) === "before (1.{a (a){x} b){b})} 2.{c}) after",
@@ -355,24 +321,43 @@
       );
       check("with the caret where it was",
         selected(run(14).firstChild, 0, run(14).firstChild, 0));
-      key(true);
+      press("Tab", { shiftKey: true });
       check("Shift+Tab takes it back up", outline(flow) === start, outline(flow));
-      key(true);
+      press("Tab", { shiftKey: true });
       check(
         "and at the top out of the list",
         outline(flow) === "before (1.{a (a){x})}) b (2.{c}) after",
         outline(flow)
       );
 
+      // a second paragraph of the item stays below it
+      reset();
+      var second = run(11).parentNode.cloneNode(true);
+      second.setAttribute("data-odr-id", "50");
+      second.querySelector(".odr-list-marker").remove();
+      second.querySelector("x-s").setAttribute("data-odr-id", "51");
+      run(11).parentNode.after(second);
+      run(51).textContent = "y";
+      var twoParagraphs = flow.innerHTML;
+      select(run(11).firstChild, 0);
+      press("Tab", { shiftKey: true });
+      check(
+        "Shift+Tab keeps the rest of its item",
+        outline(flow) === "before (1.{a} 2.{x ({y})} 3.{b} 4.{c}) after",
+        outline(flow)
+      );
+      odr.editing.undo();
+      check("and undo puts it back", flow.innerHTML === twoParagraphs);
+
       reset();
       select(run(7).firstChild, 0);
-      check("Tab in the first item is the core's refusal", key(false) === true &&
+      check("Tab in the first item is the core's refusal", press("Tab") === true &&
         refusals.length === 1 && outline(flow) === start, refusals);
       reset();
       select(run(19).firstChild, 0);
       check(
         "Tab outside a list types a tab",
-        key(false) === true && ops().length === 1 &&
+        press("Tab") === true && ops().length === 1 &&
           ops()[0].op === "insertText" && ops()[0].text === "\t" &&
           run(19).textContent.charAt(0) === "\t",
         ops()
@@ -380,7 +365,7 @@
       check("and undoes as one step", odr.editing.undo() === true && ops().length === 0);
       reset();
       select(run(19).firstChild, 0);
-      check("Shift+Tab there writes nothing", key(true) === true && ops().length === 0, ops());
+      check("Shift+Tab there writes nothing", press("Tab", { shiftKey: true }) === true && ops().length === 0, ops());
 
       // a host states a level
       reset();
@@ -413,7 +398,7 @@
 
       // a first-level item starts the numbering again, and counts on again
       reset();
-      changes = [];
+      changes.length = 0;
       odr.onSelectionChange = function (summary) {
         changes.push(summary);
       };
@@ -656,6 +641,7 @@
         flow.querySelector("div.odr-list-item").getAttribute("data-odr-count").replace(',"restart":true', "").replace(/"/g, "&quot;") +
         '"><x-p style="display:block;" data-odr-id="40"><x-s class="odr-list-marker">4.&#9;</x-s>' +
         '<x-s data-odr-id="41">d</x-s><wbr></x-p></div>';
+      var nextTo = continued.cloneNode(true);
       flow.appendChild(continued);
       odr.editing.connect({ client: 3, revision: 1, submit: function () {} });
       odr.editing.receive({ type: "transaction", revision: 2, ops: [
@@ -668,11 +654,29 @@
       );
       odr.editing.disconnect();
 
+      // the list joins the one right before it, and the caret moves along
+      reset();
+      var count = JSON.parse(nextTo.firstElementChild.getAttribute("data-odr-count"));
+      nextTo.firstElementChild.setAttribute("data-odr-count", JSON.stringify(Object.assign(count, { restart: true })));
+      run(17).closest("div.odr-list").after(nextTo);
+      run(41).textContent = "a  b";
+      select(run(41).firstChild, 2);
+      odr.editing.format({ listStart: null });
+      check(
+        "counting on joins the list right before",
+        outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{c} 4.{a  b}) after",
+        outline(flow)
+      );
+      check("and keeps a caret in no word", selected(run(41).firstChild, 2, run(41).firstChild, 2));
+      // elsewhere, as the same summary is not reported twice
+      select(run(19).firstChild, 0);
+      document.dispatchEvent(new Event("selectionchange"));
+
       note("list labels");
 
       // a level takes another number format, in every list of its style
       reset();
-      changes = [];
+      changes.length = 0;
       odr.onSelectionChange = function (summary) {
         changes.push(summary);
       };
@@ -716,6 +720,17 @@
       odr.editing.undo();
       odr.editing.undo();
       check("undo takes both back", flow.innerHTML === source);
+
+      reset();
+      select(run(14).firstChild, 0);
+      odr.editing.format({ listLabel: { format: "roman_upper" } });
+      select(run(19).firstChild, 0);
+      odr.editing.toggle("orderedList");
+      check(
+        "a paragraph that joins later takes the new format",
+        outline(flow) === "before (I.{a (a){x})} II.{b} III.{c} IV.{after})",
+        outline(flow)
+      );
 
       // the lists a cut made share the style
       reset();
@@ -874,11 +889,8 @@
 
       reset();
       select(run(14).firstChild, 0);
-      var reportedLevels = [];
       var onSelectionChange = odr.onSelectionChange;
-      odr.onSelectionChange = function (style) {
-        reportedLevels.push(style.level);
-      };
+      var reportedLevels = recorded("onSelectionChange", (style) => style.level);
       check(
         "a step in moves an item a level",
         odr.editing.shiftIndent() === true && ops().length === 1 &&

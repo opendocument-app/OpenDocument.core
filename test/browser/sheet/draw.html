@@ -5,69 +5,31 @@
     <title>sheet checks: the pen and the eraser</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <body class="odr-body" data-odr-editable="true" data-odr-editing-scope="document" data-odr-keyboard="navigation shortcuts">
     <!-- Two editable sheets, the first with a line the file holds. -->
-    <div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-name="One" style="--odr-sheet-gutter:40px;--odr-sheet-width:280px">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-            <th class="odr-sheet-column-header">C</th>
-          </tr>
-        </thead>
-      </table>
-      <div class="odr-sheet-shapes"><div class="odr-stroke" data-odr-id="7" style="position:absolute;left:10pt;top:80pt;width:100pt;height:20pt;stroke:#ff0000;stroke-width:1pt;"><svg xmlns="http://www.w3.org/2000/svg" overflow="visible" preserveAspectRatio="none" viewBox="0 0 100 20" style="position:absolute;top:0;left:0;width:100%;height:100%;"><path d="M0 0L100 20" fill="none" vector-effect="non-scaling-stroke"/></svg></div></div>
-      <table class="odr-sheet-rows">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr style="height:30px"><th class="odr-sheet-row-header">1</th><td>a1</td><td>b1</td><td>c1</td></tr>
-          <tr style="height:30px"><th class="odr-sheet-row-header">2</th><td>a2</td><td>b2</td><td>c2</td></tr>
-          <tr style="height:30px"><th class="odr-sheet-row-header">3</th><td>a3</td><td>b3</td><td>c3</td></tr>
-          <tr style="height:30px"><th class="odr-sheet-row-header">4</th><td>a4</td><td>b4</td><td>c4</td></tr>
-          <tr style="height:30px"><th class="odr-sheet-row-header">5</th><td>a5</td><td>b5</td><td>c5</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <div class="odr-sheet" data-odr-sheet="1" data-odr-sheet-name="Two" style="--odr-sheet-gutter:40px;--odr-sheet-width:280px">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-            <th class="odr-sheet-column-header">C</th>
-          </tr>
-        </thead>
-      </table>
-      <div class="odr-sheet-shapes"></div>
-      <table class="odr-sheet-rows">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr style="height:30px"><th class="odr-sheet-row-header">1</th><td>a1</td><td>b1</td><td>c1</td></tr>
-          <tr style="height:30px"><th class="odr-sheet-row-header">2</th><td>a2</td><td>b2</td><td>c2</td></tr>
-          <tr style="height:30px"><th class="odr-sheet-row-header">3</th><td>a3</td><td>b3</td><td>c3</td></tr>
-          <tr style="height:30px"><th class="odr-sheet-row-header">4</th><td>a4</td><td>b4</td><td>c4</td></tr>
-          <tr style="height:30px"><th class="odr-sheet-row-header">5</th><td>a5</td><td>b5</td><td>c5</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <style>
+      .odr-sheet { --odr-sheet-gutter: 40px; --odr-sheet-width: 280px; }
+      .odr-sheet-rows tr { height: 30px; }
+    </style>
+    <script>
+      var rows = [
+        ["a1", "b1", "c1"],
+        ["a2", "b2", "c2"],
+        ["a3", "b3", "c3"],
+        ["a4", "b4", "c4"],
+        ["a5", "b5", "c5"],
+      ];
+      buildSheet(0, rows, { name: "One", plain: true });
+      buildSheet(1, rows, { name: "Two", plain: true });
+      document.querySelectorAll(".odr-sheet-head").forEach(function (head, sheet) {
+        head.insertAdjacentHTML("afterend", '<div class="odr-sheet-shapes"></div>');
+        if (sheet === 0) {
+          head.nextElementSibling.innerHTML = '<div class="odr-stroke" data-odr-id="7" style="position:absolute;left:10pt;top:80pt;width:100pt;height:20pt;stroke:#ff0000;stroke-width:1pt;"><svg xmlns="http://www.w3.org/2000/svg" overflow="visible" preserveAspectRatio="none" viewBox="0 0 100 20" style="position:absolute;top:0;left:0;width:100%;height:100%;"><path d="M0 0L100 20" fill="none" vector-effect="non-scaling-stroke"/></svg></div>';
+        }
+      });
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -77,15 +39,9 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason);
-      };
+      var refusals = recorded("onEditRefused", (event) => event.reason);
       var tables = document.querySelectorAll(".odr-sheet");
       var layers = document.querySelectorAll(".odr-sheet-shapes");
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
       function strokes(index) {
         return layers[index].querySelectorAll(".odr-stroke").length;
       }
@@ -110,11 +66,6 @@
           pointer(index, "pointermove", points[i], points[i + 1]);
         }
         pointer(index, "pointerup", points[points.length - 2], points[points.length - 1]);
-      }
-      function near(actual, expected) {
-        return actual.length === expected.length && actual.every(function (value, i) {
-          return Math.abs(value - expected[i]) < 0.6;
-        });
       }
 
       check("no tool while editing is off", odr.editing.setTool("pen") === false);

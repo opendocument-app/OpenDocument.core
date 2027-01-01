@@ -53,7 +53,7 @@
           check("with nothing highlighted", host.highlight("odr-read-block") === null);
           var count = host.sent.length;
           check("next goes on with the next slide", odr.readAloud.next() && host.sent[count].text === "title2" && host.sent[count].flush === true, host.sent.slice(count));
-          return host.frames();
+          return frames();
         })
         .then(function () {
           check("and turns to it", odr.getPage() === 1, odr.getPage());
@@ -62,7 +62,7 @@
         .then(function (texts) {
           check("its list without the bullets", JSON.stringify(texts) === JSON.stringify(["title2", "point1", "point2"]), texts);
           odr.readAloud.previous();
-          return host.until(function () {
+          return until(function () {
             return odr.readAloud.current() !== null;
           });
         })

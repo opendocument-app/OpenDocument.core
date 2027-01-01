@@ -34,11 +34,6 @@
           document.body.appendChild(frame);
         });
       }
-      function wait(ms) {
-        return new Promise(function (resolve) {
-          setTimeout(resolve, ms);
-        });
-      }
       // what is free above and below the shown page, and whether it scrolls
       function gaps(win) {
         var page = Array.from(win.document.querySelectorAll(".odr-page")).find(function (element) {

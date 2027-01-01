@@ -5,6 +5,7 @@
     <title>sheet locale checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <!-- An ods whose default style states German, as `translate` writes it. -->
   <body
@@ -13,36 +14,13 @@
     data-odr-keyboard="navigation shortcuts"
     data-odr-locale="de-DE"
   >
-    <div class="odr-sheet" data-odr-sheet="0">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td style="max-width:0;white-space:nowrap">2,5</td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">3</th>
-            <td class="odr-value-type-float" data-odr-value="1234.5" style="max-width:0;white-space:nowrap">1.234,50 €</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(0, [
+        [""],
+        ["2,5"],
+        [{ text: "1.234,50 €", kind: "float", value: "1234.5" }],
+      ]);
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -52,30 +30,24 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      function editor() {
-        return document.querySelector(".odr-sheet-editor");
+      function typed(text) {
+        write(0, 0, text);
+        return ops()[0].value;
       }
-      function type(text) {
-        odrFrontend.home.parts.editing.editAt(0, 0);
-        editor().value = text;
-        editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-        return JSON.parse(odr.editing.getOperations()).ops[0].value;
-      }
-
       odr.editing.enable();
-      var value = type("1,5");
+      var value = typed("1,5");
       check("a comma is the decimal separator", value.type === "number" && value.number === 1.5);
       check("and the cell shows what was typed", value.text === "1,5");
-      value = type("-1,25e2");
+      value = typed("-1,25e2");
       check("with a sign and an exponent", value.type === "number" && value.number === -125);
-      value = type("1e999");
+      value = typed("1e999");
       check("an overflowing number remains text", value.type === "string" && value.text === "1e999");
-      value = type("1.5");
+      value = typed("1.5");
       check("a point is not", value.type === "string" && value.text === "1.5");
 
-      value = type("2.1.2025");
+      value = typed("2.1.2025");
       check("a date is day first here", value.type === "date" && value.number === 45659);
-      value = type("2. 1. 2025 18:00");
+      value = typed("2. 1. 2025 18:00");
       check("a date with spaces takes a time", value.type === "date" && value.number === 45659.75);
 
       odrFrontend.home.parts.editing.editAt(0, 1);
@@ -86,11 +58,11 @@
       check("a hidden number reads as its value", odrFrontend.home.parts.sheets.current().valueAt(0, 2).number === 1234.5);
       odrFrontend.home.parts.editing.editAt(0, 2);
       check("and opens on it, in the locale's spelling", editor().value === "1234,5");
-      var before = JSON.parse(odr.editing.getOperations()).ops.length;
+      var before = ops().length;
       editor().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       check(
         "so a commit of it unchanged writes nothing",
-        JSON.parse(odr.editing.getOperations()).ops.length === before
+        ops().length === before
       );
     </script>
   </body>

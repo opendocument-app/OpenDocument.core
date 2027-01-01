@@ -20,6 +20,7 @@
     <div id="report"></div>
     <script src="checks.js"></script>
     <script src="lifecycle.js"></script>
+    <script src="sheet-helpers.js"></script>
     <script src="base.js"></script>
     <script src="search.js"></script>
     <script src="read-aloud.js"></script>
@@ -35,15 +36,8 @@
     <script src="sheet-editor.js"></script>
     <script src="pdf-annotation.js"></script>
     <script>
-      function editable(root) {
-        root.setAttribute("data-odr-editable", "true");
-        root.setAttribute("data-odr-keyboard", "navigation shortcuts");
-        return root;
-      }
       function text() {
-        return editable(
-          rootOf('<div class="odr-text-flow"><x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">some text. some more.</x-s><wbr></x-p></div>'),
-        );
+        return editable(rootOf(textMarkup("some text. some more.")));
       }
       function scaled() {
         return rootOf(
@@ -103,45 +97,21 @@
       }
       // A1, and B1 which reads it
       function sheet() {
-        var cols = '<col class="odr-sheet-gutter"><col style="width: 80px"><col style="width: 80px">';
-        return editable(
-          rootOf(
-            '<div class="odr-sheet" data-odr-sheet="0" data-odr-sheet-name="Sheet1" data-odr-sheet-extent="2,2" data-odr-sheet-max="6,2000"' +
-              ' data-odr-sheet-default-size="50,20" style="--odr-sheet-gutter: 14px; --odr-sheet-width: 174px;">' +
-              '<table class="odr-sheet-head">' + cols + '<thead><tr><th class="odr-sheet-corner"></th>' +
-              '<th class="odr-sheet-column-header">A</th><th class="odr-sheet-column-header">B</th></tr></thead></table>' +
-              '<table class="odr-sheet-rows odr-chunk odr-chunk-near">' + cols + "<tbody>" +
-              '<tr><th class="odr-sheet-row-header">1</th><td class="odr-value-type-float">3</td><td class="odr-value-type-float" data-odr-formula="of:=[.A1]+1" data-odr-reads="0,0,0,0,0">4</td></tr>' +
-              '<tr><th class="odr-sheet-row-header">2</th><td class="odr-value-type-float">1</td><td>text</td></tr>' +
-              "</tbody></table></div>",
-          ),
-        );
+        var reads = { text: 4, formula: "of:=[.A1]+1", reads: "0,0,0,0,0" };
+        return editable(rootOf(sheetMarkup(0, [[3, reads], [1, "text"]], { name: "Sheet1", grid: "6,2000", plain: true })));
       }
 
-      function key(name, more) {
-        (document.activeElement || document.body).dispatchEvent(
-          new KeyboardEvent("keydown", Object.assign({ key: name, bubbles: true, cancelable: true }, more)),
-        );
-      }
       function open(view, column, row) {
         view.sheet.cellAt(column, row).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
       }
       function commit(name) {
         var editor = document.querySelector(".odr-sheet-editor");
         editor.value = "7";
-        editor.dispatchEvent(new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true }));
+        press(name, {}, editor);
       }
       function select(root, from, to) {
         var run = root.querySelector("x-s").firstChild;
         window.getSelection().setBaseAndExtent(run, from, run, to);
-      }
-      function type(target, data) {
-        target.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertText", data: data, bubbles: true, cancelable: true }));
-      }
-      function pointer(page, type, x, y) {
-        page.scrollIntoView();
-        var rect = page.getBoundingClientRect();
-        page.dispatchEvent(new PointerEvent(type, { clientX: rect.left + x, clientY: rect.top + y, bubbles: true, cancelable: true, pointerId: 1, button: 0 }));
       }
       function enable(view) { view.editing.enable(); }
       function undo(view) { view.editing.undo(); }
@@ -235,7 +205,7 @@
         ]);
         await inside("onPresentationChange", "onPresentationChange", slides, [
           function (view) { view.presentation.start(0); },
-          function () { key("ArrowRight"); },
+          function () { press("ArrowRight"); },
           function (view) { view.presentation.stop(); },
         ]);
         await inside("onReadAloud", "onReadAloud", paragraphs, [
@@ -313,8 +283,8 @@
           enable,
           function (view) { open(view, 1, 0); },
           function (view) { view.goToCell(1, 0); },
-          function () { key("Delete"); },
-          function () { key("x"); },
+          function () { press("Delete"); },
+          function () { press("x"); },
         ]);
 
         await inside("onTransaction", "onTransaction", text, [function (view) { view.editing.connect({ client: 1 }); }].concat(typing));

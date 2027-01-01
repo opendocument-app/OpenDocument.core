@@ -5,79 +5,22 @@
     <title>sheet row checks</title>
     <link rel="stylesheet" href="document.css" />
     <link rel="stylesheet" href="spreadsheet.css" />
+    <script src="sheet-helpers.js"></script>
   </head>
   <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
     <!-- B3 sums A1:A3 and B4 doubles B3, so a row inserted inside A1:A3 or
          deleted out of it reaches both. D4 spans two rows, so an edge at row
          5 would cut it. -->
-    <div class="odr-sheet" data-odr-sheet="2">
-      <table class="odr-sheet-head">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <thead>
-          <tr>
-            <th class="odr-sheet-corner" style="width:calc(1ch + 14px)"></th>
-            <th class="odr-sheet-column-header">A</th>
-            <th class="odr-sheet-column-header">B</th>
-            <th class="odr-sheet-column-header">C</th>
-            <th class="odr-sheet-column-header">D</th>
-          </tr>
-        </thead>
-      </table>
-      <table class="odr-sheet-rows odr-chunk odr-chunk-near">
-        <col class="odr-sheet-gutter" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <col style="width: 80px" />
-        <tbody>
-          <tr>
-            <th class="odr-sheet-row-header">1</th>
-            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">1</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">2</th>
-            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">2</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">3</th>
-            <td class="odr-value-type-float" style="max-width:0;white-space:nowrap">3</td>
-            <td class="odr-value-type-float odr-locked" data-odr-lock="formula" data-odr-formula="of:=SUM([.A1:.A3])" data-odr-reads="2,0,0,0,2" style="max-width:0;white-space:nowrap">6</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">4</th>
-            <td style="max-width:0;white-space:nowrap">x</td>
-            <td class="odr-value-type-float odr-locked" data-odr-lock="formula" data-odr-formula="of:=[.B3]*2" data-odr-reads="2,1,1,2,2" style="max-width:0;white-space:nowrap">12</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td rowspan="2" style="max-width:0;white-space:nowrap">m</td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">5</th>
-            <td style="max-width:0;white-space:nowrap">y</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-          <tr>
-            <th class="odr-sheet-row-header">6</th>
-            <td style="max-width:0;white-space:nowrap">z</td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-            <td style="max-width:0;white-space:nowrap"></td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <script>
+      buildSheet(2, [
+        [1, "", "", ""],
+        [2, "", "", ""],
+        [3, { text: 6, lock: "formula", formula: "of:=SUM([.A1:.A3])", reads: "2,0,0,0,2" }, "", ""],
+        ["x", { text: 12, lock: "formula", formula: "of:=[.B3]*2", reads: "2,1,1,2,2" }, "", { text: "m", rowspan: 2 }],
+        ["y", "", ""],
+        ["z", "", "", ""],
+      ]);
+    </script>
 
     <div id="report"></div>
     <script src="error-codes.js"></script>
@@ -87,10 +30,7 @@
     <script src="sheet-editor.js"></script>
     <script src="checks.js"></script>
     <script>
-      var refusals = [];
-      odr.onEditRefused = function (event) {
-        refusals.push(event.reason + " at " + event.row);
-      };
+      var refusals = recorded("onEditRefused", (event) => event.reason + " at " + event.row);
 
       var sum = document.querySelector('[data-odr-formula*="SUM"]');
       var twice = document.querySelector('[data-odr-formula*="B3"]');
@@ -103,47 +43,12 @@
           })
           .join(" ");
       }
-      function column(index) {
-        var texts = [];
-        for (var row = 0; odr.sheet.cellAt(index, row) !== null; ++row) {
-          texts.push(odr.sheet.cellAt(index, row).textContent);
-        }
-        return texts.join(",");
-      }
-      function ops() {
-        return JSON.parse(odr.editing.getOperations()).ops;
-      }
       function spelled() {
         return ops()
           .map(function (op) {
             return op.op + (op.row === undefined ? "" : op.row) + (op.count === undefined ? "" : "x" + op.count);
           })
           .join(" ");
-      }
-      function staleNow() {
-        return Array.prototype.slice
-          .call(document.querySelectorAll(".odr-sheet-stale"))
-          .map(function (td) {
-            var at = odr.sheet.positionOf(td);
-            return at.column + "," + at.row;
-          })
-          .join(" ");
-      }
-      function press(key, modifiers) {
-        document.body.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: key,
-            shiftKey: !!modifiers.shift,
-            ctrlKey: true,
-            bubbles: true,
-          })
-        );
-      }
-      function write(column, row, text) {
-        odrFrontend.home.parts.editing.editAt(column, row);
-        var editor = document.querySelector(".odr-sheet-editor");
-        editor.value = text;
-        editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
       }
       function pinRowHeader(row) {
         Array.prototype.filter
@@ -188,7 +93,7 @@
       check("and the cells hold them", column(0) === ",4,5,2,3,x,y,z", column(0));
 
       note("merges");
-      refusals = [];
+      refusals.length = 0;
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 6 });
       check("an edge inside a merge refuses", odr.editing.insertRows("above") === false && refusals.join() === "unsupportedEdit at 6", refusals.join());
       check("and so does a delete cutting it", odr.editing.deleteRows() === false);
@@ -211,13 +116,13 @@
       note("chords");
       var before = ops().length;
       pinRowHeader(0);
-      press("+", { shift: true });
+      press("+", { ctrlKey: true, shiftKey: true });
       check("ctrl shift + inserts above a header", ops().length === before + 1 && ops()[before].op === "insertRows" && ops()[before].row === 0);
       pinRowHeader(0);
-      press("-", {});
+      press("-", { ctrlKey: true });
       check("ctrl - deletes it", ops().length === before + 2 && ops()[before + 1].op === "deleteRows");
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 0 });
-      press("-", {});
+      press("-", { ctrlKey: true });
       check("a cell selection takes neither", ops().length === before + 2);
 
       note("a save");
