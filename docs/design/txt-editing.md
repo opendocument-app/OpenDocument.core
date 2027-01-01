@@ -51,4 +51,3 @@ participant's edit. A composition over a selection deletes it first.
 
 - Encoding-preserving saves need `from_utf8` and a policy for
   unrepresentable characters.
-- Typing over a selection makes two undo steps; it should be one.

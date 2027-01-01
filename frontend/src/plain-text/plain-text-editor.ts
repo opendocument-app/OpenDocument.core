@@ -72,6 +72,7 @@ export class PlainTextEditor extends Installed {
         this.base = this.lines.text();
         this.past = [];
         this.future = [];
+        this.replacing = false;
         if (this.unrecorded !== null) {
           this.unrecorded = this.base;
         }

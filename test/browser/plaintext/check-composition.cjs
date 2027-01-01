@@ -96,8 +96,8 @@ run(
       await compose("x");
       await commit("xy");
       await holds("helloxy line");
-      while (await page.evaluate(() => odr.editing.undo()));
-      assert.equal(await text(), START);
+      await page.evaluate(() => odr.editing.undo());
+      assert.equal(await text(), START, "one undo");
     });
 
     await check("over a word, as a keyboard corrects one", async () => {
@@ -130,6 +130,16 @@ run(
           text: "helloabc world\n\nthird line",
         },
       ]);
+    });
+
+    await check("undo after a save during one over a selection", async () => {
+      await select([0, 0], [0, 5]);
+      await compose("a");
+      await page.evaluate(() => odr.editing.committed());
+      await commit("ab");
+      assert.equal(await page.evaluate(() => odr.editing.undo()), true);
+      assert.equal(await text(), "a world\n\nthird line");
+      assert.equal(await page.evaluate(() => odr.editing.undo()), false);
     });
 
     await check("switched off during one, it is kept", async () => {
