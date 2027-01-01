@@ -1,6 +1,7 @@
 // Where the caret and the selection are: a place is a run and an offset into
 // its text, or a paragraph that holds none.
 
+import { elementOf } from "../dom.ts";
 import type { Boundary } from "../odr.ts";
 import {
   breaksOf,
@@ -331,8 +332,7 @@ export function boundaryBetween(from: HTMLElement, to: HTMLElement) {
 
 /// The picture in @p paragraph that @p node sits in, or null.
 export function pictureOf(node: Node, paragraph: Element) {
-  let element =
-    node.nodeType === 1 ? (node as HTMLElement) : node.parentElement;
+  let element = elementOf(node) as HTMLElement | null;
   while (element !== null && element !== paragraph) {
     if (removableWhole(element)) {
       return element;
@@ -811,12 +811,7 @@ export class Caret extends Part<TextEditor> {
       );
       node = point?.[0] ?? null;
     }
-    const element =
-      node === null || node.nodeType === 1
-        ? (node as Element | null)
-        : node.parentElement;
-    const found =
-      element === null ? null : element.closest<HTMLElement>(selector);
+    const found = elementOf(node)?.closest<HTMLElement>(selector) ?? null;
     return found !== null && this.owner.model.root.contains(found)
       ? found
       : null;

@@ -5,7 +5,7 @@ import { AddedPages } from "./added-pages.ts";
 import { snapshot } from "./copy.ts";
 import { isMark } from "./history.ts";
 import { Installed } from "../lifecycle.ts";
-import { named } from "../several.ts";
+import { named } from "../indices.ts";
 import { Drawing } from "./drawing.ts";
 import { Events } from "./events.ts";
 import { FitRuns } from "./fit-runs.ts";

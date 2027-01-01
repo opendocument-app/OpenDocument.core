@@ -1,7 +1,7 @@
 // The walk over the text of the page, a block at a time.
 
 import type { WalkerOptions } from "../odr.ts";
-import { blockOf, hidden, textOf, walker } from "../search/blocks.ts";
+import { append, blockOf, hidden, textOf, walker } from "../text-blocks.ts";
 import { LIMIT, part, SENTENCE_END } from "./parts.ts";
 import type { Spoken, ReadBlock } from "./parts.ts";
 import { Part } from "../lifecycle.ts";
@@ -184,13 +184,7 @@ export class Blocks extends Part<ReadAloud> {
       last: first,
     };
     function add(node: Node) {
-      const text = textOf(node, options);
-      block.pieces.push({
-        node,
-        begin: block.text.length,
-        end: block.text.length + text.length,
-      });
-      block.text += text;
+      append(block, node, textOf(node, options));
       block.last = node;
     }
     add(first);
@@ -302,12 +296,7 @@ export class Blocks extends Part<ReadAloud> {
           return block;
         }
         if (!/[-\s]$/.test(block.text)) {
-          block.pieces.push({
-            node: null,
-            begin: block.text.length,
-            end: block.text.length + 1,
-          });
-          block.text += " ";
+          append(block, null, " ");
         }
         const base = block.text.length;
         next.pieces.forEach((piece) => {

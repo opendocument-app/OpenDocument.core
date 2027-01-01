@@ -1,6 +1,6 @@
 // The pages as the page ops leave them.
 
-import { moved } from "../several.ts";
+import { moved } from "../indices.ts";
 import type { Entry, PageChange, Slot } from "./types.ts";
 
 /// `{page, rotate}` for a page of @p source, with `source` for one of another

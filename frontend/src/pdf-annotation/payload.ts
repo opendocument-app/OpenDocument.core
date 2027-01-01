@@ -1,7 +1,7 @@
 // What is pending, as `PdfFile::annotate` takes it.
 
 import type { BlankPage, KeptPage } from "../../page-api";
-import { named } from "../several.ts";
+import { named } from "../indices.ts";
 import { isOwn } from "./arrangement.ts";
 import { isPageOp } from "./history.ts";
 import { toUserSpace } from "./page-boxes.ts";

@@ -1,6 +1,6 @@
 # Read-aloud
 
-Status: the page side is built (`read-aloud.js`, `search/blocks.js`). The hosts
+Status: the page side is built (`read-aloud.js`, `text-blocks.ts`). The hosts
 are open: Android still reads through its own injected script, and iOS and
 the web viewer have no read-aloud.
 
@@ -28,7 +28,7 @@ page -> host  {type: "readAloud", detail: {id, text, lang, flush}}  // speak thi
   utterance as soon as the current one starts, so there is no gap.
 - An utterance id is page-local; a host never parses it.
 - One utterance is one block (paragraph, heading, list item, table cell,
-  text box) from `search/blocks.ts`, the walk search uses too. Lines of a pdf
+  text box) from `text-blocks.ts`, the walk search uses too. Lines of a pdf
   or a text file are joined up to the end of a sentence; an empty line, page or
   chunk ends the run.
 - A block over 1000 UTF-16 units is cut at a sentence (`Intl.Segmenter`),

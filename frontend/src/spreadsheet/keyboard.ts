@@ -1,4 +1,5 @@
 // The keys that move the pin and widen the selection.
+import { typingIn } from "../dom.ts";
 import type { CellPosition } from "../../page-api";
 import type { SheetBounds } from "./bounds.ts";
 import type { SheetCells } from "./cells.ts";
@@ -14,15 +15,6 @@ const arrows: Record<string, Step | undefined> = {
   ArrowLeft: [-1, 0],
   ArrowRight: [1, 0],
 };
-
-/// Whether a key at @p target types into a field the page or the host owns.
-export function typingIn(target: EventTarget | null) {
-  return (
-    target !== null &&
-    ((target as HTMLElement).isContentEditable ||
-      /^(INPUT|TEXTAREA|SELECT)$/.test((target as HTMLElement).tagName))
-  );
-}
 
 export class SheetKeyboard {
   private readonly markup: SheetMarkup;

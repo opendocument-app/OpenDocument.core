@@ -1,6 +1,7 @@
 // Where the local selection is, as it travels, and where the selections of
 // the other participants show.
 
+import { elementOf } from "../dom.ts";
 import type { Boundary, Point, ShownSelection } from "../odr.ts";
 import type {
   EditSelection,
@@ -119,8 +120,7 @@ export class Presence extends Part<TextEditor> {
     if (point === null || !view) {
       return point;
     }
-    const node =
-      point[0].nodeType === 1 ? (point[0] as Element) : point[0].parentElement!;
+    const node = elementOf(point[0])!;
     const owner = node.closest("x-s[data-odr-id], x-p[data-odr-id]")!;
     return view.viewPoint({
       element: owner,
@@ -189,12 +189,7 @@ export class Presence extends Part<TextEditor> {
       // a view lays its pages out from the start, so what it has not is below
       return { ranges, caret, away: "bottom" };
     }
-    const target =
-      at === null
-        ? null
-        : at[0].nodeType === 1
-          ? (at[0] as Element)
-          : at[0].parentElement;
+    const target = elementOf(at?.[0]);
     return { ranges, caret, target };
   };
 

@@ -1,6 +1,7 @@
 // What is read, and where reading starts.
 
-import { hidden, walker } from "../search/blocks.ts";
+import { elementOf } from "../dom.ts";
+import { hidden, walker } from "../text-blocks.ts";
 import { atom, pending, readable, reject } from "./blocks.ts";
 import { Part } from "../lifecycle.ts";
 import type { Port } from "../port.ts";
@@ -17,11 +18,8 @@ interface Shown {
 /// A slide, which a presentation reads one at a time. A pdf page or a
 /// sheet is not in `.odr-pages`.
 export function slideOf(node: Node) {
-  const element =
-    node.nodeType === Node.ELEMENT_NODE
-      ? (node as Element)
-      : node.parentElement;
-  const page = element === null ? null : element.closest(".odr-page");
+  const element = elementOf(node);
+  const page = element?.closest(".odr-page") ?? null;
   return page !== null &&
     page.parentElement !== null &&
     page.parentElement.classList.contains("odr-pages") &&

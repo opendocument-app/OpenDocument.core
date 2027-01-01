@@ -2,6 +2,7 @@
 // caret with a label. See
 // `docs/design/collaborative-editing.md`, presence item 5.
 
+import { elementOf } from "../dom.ts";
 import { define } from "../odr.ts";
 import type { Edge, OutlineBox, ScreenRect, ShownSelection } from "../odr.ts";
 import { Installed, type Stop } from "../lifecycle.ts";
@@ -59,7 +60,7 @@ function rectOf(caret: Range): DOMRect | null {
     return rects[rects.length - 1];
   }
   const node = caret.startContainer;
-  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
+  const element = elementOf(node);
   if (!element?.isConnected) {
     return null;
   }

@@ -4,6 +4,7 @@
 // records each change after its `input`: an Android keyboard holds one open
 // on the word under the caret for as long as the caret stays there.
 
+import { elementOf } from "../dom.ts";
 import type { Op } from "../odr.ts";
 import {
   besideText,
@@ -179,8 +180,7 @@ export class Composition extends Part<TextEditor> {
   /// an edge of a link past the link.
   private holdBeside() {
     const node = this.context.selection()?.anchorNode;
-    const element =
-      node?.nodeType === 1 ? (node as Element) : node?.parentElement;
+    const element = elementOf(node);
     const run = element?.closest("x-s[data-odr-id],x-s[data-odr-source-id]");
     const paragraph = run?.closest("x-p");
     if (this.held.length > 0 || !run || !paragraph) {

@@ -1,5 +1,6 @@
 // What the reader types, deletes and pastes, turned into steps.
 
+import { elementOf } from "../dom.ts";
 import { gapOf, holdsContent, isCollapsed } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import { extending } from "./deleting.ts";
@@ -108,11 +109,7 @@ export class Input extends Part<TextEditor> {
     const node = caret.startContainer;
     // an empty line has no rect of its own
     const measured =
-      caret.getClientRects().length > 0
-        ? caret
-        : node.nodeType === 1
-          ? (node as Element)
-          : node.parentElement!;
+      caret.getClientRects().length > 0 ? caret : elementOf(node)!;
     const rect = this.api.getViewportRect
       ? this.api.getViewportRect(measured)!
       : measured.getBoundingClientRect();

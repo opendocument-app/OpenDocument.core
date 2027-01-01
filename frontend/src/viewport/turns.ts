@@ -1,6 +1,7 @@
 // Turning to a page, by a call, a key, the caret or the scroll, and telling
 // who follows the current one.
 
+import { elementOf, typingIn } from "../dom.ts";
 import type { PageChangeDetail, PageInfo } from "../../page-api";
 import { type SourcePoint } from "../odr.ts";
 import { hashedIndex } from "./hash.ts";
@@ -205,8 +206,7 @@ export class Turns extends Part<Viewport> {
   private caretPage(): Element | null {
     const selection = window.getSelection();
     const node = selection?.focusNode;
-    const element =
-      node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
+    const element = elementOf(node);
     const page = element?.closest(".odr-page");
     return page && this.owner.paginationRoot?.contains(page) ? page : null;
   }
@@ -243,7 +243,6 @@ export class Turns extends Part<Viewport> {
   private startKeys() {
     if (this.single && this.context.takesKeys("navigation")) {
       this.context.listenToKeys((event) => {
-        const target = event.target as HTMLElement | null;
         if (
           event.defaultPrevented ||
           event.altKey ||
@@ -251,9 +250,7 @@ export class Turns extends Part<Viewport> {
           event.metaKey ||
           event.shiftKey ||
           this.pages.currentPage === null ||
-          (target !== null &&
-            (target.isContentEditable ||
-              /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName)))
+          typingIn(event.target)
         ) {
           return;
         }

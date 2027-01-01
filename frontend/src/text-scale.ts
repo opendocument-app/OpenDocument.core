@@ -1,6 +1,7 @@
 // The text of a text document larger or smaller, its lines wrapped anew; see
 // `docs/design/pagination.md`.
 
+import { caretAt } from "./dom.ts";
 import { Installed } from "./lifecycle.ts";
 import { define } from "./odr.ts";
 
@@ -89,14 +90,10 @@ export class TextScale extends Installed {
     const x = port.left + port.width / 2;
     const y = port.top + Math.min(80, port.height / 4);
     let range: Range | null = null;
-    if (document.caretPositionFromPoint) {
-      const caret = document.caretPositionFromPoint(x, y);
-      if (caret) {
-        range = document.createRange();
-        range.setStart(caret.offsetNode, caret.offset);
-      }
-    } else if (document.caretRangeFromPoint) {
-      range = document.caretRangeFromPoint(x, y);
+    const caret = caretAt(x, y);
+    if (caret !== null) {
+      range = document.createRange();
+      range.setStart(...caret);
     }
     const before = range && this.api.getViewportRect(range)!.top;
     return () => {

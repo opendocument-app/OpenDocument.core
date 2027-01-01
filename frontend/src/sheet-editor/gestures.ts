@@ -1,5 +1,6 @@
 // The keys and clicks of a sheet, and the policy a host sets for them.
 
+import { typingIn } from "../dom.ts";
 import type { SheetOptions } from "../../page-api";
 import type { Cells } from "./cells.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
@@ -13,15 +14,6 @@ const CHORDS: Record<string, SheetToggle | undefined> = {
   i: "italic",
   u: "underline",
 };
-
-/// Whether a key at @p target types into a field the page or the host owns.
-function typingIn(target: EventTarget | null) {
-  return (
-    target !== null &&
-    ((target as HTMLElement).isContentEditable ||
-      /^(INPUT|TEXTAREA|SELECT)$/.test((target as HTMLElement).tagName))
-  );
-}
 
 export class Gestures {
   private readonly sheet: EditedSheet;

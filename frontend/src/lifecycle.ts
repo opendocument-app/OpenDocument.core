@@ -1,6 +1,7 @@
 // A document in the DOM: what the scripts install into it, and what ends with
 // it. See `docs/design/page-lifecycle.md`.
 
+import { setOrRemove } from "./dom.ts";
 import type { Odr } from "../page-api";
 import type { KeyClass, Page, PageEvents, Parts } from "./odr.ts";
 import { Port } from "./port.ts";
@@ -18,14 +19,6 @@ type Callback = Extract<keyof Odr, `on${string}`>;
 export interface Feature {
   name: string;
   install(context: Context): void;
-}
-
-function setOrRemove(element: Element, name: string, value: string | null) {
-  if (value === null) {
-    element.removeAttribute(name);
-  } else {
-    element.setAttribute(name, value);
-  }
 }
 
 let contexts = 0;
