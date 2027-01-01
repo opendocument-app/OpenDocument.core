@@ -68,17 +68,17 @@ export class Cells {
       : formula === null && same(this.sheet.api.valueAt(column, row)!, value);
   }
 
-  /// Writes @p value at a position as one step. False where that changes
-  /// nothing.
+  /// Writes @p value at a position as one step, which owns the rows and columns
+  /// @p made for the cell. False where that changes nothing.
   write(
     column: number,
     row: number,
     value: WrittenValue,
     made?: MadeCells | null,
   ) {
-    const step = this.change(column, row, value, made);
+    const step = this.change(column, row, value);
     if (step !== null) {
-      this.log.addSteps([step]);
+      this.log.addSteps([step], made);
     }
     return step !== null;
   }
@@ -86,12 +86,11 @@ export class Cells {
   /// Shows @p value at a position. The step it is, with the value it replaced
   /// in its op; null where nothing changes. A formula value states its
   /// expression in the syntax of the file, and shows nothing until it is
-  /// computed. The rows and columns @p made for the cell go with its undo.
+  /// computed.
   private change(
     column: number,
     row: number,
     value: WrittenValue,
-    made?: MadeCells | null,
   ): Step | null {
     const cell = this.sheet.api.cellAt(column, row);
     const before = this.sheet.api.valueAt(column, row);
@@ -159,14 +158,8 @@ export class Cells {
       op,
       undo: () => {
         apply(formulaBefore, shownBefore, computedBefore);
-        if (made) {
-          this.sheet.api.unmaterialize(made);
-        }
       },
       redo: () => {
-        if (made) {
-          this.sheet.api.rematerialize(made);
-        }
         apply(formula, shown, undefined);
       },
     };

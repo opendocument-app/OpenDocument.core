@@ -27,8 +27,10 @@ export class SheetEditing extends Installed {
   start() {
     this.context.own(() => {
       // a cell taken here can mark others, on any sheet
-      this.editors.onEach("finish")();
-      this.editors.onEach("clearMarks")();
+      this.editors.finish();
+      this.editors.all.forEach((editor) => {
+        editor.clearMarks();
+      });
     });
     // under a single-page layout the editor would stay over the sheet turned to
     this.context.listen(this.context.root, "odr-page-change", () => {
@@ -36,10 +38,10 @@ export class SheetEditing extends Installed {
         ".odr-sheet.odr-page-current",
       );
       const left = this.editors.all.find(
-        (editor) => editor.isOpen() && editor.sheet.table !== shown,
+        (editor) => editor.overlay.isOpen() && editor.sheet.table !== shown,
       );
       if (shown !== null && left !== undefined) {
-        left.finish();
+        left.overlay.finish();
         // the commit selects its cell, and with it the sheet left
         this.parts.sheets!.activate(shown);
       }
@@ -50,109 +52,54 @@ export class SheetEditing extends Installed {
     /// Loads the evaluator the page carries, which an edit or `enable` does
     /// too. Resolves to whether the page computes its formula cells.
     this.api.editing.loadFormulas = () =>
-      Promise.all(this.editors.all.map((editor) => editor.loadFormulas())).then(
-        (loaded) => loaded.includes(true),
-      );
+      Promise.all(
+        this.editors.all.map((editor) => editor.formulas.load()),
+      ).then((loaded) => loaded.includes(true));
     /// Merged into what is set, on every sheet; an unknown key throws.
     this.api.editing.setSheetOptions = this.sheets.setSheetOptions;
-    this.api.editing.getSheetOptions = this.editors.onActive("getOptions");
+    this.api.editing.getSheetOptions = () =>
+      this.editors.active().gestures.getOptions();
     /// The lock on the cell at (@p column, @p row), or null where it has none.
-    this.parts.editing.lockAt = this.editors.onActive("lockAt");
+    this.parts.editing.lockAt = (column, row) =>
+      this.editors.active().cells.lockAt(column, row);
     /// Whether the cell at (@p column, @p row) refuses a write, which is also
     /// what tells the host.
-    this.parts.editing.refuseAt = this.editors.onActive("refuseAt");
+    this.parts.editing.refuseAt = (column, row) =>
+      this.editors.active().cells.refuseAt(column, row);
     /// Opens the editor over a cell, as a double click does.
-    this.parts.editing.editAt = this.editors.onActive("editAt");
+    this.parts.editing.editAt = (column, row) =>
+      this.editors.active().overlay.edit(column, row, null);
 
     this.parts.editing.attach({
-      finish: this.editors.onEach("finish"),
+      finish: this.editors.finish,
       /// What an open editor holds, which the log takes once it closes.
       pending: () =>
         ([] as Op[]).concat(
-          ...this.editors.all.map((editor) => editor.pending()),
+          ...this.editors.all.map((editor) => editor.overlay.pending()),
         ),
       // A cell nothing can commit must keep no overlay open over it.
-      disable: this.editors.onEach("close"),
+      disable: this.editors.close,
       operations: () => coalesced(this.history.entries, null, new WeakMap()),
-      canUndo: () => this.history.entries.length > this.history.floor,
-      canRedo: () => this.history.undone.length > 0,
-      /// Takes the last step back, on whichever sheet; false where there is
-      /// none.
-      undo: () => {
-        if (this.history.entries.length <= this.history.floor) {
-          return false;
-        }
-        const entry = this.history.entries[this.history.entries.length - 1];
-        const inverse = this.history.connected
-          ? this.parts.editing.inverseOf(entry.ops, this.history.invertOp)
-          : [];
-        if (inverse === null) {
-          this.parts.editing.refuse("unsupportedEdit", { sheet: entry.sheet });
-          return false;
-        }
-        this.history.entries.pop();
-        this.history.undone.push(entry);
-        entry.replay(entry.undo);
-        this.history.sent.remember(
-          this.parts.editing.submit(inverse),
-          inverse,
-          () => {
-            this.history.undone.splice(
-              this.history.undone.lastIndexOf(entry),
-              1,
-            );
-            this.history.entries.push(entry);
-            entry.redo();
-          },
-        );
-        return true;
-      },
-      redo: () => {
-        if (this.history.undone.length === 0) {
-          return false;
-        }
-        const entry = this.history.undone.pop()!;
-        this.history.entries.push(entry);
-        entry.replay(entry.redo);
-        this.history.sent.remember(
-          this.parts.editing.submit(entry.ops),
-          entry.ops,
-          () => {
-            this.history.entries.splice(
-              this.history.entries.lastIndexOf(entry),
-              1,
-            );
-            this.history.undone.push(entry);
-            entry.undo();
-          },
-        );
-        return true;
-      },
+      canUndo: () => this.history.canUndo(),
+      canRedo: () => this.history.canRedo(),
+      undo: () => this.history.undo(),
+      redo: () => this.history.redo(),
       strokes: this.strokes.calls,
-      connect: (id) => {
-        this.history.connected = true;
-        this.history.client = id;
-        if (this.history.undone.length > 0) {
-          // what they drew has another client's id
-          this.history.undone = [];
-          this.parts.editing.changed();
-        }
-        this.history.sent.clear();
+      connect: (client) => {
+        this.history.connect(client);
       },
       disconnect: () => {
-        this.history.connected = false;
-        this.history.sent.clear();
+        this.history.disconnect();
       },
       acknowledged: this.history.sent.acknowledged,
       applyRemote: this.remote.applyRemote,
-      presence: () => this.editors.active().presence(),
-      resolveSelection: (selection: CellSelection) => {
-        const editor =
-          selection.sheet === undefined
-            ? null
-            : this.editors.editorOf(selection.sheet);
-        return editor === null ? null : editor.resolveSelection(selection);
-      },
+      presence: () => this.editors.active().selection.presence(),
+      resolveSelection: (selection: CellSelection) =>
+        selection.sheet === undefined
+          ? null
+          : (this.editors
+              .editorOf(selection.sheet)
+              ?.selection.resolveSelection(selection) ?? null),
       rebase: this.history.sent.rebase,
       rollback: this.remote.rollback,
       insertSheet: this.sheets.sheetGesture("insertSheet"),
@@ -179,22 +126,29 @@ export class SheetEditing extends Installed {
           (gesture !== "format" && gesture !== "toggle") || this.values.styles
         );
       },
-      format: this.editors.onActive("format"),
-      toggle: this.editors.onActive("toggle"),
-      insertRows: this.editors.onActive("insertRows"),
-      deleteRows: this.editors.onActive("deleteRows"),
-      insertColumns: this.editors.onActive("insertColumns"),
-      deleteColumns: this.editors.onActive("deleteColumns"),
-      enable: this.editors.onEach("enable"),
+      format: (style) => this.editors.active().formatting.format(style),
+      toggle: (property) => this.editors.active().formatting.toggle(property),
+      insertRows: (where) => this.editors.active().structure.insertRows(where),
+      deleteRows: () =>
+        this.editors.active().structure.edit("row", false, false),
+      insertColumns: (where) =>
+        this.editors.active().structure.insertColumns(where),
+      deleteColumns: () =>
+        this.editors.active().structure.edit("column", false, false),
+      enable: () => {
+        this.editors.all.forEach((editor) => {
+          editor.enable();
+        });
+      },
       committed: () => {
-        this.editors.onEach("takeGiven")();
+        this.editors.all.forEach((editor) => {
+          editor.overlay.takeGiven();
+        });
         // every sheet reads the log it saved, then it goes, then the marks
         this.editors.all.forEach((editor) => {
-          editor.committed();
+          editor.formulas.committed();
         });
-        this.history.entries = [];
-        this.history.undone = [];
-        this.history.floor = 0;
+        this.history.clear();
         this.editors.repaintAll();
       },
     });

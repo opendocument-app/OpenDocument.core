@@ -57,7 +57,7 @@ export class SheetStrokes extends Part<SheetEditing> {
         this.parts.editing.refuse(reason, detail);
         return false;
       }
-      this.owner.editors.onEach("finish")();
+      this.owner.editors.finish();
       return true;
     },
     layerAt(event) {
@@ -87,19 +87,15 @@ export class SheetStrokes extends Part<SheetEditing> {
     apply: () => void,
     revert: () => void,
   ) {
-    apply();
-    this.owner.history.record({
-      sheet: this.owner.editors.ofTable.get(table)!.index(),
-      table,
-      replay: (move) => {
-        move();
-        this.parts.editing.changed();
-      },
-      ops,
-      undo: revert,
-      redo: apply,
-    });
-    this.parts.editing.changed();
+    this.owner.history.run(
+      { sheet: this.indexOf(table), table, ops },
+      apply,
+      revert,
+    );
+  }
+
+  private indexOf(table: HTMLElement) {
+    return this.owner.editors.ofTable.get(table)!.sheet.index;
   }
 
   /// Draws @p stroke in @p layer as the element @p id.
@@ -113,7 +109,7 @@ export class SheetStrokes extends Part<SheetEditing> {
         {
           op: "insertStroke",
           id,
-          sheet: this.owner.editors.ofTable.get(table)!.index(),
+          sheet: this.indexOf(table),
           points: stroke.points,
           color: stroke.color,
           width: stroke.width,

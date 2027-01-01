@@ -68,6 +68,19 @@ export class EditedSheet {
     this.editing.refuse(reason, { sheet: this.index, column, row });
   }
 
+  /// Refuses an edit of the selection. Always false, for the caller to answer.
+  deny(reason: EditRefusedReason) {
+    this.editing.refuse(reason, { sheet: this.index });
+    return false;
+  }
+
+  /// Whether the selection takes an edit; a page that is read-only tells so.
+  takesEdit() {
+    return (
+      this.mode.isEnabled() && (this.mode.isEditable() || this.deny("readOnly"))
+    );
+  }
+
   /// Refuses a move to a position the sheet has and the page does not.
   refuseCut(column: number, row: number) {
     const cut = this.api.cut();

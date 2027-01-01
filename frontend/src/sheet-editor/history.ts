@@ -42,6 +42,14 @@ export class History extends Part<SheetEditing> {
     this.owner.remote.applyRemote(ops),
   );
 
+  canUndo() {
+    return this.entries.length > this.floor;
+  }
+
+  canRedo() {
+    return this.undone.length > 0;
+  }
+
   /// Puts @p entry on the history; a connected page sends its ops.
   record(entry: HistoryEntry) {
     this.entries.push(entry);
@@ -56,5 +64,90 @@ export class History extends Part<SheetEditing> {
         },
       );
     }
+  }
+
+  /// Runs @p apply as a step that no cell reads, and records it; @p ahead runs
+  /// before an undo or a redo.
+  run(
+    step: Pick<HistoryEntry, "sheet" | "table" | "ops">,
+    apply: () => void,
+    revert: () => void,
+    ahead: () => void = () => {},
+  ) {
+    apply();
+    this.record({
+      ...step,
+      undo: revert,
+      redo: apply,
+      replay: (move) => {
+        ahead();
+        move();
+        this.parts.editing.changed();
+      },
+    });
+    this.parts.editing.changed();
+  }
+
+  /// Takes the last step back, on whichever sheet; false where there is none.
+  undo() {
+    if (!this.canUndo()) {
+      return false;
+    }
+    const entry = this.entries[this.entries.length - 1];
+    const inverse = this.connected
+      ? this.parts.editing.inverseOf(entry.ops, this.invertOp)
+      : [];
+    if (inverse === null) {
+      this.parts.editing.refuse("unsupportedEdit", { sheet: entry.sheet });
+      return false;
+    }
+    this.move(true, inverse);
+    return true;
+  }
+
+  redo() {
+    if (!this.canRedo()) {
+      return false;
+    }
+    this.move(false, this.undone[this.undone.length - 1].ops);
+    return true;
+  }
+
+  /// Takes the last step back, or runs it again, which a connected page sends
+  /// as @p ops.
+  private move(undoes: boolean, ops: Op[]) {
+    const from = undoes ? "entries" : "undone";
+    const to = undoes ? "undone" : "entries";
+    const entry = this[from].pop()!;
+    this[to].push(entry);
+    entry.replay(undoes ? entry.undo : entry.redo);
+    this.sent.remember(this.parts.editing.submit(ops), ops, () => {
+      this[to].splice(this[to].lastIndexOf(entry), 1);
+      this[from].push(entry);
+      (undoes ? entry.redo : entry.undo)();
+    });
+  }
+
+  connect(client: number) {
+    this.connected = true;
+    this.client = client;
+    if (this.undone.length > 0) {
+      // what they drew has another client's id
+      this.undone = [];
+      this.parts.editing.changed();
+    }
+    this.sent.clear();
+  }
+
+  disconnect() {
+    this.connected = false;
+    this.sent.clear();
+  }
+
+  /// Follows a save, which holds every step.
+  clear() {
+    this.entries = [];
+    this.undone = [];
+    this.floor = 0;
   }
 }

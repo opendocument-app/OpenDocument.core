@@ -33,8 +33,7 @@ export class Structure {
   /// Inserts as many rows as the selection spans, `above` it or `below` it.
   insertRows(where?: "above" | "below") {
     if (where !== undefined && where !== "above" && where !== "below") {
-      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
-      return false;
+      return this.sheet.deny("unsupportedEdit");
     }
     return this.edit("row", true, where === "below");
   }
@@ -43,8 +42,7 @@ export class Structure {
   /// of it.
   insertColumns(where?: "left" | "right") {
     if (where !== undefined && where !== "left" && where !== "right") {
-      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
-      return false;
+      return this.sheet.deny("unsupportedEdit");
     }
     return this.edit("column", true, where === "right");
   }
@@ -53,11 +51,7 @@ export class Structure {
   /// after the selection. Captures formulas before the first structural edit.
   edit(axis: Axis, insert: boolean, after: boolean) {
     this.overlay.finish();
-    if (!this.sheet.mode.isEnabled()) {
-      return false;
-    }
-    if (!this.sheet.mode.isEditable()) {
-      this.sheet.editing.refuse("readOnly", { sheet: this.sheet.index });
+    if (!this.sheet.takesEdit()) {
       return false;
     }
     this.formulas.readersOf();

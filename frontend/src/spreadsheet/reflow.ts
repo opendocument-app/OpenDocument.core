@@ -68,11 +68,8 @@ export class SheetReflow {
   // The row's cells once each, with what `translate_sheet` states about them:
   // `max-width:0` where the column states a width, which is where it also
   // clips, and `nowrap` where the string may run past the cell.
-  private rowState(row: number): CellState[] | null {
+  private rowState(row: number) {
     const cells = this.cells.rowCells(row);
-    if (cells === null) {
-      return null;
-    }
     const line: CellState[] = [];
     for (let i = 0; i < cells.length; ++i) {
       if (cells[i] === cells[i - 1]) {
@@ -97,9 +94,9 @@ export class SheetReflow {
   reflow(row: number) {
     if (this.reflows !== null) {
       this.reflows.add(row);
-      return true;
+    } else {
+      this.reflowRows([row]);
     }
-    return this.reflowRows([row]);
   }
 
   // Runs @p work, which shows many values, with one reflow at its end.
@@ -118,22 +115,19 @@ export class SheetReflow {
     }
   }
 
-  // Reads every row before it writes one, so the browser lays out once. False
-  // where the sheet holds none of them.
+  // Reads every row before it writes one, so the browser lays out once.
   reflowRows(rows: number[]) {
     const spills = rows.map((row) => this.spillsOf(row));
     spills.forEach((row) => {
-      (row ?? []).forEach((entry) => {
+      row.forEach((entry) => {
         entry.cell.style.overflow = entry.overflow;
         entry.cell.style.clipPath = entry.clipPath;
       });
     });
-    return spills.some((row) => row !== null);
   }
 
-  // How far each cell of row @p row spills; none for a row that waits, null
-  // for one the sheet does not hold.
-  private spillsOf(row: number): Spill[] | null {
+  // How far each cell of row @p row spills; none for a row that waits.
+  private spillsOf(row: number): Spill[] {
     // a far chunk has no geometry: its rows wait until it is near
     const tr = this.cells.rows().get(row)?.tr;
     // without lazy layout, the rows are in no chunk
@@ -142,12 +136,7 @@ export class SheetReflow {
       return [];
     }
     const line = this.rowState(row);
-    if (line === null) {
-      return null;
-    }
-
     findBounds(line);
-
     return line
       .filter((entry) => entry.sized && entry.nowrap)
       .map((entry) => {

@@ -2,7 +2,7 @@
 // log, and shown with what they compute, or as stale.
 
 import type { CellPosition } from "../../page-api";
-import type { CellValue } from "../odr.ts";
+import type { CellValue, Op } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import { evaluate } from "./evaluation.ts";
 import { evaluatorOf } from "./evaluator.ts";
@@ -10,7 +10,12 @@ import type { SheetEvaluator } from "./evaluator.ts";
 import type { SheetLog } from "./log.ts";
 import { arrayOf, positionsOf } from "./ranges.ts";
 import { boxesOf, markDependents, movedReaders } from "./readers.ts";
-import type { LinkedSheet, MovedReader, Reader } from "./readers.ts";
+import type { LinkedSheet, Reader } from "./readers.ts";
+
+/// A sheet as its log leaves it, and the log.
+interface LoggedSheet extends LinkedSheet {
+  ops: Op[];
+}
 
 export class Formulas {
   /// Null where the page carries none, or it does not run.
@@ -134,10 +139,11 @@ export class Formulas {
 
   /// Follows a save, which takes the log away.
   committed() {
+    const ops = this.log.coalesced();
     // what the formula cells and the names read, where the saved rows put it
-    this.readers = this.moved();
+    this.readers = this.moved(ops);
     if (this.evaluator !== null) {
-      this.evaluator.saved(this.log.coalesced());
+      this.evaluator.saved(ops);
     }
     // the results shown are the ones the save wrote
     this.computed.clear();
@@ -176,10 +182,11 @@ export class Formulas {
     this.stale = [];
   }
 
-  /// The sheet as the log leaves it, for `markLinked`.
-  linked(): LinkedSheet {
+  /// The sheet as the log leaves it, for `markLinked`, and the log.
+  linked(): LoggedSheet {
     const ops = this.log.coalesced();
     return {
+      ops,
       id: this.sheet.id,
       written: ops
         .filter((op) => op.op === "setCell")
@@ -192,12 +199,12 @@ export class Formulas {
   /// it made stale and a save clears them with the log. A formula cell
   /// reading a marked one is marked too. Where the page computes, a marked
   /// cell shows its result instead, and only one without an answer is stale, as
-  /// one that reads another sheet. @p entries come marked; without them, the log
+  /// one that reads another sheet. @p given comes marked; without it, the log
   /// has not moved since.
-  repaint(entries?: MovedReader[]) {
-    const ops = this.log.coalesced();
-    if (entries === undefined) {
-      entries = this.moved(ops);
+  repaint(given?: LoggedSheet) {
+    const linked = given ?? this.linked();
+    const entries = linked.entries;
+    if (given === undefined) {
       entries.forEach((entry) => {
         entry.marked ||= this.marked.has(entry.cell);
       });
@@ -234,7 +241,7 @@ export class Formulas {
           evaluator,
           this.computed,
           entries,
-          evaluator.namesAfter(ops),
+          evaluator.namesAfter(linked.ops),
         );
       } catch {
         // a trap can leave the module's memory broken, so it computes no more

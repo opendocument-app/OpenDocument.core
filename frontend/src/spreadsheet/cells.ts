@@ -162,11 +162,11 @@ export class SheetCells {
   }
 
   // A row's cells by position, a covered one answering with the cell covering
-  // it. Null past the sheet's last row.
-  rowCells(row: number): HTMLTableCellElement[] | null {
+  // it. None past the sheet's last row.
+  rowCells(row: number): HTMLTableCellElement[] {
     const entry = this.indexed().rows.get(row);
     if (entry === undefined) {
-      return null;
+      return [];
     }
     if (this.merged) {
       return entry.cells;

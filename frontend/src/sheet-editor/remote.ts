@@ -17,7 +17,7 @@ export class Remote extends Part<SheetEditing> {
     const moves =
       ops === null || ops.some((op) => /(Rows|Columns|Sheet)$/.test(op.op));
     const resumes = this.owner.editors.all.map((editor) =>
-      editor.suspend(moves),
+      editor.overlay.suspend(moves),
     );
     return (ran: Op[] | null) => {
       resumes.forEach((resume) => {

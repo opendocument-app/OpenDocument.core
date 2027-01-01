@@ -1,7 +1,7 @@
 // Formatting cells, rows and columns.
 
 import type { FormatStyle, ToggleProperty } from "../../page-api";
-import type { Op, SelectedCell } from "../odr.ts";
+import type { MadeCells, Op, SelectedCell } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { SheetLog } from "./log.ts";
 import type { CellOverlay } from "./overlay.ts";
@@ -57,27 +57,9 @@ export class Formatting {
       }
       this.sheet.api.pin({ column: pin.column, row: pin.row });
     }
-    const steps = this.sheet.page.history.entries.length;
-    const done = this.formatCells(style);
-    if (made !== null) {
-      if (done && this.sheet.page.history.entries.length > steps) {
-        const entry =
-          this.sheet.page.history.entries[
-            this.sheet.page.history.entries.length - 1
-          ];
-        const undo = entry.undo;
-        const redo = entry.redo;
-        entry.undo = () => {
-          undo();
-          this.sheet.api.unmaterialize(made);
-        };
-        entry.redo = () => {
-          this.sheet.api.rematerialize(made);
-          redo();
-        };
-      } else {
-        this.sheet.api.unmaterialize(made);
-      }
+    const done = this.formatCells(style, made);
+    if (!done && made !== null) {
+      this.sheet.api.unmaterialize(made);
     }
     return done;
   }
@@ -85,8 +67,7 @@ export class Formatting {
   /// A mixed selection turns on, as Word does.
   toggle(property: ToggleProperty) {
     if (!TOGGLES.includes(property)) {
-      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
-      return false;
+      return this.sheet.deny("unsupportedEdit");
     }
     const style: FormatStyle = {};
     style[property as SheetToggle] =
@@ -107,44 +88,25 @@ export class Formatting {
         return false;
       }
     }
-    this.paint(this.cellsOf(op), op.style, [op]);
-    if (made !== null) {
-      const entry =
-        this.sheet.page.history.entries[
-          this.sheet.page.history.entries.length - 1
-        ];
-      const undo = entry.undo;
-      entry.undo = () => {
-        undo();
-        api.unmaterialize(made);
-      };
-    }
+    this.paint(this.cellsOf(op), op.style, [op], made);
     return true;
   }
 
   /// States @p style on every selected cell as one undo step. A lock refuses
   /// a value, not a style.
-  private formatCells(style: FormatStyle) {
+  private formatCells(style: FormatStyle, made: MadeCells | null) {
     this.overlay.finish();
-    if (!this.sheet.mode.isEnabled()) {
-      return false;
-    }
-    if (!this.sheet.mode.isEditable()) {
-      this.sheet.editing.refuse("readOnly", { sheet: this.sheet.index });
-      return false;
-    }
-    if (!this.sheet.page.values.styles) {
-      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
+    if (!this.sheet.takesEdit()) {
       return false;
     }
     const cells = this.sheet.api.selectedCells();
     if (
+      !this.sheet.page.values.styles ||
       cells.length === 0 ||
       Object.keys(style).length === 0 ||
       !valid(style)
     ) {
-      this.sheet.editing.refuse("unsupportedEdit", { sheet: this.sheet.index });
-      return false;
+      return this.sheet.deny("unsupportedEdit");
     }
     const ops: Op[] = [];
     const interned =
@@ -190,7 +152,7 @@ export class Formatting {
         );
       });
     }
-    this.paint(cells, style, ops);
+    this.paint(cells, style, ops, made);
     this.selection.report(true);
     return true;
   }
@@ -238,8 +200,14 @@ export class Formatting {
     );
   }
 
-  /// Paints @p style on @p cells as one step of @p ops.
-  private paint(cells: SelectedCell[], style: FormatStyle, ops: Op[]) {
+  /// Paints @p style on @p cells as one step of @p ops, which owns the rows and
+  /// columns @p made for it.
+  private paint(
+    cells: SelectedCell[],
+    style: FormatStyle,
+    ops: Op[],
+    made: MadeCells | null,
+  ) {
     const befores: StyledNode[][] = [];
     const afters: StyledNode[][] = [];
     const rows = new Set<number>();
@@ -262,6 +230,7 @@ export class Formatting {
         afters.forEach(restore);
         reflow();
       },
+      made,
     );
     reflow();
     this.sheet.editing.changed();

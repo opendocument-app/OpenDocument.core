@@ -37,9 +37,9 @@ export class Sheets extends Part<SheetEditing> {
       this.editors.ofTable.set(table, editor);
       // a page of the whole workbook may have had its sheets moved
       if (this.template !== null) {
-        editor.place(index);
+        editor.sheet.index = index;
       }
-      this.nextId = Math.max(this.nextId, editor.id() + 1);
+      this.nextId = Math.max(this.nextId, editor.sheet.id + 1);
       return editor;
     });
   }
@@ -52,7 +52,7 @@ export class Sheets extends Part<SheetEditing> {
   /// Merged into what is set, on every sheet; an unknown key throws.
   readonly setSheetOptions = (value: Partial<SheetOptions>) => {
     this.editors.all.forEach((editor) => {
-      editor.setOptions(value);
+      editor.gestures.setOptions(value);
     });
     Object.assign(this.sheetOptions, value);
   };
@@ -66,12 +66,12 @@ export class Sheets extends Part<SheetEditing> {
       if (editor === undefined) {
         editor = new SheetEditor(this.owner, api.table);
         this.editors.ofTable.set(api.table, editor);
-        editor.setOptions(this.sheetOptions);
+        editor.gestures.setOptions(this.sheetOptions);
         if (this.api.editing.isEnabled()) {
           editor.enable();
         }
       }
-      editor.place(index);
+      editor.sheet.index = index;
       return editor;
     });
   }
@@ -97,22 +97,12 @@ export class Sheets extends Part<SheetEditing> {
 
   /// Runs @p apply as the step that @p op is.
   private sheetStep(op: Op, apply: () => void, revert: () => void) {
-    apply();
-    this.owner.history.record({
-      sheet: op.sheet === undefined ? op.index : op.sheet,
-      table: null,
-      replay: (move) => {
-        this.editors.all.forEach((editor) => {
-          editor.close();
-        });
-        move();
-        this.parts.editing.changed();
-      },
-      ops: [op],
-      undo: revert,
-      redo: apply,
-    });
-    this.parts.editing.changed();
+    this.owner.history.run(
+      { sheet: op.sheet ?? op.index, table: null, ops: [op] },
+      apply,
+      revert,
+      this.editors.close,
+    );
   }
 
   /// @p name where a new sheet can take it, as `Spreadsheet::insert_sheet`
@@ -175,7 +165,7 @@ export class Sheets extends Part<SheetEditing> {
     }
     table = this.editors.all[op.sheet].sheet.table;
     // a table that leaves its place blurs the cell editor, which would commit
-    this.editors.all[op.sheet].close();
+    this.editors.all[op.sheet].overlay.close();
     if (op.op === "removeSheet") {
       const kept = (this.template.getAttribute("data-odr-kept") || "").split(
         " ",
@@ -218,16 +208,16 @@ export class Sheets extends Part<SheetEditing> {
   sheetGesture(kind: "insertSheet" | "removeSheet" | "moveSheet") {
     return (request: SheetRequest) => {
       const current = this.editors.active();
-      current.finish();
+      current.overlay.finish();
       if (!this.api.editing.isEnabled()) {
         return false;
       }
       const op: Op = { op: kind };
       if (kind === "insertSheet") {
-        op.index = request.index ?? current.index() + 1;
+        op.index = request.index ?? current.sheet.index + 1;
         op.name = request.name ?? undefined;
       } else {
-        op.sheet = request.sheet ?? current.index();
+        op.sheet = request.sheet ?? current.sheet.index;
         op.index = request.index;
       }
       const table = this.runSheetOp(op);

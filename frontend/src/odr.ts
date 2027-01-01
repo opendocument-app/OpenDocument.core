@@ -507,7 +507,7 @@ export interface Sheet extends OdrSheet {
   shownAt(column: number, row: number): CellValue | null;
   formulaAt(column: number, row: number): string | null;
   showValue(column: number, row: number, value: CellValue): boolean;
-  reflowRows(rows: number[]): boolean;
+  reflowRows(rows: number[]): void;
   together(work: () => void): void;
   selection(): SheetSelection | null;
   select(position: CellPosition): boolean;
