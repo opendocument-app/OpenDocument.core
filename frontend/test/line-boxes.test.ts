@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { joined, overInk } from "../src/pdf-annotation/line-boxes.ts";
+import { joined, overInk } from "../src/pdf-annotation/marks/line-boxes.ts";
 
 function box(left: number, top: number, right: number, bottom: number) {
   return { left, top, right, bottom };

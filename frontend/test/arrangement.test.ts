@@ -5,7 +5,7 @@ import {
   arranged,
   changes,
   takesLast,
-} from "../src/pdf-annotation/arrangement.ts";
+} from "../src/pdf-annotation/pages/arrangement.ts";
 import { named } from "../src/indices.ts";
 import type { Entry, PageChange } from "../src/pdf-annotation/types.ts";
 

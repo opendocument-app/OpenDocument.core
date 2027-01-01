@@ -1,7 +1,7 @@
 // The svg paths and colours of the marks.
 
-import type { AnnotationColor, MarkupType } from "../../page-api";
-import type { Box } from "./types.ts";
+import type { AnnotationColor, MarkupType } from "../../../page-api";
+import type { Box } from "../types.ts";
 
 export function css(c: AnnotationColor): string {
   return `rgb(${c

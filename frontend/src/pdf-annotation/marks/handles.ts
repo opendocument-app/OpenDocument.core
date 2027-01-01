@@ -1,10 +1,10 @@
 // The placed stamp that is selected, and its handles.
 
-import { extentOf, turnTransform } from "./geometry.ts";
-import { frameOf, frameSize, turnOf } from "./page-boxes.ts";
-import type { Entry, PendingInk, SavedInk, SavedMark } from "./types.ts";
-import { Part } from "../lifecycle.ts";
-import type { Annotations } from "./annotations.ts";
+import { extentOf, turnTransform } from "../geometry.ts";
+import { frameOf, frameSize, turnOf } from "../page-boxes.ts";
+import type { Entry, PendingInk, SavedInk, SavedMark } from "../types.ts";
+import { Part } from "../../lifecycle.ts";
+import type { Annotations } from "../annotations.ts";
 
 export class Handles extends Part<Annotations> {
   // the id of the placed stamp that shows its handles, null for none

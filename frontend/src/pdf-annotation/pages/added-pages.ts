@@ -1,11 +1,11 @@
 // The pages shown beside those the view was rendered with: a page again, and
 // those of other pdfs.
 
-import type { OtherPdf } from "../../page-api";
-import { frameOf } from "./page-boxes.ts";
-import type { OtherPage, Size } from "./types.ts";
-import { Part } from "../lifecycle.ts";
-import type { Annotations } from "./annotations.ts";
+import type { OtherPdf } from "../../../page-api";
+import { frameOf } from "../page-boxes.ts";
+import type { OtherPage, Size } from "../types.ts";
+import { Part } from "../../lifecycle.ts";
+import type { Annotations } from "../annotations.ts";
 
 /// What a page has as the one of its index, which its copy is not.
 const OF_THE_PAGE = [
@@ -100,7 +100,7 @@ export class AddedPages extends Part<Annotations> {
       this.owner.pageLayout.unturn(element, page);
       copies[nth] = { element, page, filled: false };
       if (page.hasAttribute("data-odr-chunk-src")) {
-        this.api.chunks?.load?.(page).catch(() => {});
+        this.parts.chunks?.load(page).catch(() => {});
       }
     }
     this.fill(copies[nth]);

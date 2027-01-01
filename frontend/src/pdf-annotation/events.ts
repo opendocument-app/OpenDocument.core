@@ -25,19 +25,10 @@ export class Events extends Part<Annotations> {
   }
 
   start() {
-    const api = this.api;
-    /// Raised as what is pending changes, as `{count, canUndo, canRedo}`; a
-    /// gesture counts once it ends.
-    api.onAnnotationChange ??= () => {};
-
-    // `{reason, page}`: `lastPage` where `removePage` would leave no page of the
-    // document's own, `partialDocument` where a page call would arrange a document
-    // of which the view shows only some pages.
-    api.onAnnotationRefused ??= (event) => {
+    this.api.onAnnotationChange ??= () => {};
+    this.api.onAnnotationRefused ??= (event) => {
       console.warn(`annotation refused: ${event.reason}`);
     };
-
-    /// Raised as another tool is armed, or none: `{tool}`, as `getTool` answers.
-    api.onAnnotationToolChange ??= () => {};
+    this.api.onAnnotationToolChange ??= () => {};
   }
 }

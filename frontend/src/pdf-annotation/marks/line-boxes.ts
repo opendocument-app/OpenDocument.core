@@ -1,6 +1,6 @@
 // The boxes of a selection, joined to one per line.
 
-import type { ClientBox } from "./types.ts";
+import type { ClientBox } from "../types.ts";
 
 /// @p box grown to the glyphs it stands over. The selection layer states one
 /// em of a substituted font, and a descender falls out of it, so a mark that

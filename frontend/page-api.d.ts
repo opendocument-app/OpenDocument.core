@@ -211,7 +211,8 @@ export interface Odr {
   /** Called with this page's selection to send to the other participants, where
    * `connect` got no `submit`. */
   onPresence?: (detail: PresenceMessage) => void;
-  /** Called when the pending annotations or page changes changed. */
+  /** Called when the pending annotations or page changes changed, for what the
+   * reader draws once they end it. */
   onAnnotationChange?: (detail: AnnotationChangeDetail) => void;
   /** Called when a page of a pdf could not be changed. */
   onAnnotationRefused?: (detail: AnnotationRefusedDetail) => void;
@@ -498,8 +499,8 @@ export interface OdrReadAloud {
   /** Skips to the next utterance, or to the slide that waits. False where
    * nothing is being read, or the start is not found yet. */
   next(): boolean;
-  /** Goes back an utterance. False where nothing is being read, or the start is
-   * not found yet. */
+  /** Goes back an utterance, also before where reading started. False where
+   * nothing is being read, or the start is not found yet. */
   previous(): boolean;
   stop(): void;
   /** Tells that the voice is at a range of an utterance, in UTF-16 units of its
@@ -1284,9 +1285,9 @@ export interface OdrAnnotation {
   /** Sets the width of the ink to come, in points. Throws for what is no number
    * or below 0. */
   setWidth(width: number): void;
-  /** Sets what the `stamp` tool places, such as a signature. Null takes it
-   * away. Throws for a stamp without strokes, or with a stroke that is no list
-   * of x, y pairs. */
+  /** Sets what the `stamp` tool places, such as a signature, as ink in the color
+   * and width set. Null takes it away, and disarms `stamp`. Throws for a stamp
+   * without strokes, or with a stroke that is no list of x, y pairs. */
   setStamp(stamp: Stamp | null): void;
   /** Changes the options given. An unknown key throws. */
   setOptions(options: Partial<AnnotationOptions> | null): void;
@@ -1298,9 +1299,11 @@ export interface OdrAnnotation {
   list(): Annotation[];
   /** Removes a pending mark by its `id`. */
   remove(id: number): void;
-  /** Takes back the last change, to a mark or a page. */
+  /** Takes back the last change, to a mark or a page, a removed or erased mark
+   * too. Does nothing while the reader draws. */
   undo(): void;
-  /** Brings back what `undo` took. */
+  /** Brings back what `undo` took, until anything else changes. Does nothing
+   * while the reader draws. */
   redo(): void;
   /** Drops all that is pending. `undo` does not bring it back. */
   clear(): void;
@@ -1340,11 +1343,13 @@ export interface OdrAnnotation {
 /** What marks selected text. */
 export type MarkupType = "highlight" | "underline" | "strikeOut" | "squiggly";
 
-/** The first four mark text. `ink` draws, `stamp` places the stamp set, and
+/** The first four mark text. `ink` draws. `stamp` places the stamp set where the
+ * reader taps, or as large as they drag, and is then disarmed. A tap on a placed
+ * stamp, also of a file saved before, shows handles to move and size it.
  * `eraser` takes each mark it touches whole. */
 export type AnnotationTool = MarkupType | "ink" | "stamp" | "eraser";
 
-/** Red, green and blue, each from 0 to 1. */
+/** Red, green and blue, each from 0 to 1, as DeviceRGB. */
 export type AnnotationColor = [number, number, number];
 
 export interface AnnotationStyle {
@@ -1368,7 +1373,7 @@ export interface AnnotationOptions {
   touchAction: string;
   /** The CSS `overscroll-behavior` while a tool draws. */
   overscrollBehavior: string;
-  /** In points. */
+  /** How wide the eraser reaches, in points. */
   eraserWidth: number;
   /** The width of a stamp placed by a tap, in points. */
   stampWidth: number;

@@ -1,14 +1,13 @@
 // The pointer gestures and the selection, handed to the armed tool.
 
-import { toBox } from "./page-boxes.ts";
 import { takesPointer } from "./tools.ts";
 import { Part } from "../lifecycle.ts";
 import type { Stop } from "../lifecycle.ts";
 import type { Annotations } from "./annotations.ts";
 
 export class Pointer extends Part<Annotations> {
-  private get live() {
-    return this.owner.live;
+  private get gesture() {
+    return this.owner.gesture;
   }
 
   private get tools() {
@@ -39,7 +38,7 @@ export class Pointer extends Part<Annotations> {
     }
     this.settle?.();
     this.settle = this.context.timeout(() => {
-      this.owner.selection.markSelection(
+      this.owner.textMarks.markSelection(
         this.tools.tool,
         this.tools.color,
         false,
@@ -60,21 +59,24 @@ export class Pointer extends Part<Annotations> {
     if (!this.context.reaches(event.target)) {
       return;
     }
-    // another pointer cannot take over a stroke; the same one going down again
+    // another pointer cannot take over a gesture; the same one going down again
     // lost its pointerup and starts afresh
-    if (
-      this.live.livePointer() !== null &&
-      event.pointerId !== this.live.livePointer()
-    ) {
+    const held = this.gesture.held;
+    if (held !== null && event.pointerId !== held.pointer) {
       return;
     }
+    this.tap = null;
     if (event.button === 0 && this.owner.stamps.startAdjusting(event)) {
       return;
     }
-    this.tap =
-      this.tools.tool === null && event.button === 0
-        ? { pointer: event.pointerId, x: event.clientX, y: event.clientY }
-        : null;
+    const tool = this.tools.tool;
+    if (tool === null && event.button === 0) {
+      this.tap = {
+        pointer: event.pointerId,
+        x: event.clientX,
+        y: event.clientY,
+      };
+    }
     this.pointerDown = true;
     // a new gesture supersedes a mark the previous one had queued
     this.settle?.();
@@ -83,60 +85,37 @@ export class Pointer extends Part<Annotations> {
     // handles move without pointer events
     this.handles = event.pointerType !== "mouse";
     this.updateSelecting();
-    if (this.tools.tool === "stamp" && event.button === 0) {
-      this.owner.stamps.startStamp(event);
-      return;
-    }
     if (
-      (this.tools.tool !== "ink" && this.tools.tool !== "eraser") ||
       event.button !== 0 ||
-      !this.owner.drawing.inkTakes(event)
+      !takesPointer(tool) ||
+      (tool !== "stamp" && !this.owner.drawing.inkTakes(event))
     ) {
       return;
     }
-    const scale = this.owner.pageBoxes.layoutScale(
-      this.owner.pageBoxes.shownPage(),
-    );
-    const x = event.clientX * scale;
-    const y = event.clientY * scale;
-    const page = this.owner.pageBoxes.pageAt(x, y);
+    const page = this.owner.pageBoxes.pageUnder(event);
     if (!page) {
       return;
     }
     event.preventDefault();
-    const p = toBox(page, x, y);
-    if (this.tools.tool === "eraser") {
-      this.owner.drawing.startErasing(page, p, event.pointerId);
-      return;
+    if (tool === "stamp") {
+      this.owner.stamps.startStamp(page, event);
+    } else if (tool === "eraser") {
+      this.owner.drawing.startErasing(page, event);
+    } else {
+      this.owner.drawing.startStroke(page, event);
     }
-    this.owner.drawing.startStroke(page, p, event.pointerId);
   };
 
   readonly onPointerMove = (event: PointerEvent) => {
-    if (event.pointerId === this.live.placing?.pointer) {
-      this.owner.stamps.moveStamp(event);
-      return;
+    const held = this.gesture.held;
+    if (event.pointerId === held?.pointer) {
+      held.move(event);
     }
-    if (event.pointerId === this.live.adjusting?.pointer) {
-      this.owner.stamps.adjust(event);
-      return;
-    }
-    if (event.pointerId === this.live.erasing?.pointer) {
-      this.owner.drawing.moveEraser(event);
-      return;
-    }
-    this.owner.drawing.moveStroke(event);
   };
 
   readonly onPointerUp = (event: PointerEvent) => {
-    if (
-      this.live.livePointer() !== null &&
-      event.pointerId !== this.live.livePointer()
-    ) {
-      return;
-    }
-    if (this.live.adjusting) {
-      this.owner.stamps.endAdjusting(event);
+    const held = this.gesture.held;
+    if (held !== null && event.pointerId !== held.pointer) {
       return;
     }
     if (
@@ -151,15 +130,7 @@ export class Pointer extends Part<Annotations> {
     this.dragging = false;
     this.updateSelecting();
     this.scheduleMark();
-    if (this.live.placing) {
-      this.owner.stamps.endStamp(event);
-      return;
-    }
-    if (this.live.erasing) {
-      this.owner.drawing.endErasing(event);
-      return;
-    }
-    this.owner.drawing.endStroke(event);
+    this.gesture.end(event);
   };
 
   readonly onSelectionChange = () => {
