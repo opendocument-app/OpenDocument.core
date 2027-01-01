@@ -146,8 +146,8 @@ export class Editing extends Installed {
     });
 
     this.parts.editing = {
-      sentLog: (invert, apply) =>
-        sentLog(invert, apply, this.presence.movePeers),
+      sentLog: (invert, apply, rewritten) =>
+        sentLog(invert, apply, this.presence.movePeers, rewritten),
       inverseOf,
       insertedText,
       automaticColor: this.colors.automaticColor,

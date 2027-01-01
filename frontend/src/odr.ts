@@ -228,13 +228,15 @@ export type Transform = (
 
 export interface RebaseEvent {
   transaction: number;
+  /// The ops of the transaction, rewritten to run after the other's edit.
   ops: Op[];
-  transform: Transform;
 }
 
 export interface SentLog {
   clear(): void;
   remember(transaction: number | null, ops: Op[], takeBack: () => void): void;
+  /// The ops the session has not answered yet, as rewritten.
+  unanswered(): Op[];
   inserted(id: string | null): boolean;
   acknowledged(transaction: number): void;
   rebase(event: RebaseEvent): void;
@@ -418,6 +420,8 @@ export interface Editing {
   sentLog(
     invert: (op: Op) => Op | null,
     apply: (ops: Op[]) => boolean,
+    /// Hears of the ops of a transaction and what they were rewritten to.
+    rewritten?: (before: Op[], now: Op[]) => void,
   ): SentLog;
   inverseOf(ops: Op[], invert: (op: Op) => Op | null): Op[] | null;
   insertedText(event: InputEvent): string;

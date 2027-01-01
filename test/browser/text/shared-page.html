@@ -1,0 +1,131 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: one participant of random-sharing.html</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true">
+    <div class="odr-text-flow" id="flow">
+      <x-p data-odr-id="2" style="display:block"
+        ><x-s data-odr-id="3">Plain </x-s
+        ><x-s data-odr-id="5" style="font-weight:bold">bold</x-s
+        ><x-s data-odr-id="6"> tail.</x-s><wbr></x-p
+      ><x-p data-odr-id="7" style="display:block"
+        ><x-s data-odr-id="8">Second </x-s
+        ><a href="#x"><x-s data-odr-id="10">linked</x-s></a
+        ><x-s data-odr-id="11"> line.</x-s><wbr></x-p
+      ><x-p data-odr-id="12" style="display:block"><wbr></x-p
+      ><x-p data-odr-id="13" style="display:block"
+        ><x-s data-odr-id="14">Last one.</x-s><wbr></x-p
+      >
+    </div>
+    <script src="error-codes.js"></script>
+    <script src="base.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document-editor.js"></script>
+    <script src="odr-page.js"></script>
+    <script>
+      var flow = document.getElementById("flow");
+
+      function paragraphs() {
+        return Array.prototype.slice.call(flow.querySelectorAll("x-p[data-odr-id]"));
+      }
+
+      /// The texts and line breaks of @p paragraph, in order.
+      function pieces(paragraph) {
+        var walker = document.createTreeWalker(paragraph, NodeFilter.SHOW_ALL);
+        var found = [];
+        for (var node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+          if ((node.nodeType === 3 && node.data !== "") || node.matches?.("br[data-odr-id]")) {
+            found.push(node);
+          }
+        }
+        return found;
+      }
+
+      /// What a reader sees, however many runs it is in: for each paragraph its
+      /// alignment, and every stretch of one look.
+      window.shown = function () {
+        return paragraphs().map(function (paragraph) {
+          // an undo may state the default
+          var parts = [getComputedStyle(paragraph).textAlign.replace("start", "left")];
+          var last = null;
+          pieces(paragraph).forEach(function (piece) {
+            if (piece.nodeName === "BR") {
+              last = null;
+              parts.push("/");
+              return;
+            }
+            var style = getComputedStyle(piece.parentNode);
+            var run = piece.parentNode.closest("x-s");
+            var look = [
+              style.fontWeight,
+              style.fontStyle,
+              run.style.textDecoration + run.style.textDecorationLine,
+              // an undo states no colour as the automatic one, which a link shows
+              piece.parentNode.closest("a") !== null ? "link" : style.color,
+            ].join();
+            if (look === last) {
+              parts[parts.length - 1] += piece.data;
+            } else {
+              parts.push(look, piece.data);
+            }
+            last = look;
+          });
+          return parts;
+        });
+      };
+
+      /// A place in paragraph @p at, @p share of the way through its text.
+      function placeAt(at, share) {
+        var paragraph = paragraphs()[at];
+        var texts = pieces(paragraph).filter(function (piece) {
+          return piece.nodeType === 3;
+        });
+        var length = texts.reduce(function (sum, text) {
+          return sum + text.length;
+        }, 0);
+        var offset = Math.floor(share * (length + 1));
+        for (var i = 0; i < texts.length; ++i) {
+          if (offset <= texts[i].length) {
+            return [texts[i], offset];
+          }
+          offset -= texts[i].length;
+        }
+        return [paragraph, 0];
+      }
+
+      /// Selects from one place to another, each a share of all paragraphs and a
+      /// share of that one's text.
+      window.choose = function (from, to) {
+        var count = paragraphs().length;
+        var range = document.createRange();
+        range.setStart.apply(range, placeAt(Math.floor(from[0] * count), from[1]));
+        var end = placeAt(Math.floor(to[0] * count), to[1]);
+        if (range.comparePoint(end[0], end[1]) < 0) {
+          range.setEnd(range.startContainer, range.startOffset);
+          range.setStart(end[0], end[1]);
+        } else {
+          range.setEnd(end[0], end[1]);
+        }
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+      };
+
+      window.input = function (type, data) {
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", {
+            inputType: type,
+            data: data === undefined ? null : data,
+            bubbles: true,
+            cancelable: true,
+          })
+        );
+      };
+      odr.editing.enable();
+      window.ready = true;
+    </script>
+  </body>
+</html>
