@@ -46,6 +46,9 @@ export interface Chunks {
   /// scrolled to, which no place held before undoes. Under `single`, its page
   /// becomes the one shown.
   show(element: Element): void;
+  /// Loads the chunk @p element is, or is in, without showing it. Resolves once
+  /// its script has filled it, at once where there is nothing to load.
+  load(element: Element): Promise<void>;
   pending(then: (chunks: PendingChunk[]) => void): void;
   /// Watches a chunk that a script added, as the view writes them.
   observe(chunk: HTMLElement): void;
