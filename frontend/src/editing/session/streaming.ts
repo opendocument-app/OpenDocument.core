@@ -17,6 +17,8 @@ import type { Editing } from "../editing.ts";
 /// What `rebase` answers: `conflict` is -1 for none.
 interface Rebased {
   ops: Op[];
+  /// The transactions @p ops take back.
+  dropped: number[];
   conflict: number;
   reason?: string | null;
 }
@@ -40,22 +42,39 @@ export class Streaming extends Part<Editing> {
 
   /// Rewrites the unanswered transactions to run after @p remote, which the
   /// session ordered before them, and answers @p remote rewritten to run
-  /// after them, with where the first that conflicts sits, -1 for none. The
-  /// session refuses that one, and the page takes it back with all after it;
-  /// @p remote then runs after the ones before it.
-  private rebase(remote: Op[]): Rebased {
+  /// after them. One that conflicts, or that the session @p refused, is dropped:
+  /// its inverse goes ahead of @p remote, and the ones after it follow both.
+  /// Where it is the last or has no inverse, `conflict` is where it sits: the
+  /// page takes it back with all after it, and then runs @p remote.
+  private rebase(remote: Op[], refused: number | null = null): Rebased {
     const pending = this.outbox.unanswered();
+    const dropped: number[] = [];
+    let why: string | null = null;
     for (let i = 0; i < pending.length; ++i) {
-      const mine = this.session.transform!(pending[i].ops, remote, true);
-      const theirs = this.session.transform!(remote, pending[i].ops, false);
+      const skip = pending[i].id === refused;
+      const mine = skip
+        ? null
+        : this.session.transform!(pending[i].ops, remote, true);
+      const theirs = skip
+        ? null
+        : this.session.transform!(remote, pending[i].ops, false);
       if (
         mine === null ||
         theirs === null ||
         mine.conflict ||
         theirs.conflict
       ) {
-        const reason = mine?.conflict || theirs?.conflict || null;
-        return { ops: remote, conflict: i, reason };
+        why ??= mine?.conflict || theirs?.conflict || null;
+        const inverse =
+          i === pending.length - 1
+            ? null
+            : (this.editor?.drop?.(pending[i].id) ?? null);
+        if (inverse === null) {
+          return { ops: remote, dropped, conflict: i, reason: why };
+        }
+        dropped.push(pending[i].id);
+        remote = inverse.concat(remote);
+        continue;
       }
       pending[i].ops = mine.ops!;
       remote = theirs.ops!;
@@ -64,7 +83,35 @@ export class Streaming extends Part<Editing> {
         ops: pending[i].ops,
       });
     }
-    return { ops: remote, conflict: -1 };
+    return { ops: remote, dropped, conflict: -1, reason: why };
+  }
+
+  /// Takes the transactions @p ids out of what waits for the session, which
+  /// refuses the one in flight on its own.
+  private forget(ids: number[]) {
+    const inFlight = this.session.inFlight;
+    if (inFlight !== null && ids.includes(inFlight.id)) {
+      this.session.refused.push(inFlight.id);
+      this.session.inFlight = null;
+    }
+    this.session.queue = this.session.queue.filter(
+      (transaction) => !ids.includes(transaction.id),
+    );
+  }
+
+  /// Takes back what @p remote leaves to, and answers the transactions that are
+  /// gone, null where the editor could not.
+  private takeBack(remote: Rebased) {
+    const rest =
+      remote.conflict === -1
+        ? []
+        : this.outbox
+            .unanswered()
+            .slice(remote.conflict)
+            .map((transaction) => transaction.id);
+    const gone = remote.dropped.concat(rest);
+    this.forget(gone);
+    return rest.length > 0 && !this.rollback(rest) ? null : gone;
   }
 
   /// Takes back @p transactions, newest first; false where the editor could
@@ -216,17 +263,25 @@ export class Streaming extends Part<Editing> {
     }
     // an open composition is a step too, and goes out before the rest
     this.editor?.settle?.();
-    // transactions sent after it were made on top of it, so they go too
     this.outbox.flush();
     if (this.outbox.session === null) {
       return false;
     }
-    const taken = this.outbox.unanswered().map((transaction) => transaction.id);
-    this.session.inFlight = null;
-    this.session.queue = [];
-    if (!this.rollback(taken)) {
+    const remote: Rebased =
+      this.session.transform === null
+        ? { ops: [], dropped: [], conflict: 0 }
+        : this.rebase([], message.id);
+    const gone = this.takeBack(remote);
+    if (gone === null) {
       return false;
     }
+    // it is answered already
+    this.session.refused.splice(this.session.refused.indexOf(message.id), 1);
+    if (remote.ops.length > 0 && !this.editor?.applyRemote?.(remote.ops)) {
+      return this.fail("unnameableEdit");
+    }
+    this.owner.presence.movePeers(remote.ops);
+    this.outbox.send();
     this.owner.callbacks.refuse("unsupportedEdit", {
       transaction: message.id,
       detail: message.reason === undefined ? null : message.reason,
@@ -242,7 +297,7 @@ export class Streaming extends Part<Editing> {
     if (this.outbox.session === null) {
       return false;
     }
-    let remote: Rebased = { ops: message.ops, conflict: -1 };
+    let remote: Rebased = { ops: message.ops, dropped: [], conflict: -1 };
     if (this.outbox.unanswered().length > 0) {
       if (this.session.transform === null) {
         // the session ordered it before what this page has unanswered,
@@ -251,22 +306,13 @@ export class Streaming extends Part<Editing> {
       }
       remote = this.rebase(message.ops);
     }
-    if (remote.conflict !== -1) {
-      const pending = this.outbox.unanswered();
-      const dropped = pending.slice(remote.conflict);
-      if (dropped[0] === this.session.inFlight) {
-        this.session.refused.push(this.session.inFlight.id);
-        this.session.inFlight = null;
-      }
-      this.session.queue = this.session.queue.filter(
-        (transaction) => !dropped.includes(transaction),
-      );
-      const ids = dropped.map((transaction) => transaction.id);
-      if (!this.rollback(ids)) {
-        return false;
-      }
+    const gone = this.takeBack(remote);
+    if (gone === null) {
+      return false;
+    }
+    if (gone.length > 0) {
       this.owner.callbacks.refuse("EditConflict", {
-        transaction: ids[0],
+        transaction: gone[0],
         detail: remote.reason,
       });
       if (this.outbox.session === null) {

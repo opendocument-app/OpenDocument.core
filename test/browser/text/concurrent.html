@@ -79,6 +79,9 @@
                 return id !== op.id;
               });
             });
+          } else if (op.op === "restoreElement") {
+            // the only run of its paragraph
+            paragraphs[op.id === 11 ? 0 : 1].runs.push(op.id);
           } else {
             throw new Error("the session fakes no " + op.op);
           }
@@ -297,6 +300,38 @@
         })
         .then(function () {
           converged("editing goes on");
+
+          note("edits after one that conflicts");
+          process({ base: accepted.length, ops: [{ op: "restoreElement", id: 21 }] }, -1);
+          return drain();
+        })
+        .then(function () {
+          page(0).type(11, 0, "1");
+          return wait();
+        })
+        .then(function () {
+          page(0).type(21, 0, "2");
+          return wait();
+        })
+        .then(function () {
+          // the first is in flight, the second waits behind it
+          process({ base: accepted.length, ops: [{ op: "removeElement", id: 11 }] }, -1);
+          var second = page(0).run(21).textContent;
+          down(0);
+          check(
+            "stay on the page",
+            second.charAt(0) === "2" && page(0).run(21).textContent === second && page(0).run(11) === null,
+            page(0).texts()
+          );
+          check("telling the host once", page(0).refusals.length === 1 && page(0).refusals.pop() === "EditConflict");
+          return drain();
+        })
+        .then(function () {
+          converged("and reach the session");
+          process({ base: accepted.length, ops: [{ op: "restoreElement", id: 11 }] }, -1);
+          return drain();
+        })
+        .then(function () {
           return new Promise(function (resolve) {
             setTimeout(resolve, 100);
           });

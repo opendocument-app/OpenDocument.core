@@ -103,6 +103,7 @@ export class WorkbookEditor extends Installed {
               .editorOf(selection.sheet)
               ?.selection.resolveSelection(selection) ?? null),
       rebase: this.history.sent.rebase,
+      drop: (transaction) => this.history.sent.drop(transaction),
       rollback: this.remote.rollback,
       insertSheet: this.sheetOps.sheetGesture("insertSheet"),
       removeSheet: this.sheetOps.sheetGesture("removeSheet"),

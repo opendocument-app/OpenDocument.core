@@ -80,9 +80,11 @@ both ways      {type: "presence", ...}                         // see Presence
   broadcasts.
 - A pushed transaction that arrives while the page has its own unanswered
   ones is ordered before them: the page transforms both ways and shows the
-  result. A refusal takes back the transaction and every one queued after it,
-  by the inverses of their ops as rewritten: an edit of both may leave nothing
-  to take back.
+  result. A refusal takes back the transaction by the inverse of its ops as
+  rewritten: an edit of both may leave nothing to take back. The ones queued
+  after it stay where it only changed texts, styles or values: its inverse goes
+  ahead of them, and they follow it as they follow another's edit. Otherwise
+  they are taken back too.
   Where the page's transform finds a conflict it takes the work back at once
   and reports `EditConflict`; an acknowledgement then means page and session
   disagree, and ends the connection.

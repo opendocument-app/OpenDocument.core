@@ -241,6 +241,7 @@ export interface SentLog {
   acknowledged(transaction: number): void;
   rebase(event: RebaseEvent): void;
   inverses(transactions: number[]): Op[] | null;
+  drop(transaction: number): Op[] | null;
   rollback(transactions: number[]): boolean;
 }
 
@@ -295,6 +296,7 @@ export interface Editor extends Gestures {
   applyRemote?(ops: Op[]): boolean;
   rebase?(event: RebaseEvent): void;
   rollback?(transactions: number[]): boolean;
+  drop?(transaction: number): Op[] | null;
   presence?(): EditSelection | null;
   precedes?(points: [Point, Point]): boolean;
   resolveSelection?(selection: EditSelection): ShownSelection | null;
