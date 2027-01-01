@@ -313,7 +313,7 @@
   }
   /* Paper does not take the reader's size. */
   @media print {
-    [data-odr-pagination] {
+    &:not([data-odr-print-page]) [data-odr-pagination] {
       --odr-text-scale: 1 !important;
     }
   }
@@ -367,6 +367,15 @@
   }
   .odr-pagination-chunk {
     content-visibility: auto;
+  }
+  /* `odr.preparePrint` chose a page: the sheet shows its box. */
+  @media print {
+    &[data-odr-print-page] .odr-pagination-column {
+      display: block;
+    }
+    &[data-odr-print-page] .odr-pagination-pending {
+      display: none;
+    }
   }
   /* a line drawn over the text takes no room on a page */
   .odr-pagination-measuring .odr-stroke {

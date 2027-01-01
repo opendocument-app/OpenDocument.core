@@ -39,6 +39,9 @@ export class Passes extends Part<Pagination> {
   private shownPage = 0;
   private wantedPage = -1;
 
+  // The page `preparePrint` chose, kept laid out. -1 for none.
+  private printedPage = -1;
+
   // The block and the offset in it a reading position asked for.
   private wantedText: { item: Item; offset: number } | null = null;
 
@@ -118,7 +121,9 @@ export class Passes extends Part<Pagination> {
       restorePosition ??= this.owner.place.readingPosition(false);
       const deadline =
         performance.now() +
-        (this.wantedText || (!this.owner.single && this.wantedPage >= 0)
+        (this.wantedText ||
+        this.flow.pages.length <= this.printedPage + 1 ||
+        (!this.owner.single && this.wantedPage >= 0)
           ? 40
           : 6);
       // A page keeps its height until it is oversized, so only a new or grown
@@ -395,7 +400,10 @@ export class Passes extends Part<Pagination> {
     ) {
       return true;
     }
-    if (this.flow.pages.length <= this.wantedPage + 1) {
+    if (
+      this.flow.pages.length <=
+      Math.max(this.wantedPage, this.printedPage) + 1
+    ) {
       return true;
     }
     if (
@@ -456,6 +464,11 @@ export class Passes extends Part<Pagination> {
 
   wantPage(index: number) {
     this.wantedPage = index;
+    this.schedule();
+  }
+
+  printPage(index: number) {
+    this.printedPage = index;
     this.schedule();
   }
 

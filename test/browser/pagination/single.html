@@ -128,6 +128,72 @@
         "a relayout keeps the page shown: " + w.odr.getPage(),
       );
 
+      // a print of one page
+      function print(type) {
+        w.dispatchEvent(new w.Event(type));
+      }
+      function printed() {
+        return Array.from(d.querySelectorAll(".odr-page"))
+          .map(function (page, i) {
+            return page.matches(".odr-page-printed") ? i : -1;
+          })
+          .filter(function (i) {
+            return i >= 0;
+          })
+          .join();
+      }
+      await w.odr.preparePrint({ page: 5 });
+      var box = d.querySelectorAll(".odr-page")[5];
+      print("beforeprint");
+      check(
+        api.getState().active && printed() === "5",
+        "a print of one page keeps the pages",
+      );
+      print("afterprint");
+      await delay(100);
+      check(
+        box.isConnected && printed() === "",
+        "and lays none out again once it is over",
+      );
+      await w.odr.preparePrint({ page: 5, keep: true });
+      print("beforeprint");
+      print("afterprint");
+      api.refresh();
+      check(
+        (await until(function () {
+          return printed() === "5";
+        })) && !box.isConnected,
+        "a relayout keeps the page to print",
+      );
+      print("beforeprint");
+      check(api.getState().active, "which the next print shows");
+      print("afterprint");
+      var ready = await w.odr.preparePrint({ page: 200 });
+      check(
+        ready.complete === false && printed() === "",
+        "a page past the last is told",
+      );
+      api.refresh();
+      await delay(300);
+      var far = api.getState().pageCount + 5;
+      ready = await w.odr.preparePrint({ page: far });
+      check(
+        ready.complete === true &&
+          printed() === String(far) &&
+          d
+            .querySelector(".odr-page-printed")
+            .querySelectorAll("[data-odr-fragment]").length === 4 &&
+          w.odr.getPage() === 5,
+        "a page not laid out yet is filled, and not turned to: " + printed(),
+      );
+      await w.odr.preparePrint();
+      print("beforeprint");
+      check(
+        !api.getState().active && printed() === "",
+        "a print of all pages shows the source",
+      );
+      print("afterprint");
+
       var asked = await open("#page=30");
       check(
         await until(function () {

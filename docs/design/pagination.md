@@ -68,7 +68,10 @@ page API sees pages as they appear.
   lookbehind; replacement pages do not animate. Composition pins its run
   and defers layout until it ends.
 - **Search and print** suspend pagination and use the source; print uses
-  native fragmentation, then screen pagination resumes.
+  native fragmentation, then screen pagination resumes. A print of one page
+  (`odr.preparePrint({page})`) keeps the pages, fills that one first and shows
+  its box at the text scale it was laid out at. The box leaves out its foot
+  margin, which took a second, empty sheet on Letter for an A4 page.
 - **An indivisible block taller than the body grows its page** rather than
   clipping; `oversizedPages` and each page's `oversized` flag say so.
 - **Opening.** Until the first pass fills the viewport the root is hidden,
