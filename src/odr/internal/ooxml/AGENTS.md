@@ -25,6 +25,11 @@ changed and byte-copies the rest.
 A relationship target resolves relative to the part that references it, not
 the package root.
 
+The engines match qualified names (`w:p`, `sheet`), and a file is free to
+choose its prefixes. So every part is parsed with `parse_part`, which renames
+the known namespaces to the prefixes we look for (`ooxml_namespace`), and a
+saved part carries those. Add a namespace to its table before matching on it.
+
 ## Encryption
 
 The encrypted container is a CFB file with `/EncryptionInfo` and

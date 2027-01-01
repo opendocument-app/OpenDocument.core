@@ -16,6 +16,7 @@
 #include <odr/internal/formula/formula_writer.hpp>
 #include <odr/internal/ooxml/ooxml_crypto.hpp>
 #include <odr/internal/ooxml/ooxml_geometry.hpp>
+#include <odr/internal/ooxml/ooxml_namespace.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_parser.hpp>
 #include <odr/internal/ooxml/spreadsheet/ooxml_spreadsheet_references.hpp>
@@ -226,7 +227,7 @@ std::vector<formula::ExternalSheet> Document::formula_external_sheets() const {
       continue;
     }
     // ECMA-376 18.14.7: the sheet names, and per sheet the cells it caches
-    const pugi::xml_document part = xml::parse(*m_files, *path);
+    const pugi::xml_document part = parse_part(*m_files, *path);
     const pugi::xml_node book =
         part.child("externalLink").child("externalBook");
     std::vector<std::string> names;
@@ -750,7 +751,7 @@ Document::without_removed_sheets_() const {
           parsed != m_xml_documents_and_relations.end()) {
         it->second.reset(parsed->second.first);
       } else {
-        it->second = xml::parse(*m_files, path);
+        it->second = parse_part(*m_files, path);
       }
     }
     return it->second.document_element();
@@ -932,7 +933,7 @@ void Document::write_package_(std::ostream &out) const {
 
 std::pair<pugi::xml_document &, Relations &>
 Document::parse_xml_(const AbsPath &path) {
-  pugi::xml_document document = xml::parse(*m_files, path);
+  pugi::xml_document document = parse_part(*m_files, path);
   Relations relations = parse_relationships(*m_files, path);
 
   auto [it, _] = m_xml_documents_and_relations.emplace(
@@ -1154,7 +1155,7 @@ public:
       std::vector<pugi::xml_document> caches;
       for (const AbsPath &path : parse_relationship_targets(
                *files, AbsPath("/xl/workbook.xml"), "pivotCacheDefinition")) {
-        caches.push_back(xml::parse(*files, path));
+        caches.push_back(parse_part(*files, path));
       }
       for (const ElementIdentifier id : all) {
         const formula::SheetEdit rows{

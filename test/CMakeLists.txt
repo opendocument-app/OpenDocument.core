@@ -152,6 +152,7 @@ add_executable(odr_test
         "src/internal/oldms/xls_test.cpp"
 
         "src/internal/ooxml/ooxml_crypto_test.cpp"
+        "src/internal/ooxml/ooxml_namespace_test.cpp"
         "src/internal/ooxml/ooxml_presentation_slides_test.cpp"
         "src/internal/ooxml/ooxml_presentation_wordart_test.cpp"
         "src/internal/ooxml/ooxml_text_master_page_test.cpp"

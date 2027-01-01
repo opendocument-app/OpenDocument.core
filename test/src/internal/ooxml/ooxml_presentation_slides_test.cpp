@@ -192,7 +192,8 @@ TEST(OoxmlPresentationSlides, unknown_references_remain_after_removing) {
         saved_part(document, source == "ppt/_rels/viewProps.xml.rels"
                                  ? "/ppt/viewProps.xml"
                                  : "/ppt/slides/slide1.xml");
-    EXPECT_TRUE(contains(part, R"(rel:id="rId1")"));
+    EXPECT_TRUE(contains(part, "<p:ext "));
+    EXPECT_TRUE(contains(part, R"(r:id="rId1")"));
     EXPECT_FALSE(contains(part, "hlinkClick"));
     EXPECT_EQ(saved_part(document, "/" + source), relations_before);
     const Filesystem files = saved_document(document).as_filesystem();
