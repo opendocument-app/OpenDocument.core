@@ -18,9 +18,7 @@ const rangeDeletes = [
   "deleteWordBackward",
   "deleteWordForward",
   "deleteSoftLineBackward",
-  "deleteSoftLineForward",
   "deleteHardLineBackward",
-  "deleteHardLineForward",
   "deleteEntireSoftLine",
 ];
 
@@ -162,6 +160,14 @@ export class TextEditor extends Installed {
         this.removeTextAction("backward");
       } else if (event.inputType === "deleteContentForward") {
         this.removeTextAction("forward");
+      } else if (
+        event.inputType === "deleteSoftLineForward" ||
+        event.inputType === "deleteHardLineForward"
+      ) {
+        this.selectToLineEnd(event);
+        if (!window.getSelection()!.isCollapsed) {
+          this.removeTextAction("forward");
+        }
       } else if (rangeDeletes.includes(event.inputType)) {
         this.selectTarget(event);
         if (!window.getSelection()!.isCollapsed) {
@@ -206,6 +212,50 @@ export class TextEditor extends Installed {
     range.setEnd(target.endContainer, target.endOffset);
     window.getSelection()!.removeAllRanges();
     window.getSelection()!.addRange(range);
+  }
+
+  /// Selects what @p event deletes from the caret to the end of its line, or
+  /// the line break where the caret is there. Chromium states a range down into
+  /// the next line, so no more than that is taken.
+  private selectToLineEnd(event: InputEvent) {
+    const selection = window.getSelection()!;
+    const target = event.getTargetRanges()[0];
+    if (
+      selection.rangeCount !== 1 ||
+      !selection.isCollapsed ||
+      target === undefined
+    ) {
+      return;
+    }
+    const focus = () =>
+      this.lines.getPosition(selection.focusNode!, selection.focusOffset);
+    const caret = focus();
+    if (caret.line === -1) {
+      return;
+    }
+    const next = this.lines.movePosition(caret, 1);
+    const length = this.lines.getLineText(
+      this.lines.getLine(caret.line)!,
+    ).length;
+    let end = next;
+    if (caret.offset < length) {
+      end = { line: caret.line, offset: length };
+      if (event.inputType === "deleteSoftLineForward") {
+        selection.modify("extend", "forward", "lineboundary");
+        end = selection.isCollapsed ? next : focus();
+      }
+    }
+    const stated = this.lines.getPosition(
+      target.endContainer,
+      target.endOffset,
+    );
+    if (this.lines.offsetOf(stated) < this.lines.offsetOf(end)) {
+      end = stated;
+    }
+    selection.setBaseAndExtent(
+      ...this.lines.pointIn(this.lines.getLine(caret.line)!, caret.offset),
+      ...this.lines.pointIn(this.lines.getLine(end.line)!, end.offset),
+    );
   }
 
   placeCursorAt(position: LinePosition) {

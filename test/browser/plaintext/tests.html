@@ -250,7 +250,6 @@
         ["deleteWordBackward", 6, 10, "first "],
         ["deleteWordForward", 0, 5, " line"],
         ["deleteSoftLineBackward", 0, 6, "line"],
-        ["deleteHardLineForward", 5, 10, "first"],
       ].forEach(function (c) {
         var node = lineNodes()[0].firstChild;
         caretAt(0, c[0].indexOf("Backward") === -1 ? c[1] : c[2]);
@@ -264,6 +263,33 @@
         check("and removes the stated range", lineNodes()[0].textContent === c[3]);
         odr.editing.undo();
         check("and undo restores it", lineNodes()[0].textContent === "first line");
+      });
+      // Chromium states these down into the next line, and deletes to the end
+      // of this one
+      var whole = lines();
+      var joined = "first line" + lineNodes()[1].textContent;
+      [
+        ["deleteHardLineForward", 5, "first"],
+        ["deleteSoftLineForward", 5, "first"],
+        ["deleteHardLineForward", 10, joined],
+        ["deleteSoftLineForward", 10, joined],
+      ].forEach(function (c) {
+        var count = lineNodes().length;
+        caretAt(0, c[1]);
+        var target = new StaticRange({
+          startContainer: lineNodes()[0].firstChild,
+          startOffset: c[1],
+          endContainer: lineNodes()[1],
+          endOffset: lineNodes()[1].childNodes.length,
+        });
+        input(c[0], null, undefined, [target]);
+        check(
+          c[0] + " from " + c[1] + " takes no more than its line",
+          lineNodes()[0].textContent === c[2] &&
+            lineNodes().length === count - (c[1] === 10 ? 1 : 0),
+        );
+        odr.editing.undo();
+        check("and undo restores it", lines() === whole);
       });
       caretAt(0, 0);
       input("deleteWordBackward");
