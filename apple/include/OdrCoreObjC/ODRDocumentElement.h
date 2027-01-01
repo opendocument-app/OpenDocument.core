@@ -402,7 +402,7 @@ NS_SWIFT_NAME(Text)
 @property(nonatomic, readonly) ODRTextStyle *style;
 /// States the non-nil properties of `style` on the run and leaves the rest;
 /// a `backgroundColor` with alpha 0 removes a highlight, a `fontColor` with
-/// alpha 0 is automatic. `fontShadow` refuses with
+/// alpha 0 is automatic. `fontShadow` and `hidden` refuse with
 /// `ODRErrorUnsupportedOperation`.
 - (BOOL)setStyle:(ODRTextStyle *)style error:(NSError **)error;
 @end
