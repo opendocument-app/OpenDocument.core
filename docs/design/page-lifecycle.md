@@ -89,7 +89,7 @@ which makes the others, each a `Part` that reaches them through it.
 class Search extends Installed {
   private hits: Hit[] = [];
 }
-class Pointer extends Part<PdfAnnotation> {
+class Pointer extends Part<Annotations> {
   // this.context, this.api, this.owner.selection
 }
 ```
