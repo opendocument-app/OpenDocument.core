@@ -67,8 +67,14 @@ public class DecodedFile extends NativeResource {
    * @param document what {@link #findDocument()} gave, so that it is not decoded twice
    */
   public EditableContent editableContent(Document document) {
-    return EditableContent.fromNative(
-        editableContentNative(handle(), document == null ? 0 : document.handle()));
+    try {
+      return EditableContent.fromNative(
+          editableContentNative(handle(), document == null ? 0 : document.handle()));
+    } finally {
+      if (document != null) {
+        document.keepAlive();
+      }
+    }
   }
 
   public boolean isDecodable() {
