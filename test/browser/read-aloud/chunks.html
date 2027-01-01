@@ -29,7 +29,13 @@
     <script>
       check("the chunk has not loaded", document.getElementById("chunk").hasAttribute("data-odr-chunk-src"));
       host.start("start");
-      host.readAll().then(function (texts) {
+      check("there is nothing before the start yet", odr.readAloud.previous() === false);
+      new Promise(function (resolve) {
+        setTimeout(resolve, 500);
+      }).then(function () {
+        check("and asking does not stop it", odr.readAloud.current() !== null);
+        return host.readAll();
+      }).then(function (texts) {
         check(
           "reading loads a chunk before it reads it, and passes over one that does not load",
           JSON.stringify(texts) === JSON.stringify(["before", "loaded first", "loaded second", "after"]),

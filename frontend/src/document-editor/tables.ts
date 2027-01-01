@@ -15,9 +15,14 @@ interface TableSlot {
   column: number;
 }
 
+/// The `col` of each column of @p table.
+function columnsOf(table: HTMLTableElement) {
+  return table.querySelectorAll(":scope > col, :scope > colgroup > col");
+}
+
 /// The grid of @p table: for each row and column the cell there, with the
 /// row and column it starts at. Null for a table whose rows leave a hole
-/// or fill grids of different widths.
+/// or do not fill the columns the file states, which a save refuses to edit.
 export function tableGrid(table: HTMLTableElement) {
   const rows = table.rows;
   const grid = Array.from(rows, (): TableSlot[] => []);
@@ -36,7 +41,7 @@ export function tableGrid(table: HTMLTableElement) {
       column += cell.colSpan;
     }
   }
-  const width = rows.length > 0 ? grid[0].length : 0;
+  const width = columnsOf(table).length;
   for (const line of grid) {
     if (
       line.length !== width ||
@@ -45,7 +50,7 @@ export function tableGrid(table: HTMLTableElement) {
       return null;
     }
   }
-  return width > 0 ? grid : null;
+  return width > 0 && rows.length > 0 ? grid : null;
 }
 
 /// An empty cell in the style of @p like spanning @p columns, its
@@ -117,10 +122,8 @@ export function deleteCellsAt(
       removed.push(table.rows[r]);
     }
   } else {
-    const columns = table.querySelectorAll(
-      ":scope > col, :scope > colgroup > col",
-    );
-    for (let c = at; c < end && c < columns.length; ++c) {
+    const columns = columnsOf(table);
+    for (let c = at; c < end; ++c) {
       removed.push(columns[c]);
     }
     removed = removed.concat(gone);
@@ -345,11 +348,9 @@ export class Tables extends Part<TextEditor> {
         });
       }
     }
-    const columns = table.querySelectorAll(
-      ":scope > col, :scope > colgroup > col",
-    );
+    const columns = columnsOf(table);
     const definitions: Node[] = [];
-    for (let k = 0; columns.length > 0 && k < count; ++k) {
+    for (let k = 0; k < count; ++k) {
       definitions.push(columns[like].cloneNode(false));
     }
     return {

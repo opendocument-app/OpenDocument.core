@@ -85,13 +85,18 @@
         var context = create(one);
         var first = context.api;
         var refusedWith = null;
-        var second = create(two, { onEditModeChange: function (event) { refusedWith = event.code; } }).api;
+        var still = create(two, { onEditModeChange: function (event) { refusedWith = event.code; } });
+        var second = still.api;
         first.editing.enable();
         check("one edits", first.editing.isEnabled() && !second.editing.isEnabled());
         check("the other refuses, with the page's code", !second.editing.enable() && refusedWith === 7, refusedWith);
         context.parts.editing.attach(editor([], one));
         check("a log stays in its document", JSON.parse(first.generateDiff()).ops.length === 1 &&
           JSON.parse(second.generateDiff()).ops.length === 0);
+        var silent = editor([], two);
+        silent.operations = function () { return []; };
+        still.parts.editing.attach(silent);
+        check("a page that cannot be edited connects to no session", second.editing.connect() === false);
       });
     </script>
   </body>

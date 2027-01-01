@@ -14,7 +14,7 @@
          text box and a table that is all its frame holds. -->
     <div class="odr-text-flow" id="flow">
       <x-p style="display:block;" data-odr-id="2"><x-s data-odr-id="3">a</x-s><div style="position:relative;display:inline-block;width:2cm;height:1cm;" data-odr-id="4"><img style="width:100%;height:100%" alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="></div><x-s data-odr-id="5">b</x-s><wbr></x-p>
-      <table cellpadding="0" border="0" cellspacing="0" data-odr-id="6"><tr><td><x-p style="display:block;" data-odr-id="7"><x-s data-odr-id="8">cell</x-s><wbr></x-p></td></tr></table>
+      <table cellpadding="0" border="0" cellspacing="0" data-odr-id="6"><col><tr><td><x-p style="display:block;" data-odr-id="7"><x-s data-odr-id="8">cell</x-s><wbr></x-p></td></tr></table>
       <x-p style="display:block;" data-odr-id="9"><x-s data-odr-id="10">after</x-s><wbr></x-p>
     </div>
     <div class="odr-pages" id="pages">
@@ -23,7 +23,7 @@
           <x-p style="display:block;" data-odr-id="13"><x-s data-odr-id="14">box</x-s><wbr></x-p>
         </div>
         <div style="display:block;position:absolute;left:2cm;top:8cm;width:24cm;height:4cm;" data-odr-id="15">
-          <table cellpadding="0" border="0" cellspacing="0" data-odr-id="16"><tr><td><x-p style="display:block;" data-odr-id="17"><x-s data-odr-id="18">slide cell</x-s><wbr></x-p></td></tr></table>
+          <table cellpadding="0" border="0" cellspacing="0" data-odr-id="16"><col><tr><td><x-p style="display:block;" data-odr-id="17"><x-s data-odr-id="18">slide cell</x-s><wbr></x-p></td></tr></table>
         </div>
       </div>
     </div>
@@ -568,6 +568,20 @@
         odr.editing.undo();
         odr.editing.undo();
         check("and undo brings them back", cells() === 9, ops());
+
+        var col = table.querySelector("col:last-of-type");
+        var group = col.parentNode;
+        col.remove();
+        caret(table.rows[0].cells[2].querySelector("x-p"), 0);
+        refusals.length = 0;
+        check(
+          "a table whose cells do not fill the stated columns refuses, as a save does",
+          odr.editing.insertTableColumn({ after: true }) === false &&
+            odr.editing.insertTableRow({}) === false && cells() === 9 &&
+            refusals.join() === "unsupportedEdit,unsupportedEdit",
+          refusals
+        );
+        group.appendChild(col);
 
         table.rows[0].cells[1].colSpan = 3;
         table.rows[0].removeChild(table.rows[0].cells[2]);
