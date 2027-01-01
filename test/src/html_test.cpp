@@ -861,6 +861,17 @@ TEST(html, a_text_file_writes_its_lines_in_chunks) {
   EXPECT_EQ(page.find("odr-line 512"), std::string::npos);
 }
 
+TEST(html, a_text_line_of_dropped_characters_keeps_its_height) {
+  const HtmlService service =
+      html::translate(open(File::from_memory("one\n\f\nthree"),
+                           DecodeOptions::as(FileType::text_file)),
+                      HtmlConfig(), Logger::null());
+  std::ostringstream out;
+  service.write_html("text.html", out);
+  EXPECT_NE(out.str().find("<div><br/></div><div>three</div>"),
+            std::string::npos);
+}
+
 // `lazy-loading.md` decision 2: the chunks after the first are scripts of
 // their own, which the page loads, and the service serves.
 // The file changes under the service, so a render after an edit shows it.

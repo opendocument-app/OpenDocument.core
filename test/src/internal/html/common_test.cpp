@@ -37,6 +37,10 @@ constexpr const char *actual_size =
 
 } // namespace
 
+TEST(html_common, escape_text_of_dropped_characters_is_empty) {
+  EXPECT_EQ("", ihtml::escape_text("\x01"));
+}
+
 TEST(html_common, viewport_automatic_resolves_per_content) {
   const HtmlConfig config;
   EXPECT_EQ(emit_viewport(config, true), fit_width);

@@ -100,11 +100,13 @@ void write_lines(HtmlWriter &out, std::istream &in, const std::uint32_t first,
     }
     out.write_element_begin("div", line_options);
 
-    if (std::string text_line = read_line(in); text_line.empty()) {
+    // a line of control characters is empty once escaped
+    if (const std::string text_line = escape_text(read_line(in));
+        text_line.empty()) {
       out.write_element_begin(
           "br", HtmlElementOptions().set_close_type(HtmlCloseType::trailing));
     } else {
-      out.out() << escape_text(std::move(text_line));
+      out.out() << text_line;
     }
 
     out.write_element_end("div");

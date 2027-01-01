@@ -294,11 +294,10 @@ void html::write_zoom_style(HtmlWriter &out, const HtmlConfig &config,
 }
 
 std::string html::escape_text(std::string text) {
+  text = xml::escape_text(text);
   if (text.empty()) {
     return text;
   }
-
-  text = xml::escape_text(text);
 
   if (text.front() == ' ') {
     text = "&nbsp;" + text.substr(1);
