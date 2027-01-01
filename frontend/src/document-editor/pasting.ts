@@ -1,6 +1,7 @@
 // Pasting: the text of a clipboard line by line, or its HTML with its
 // formatting.
 
+import { hexOf } from "../colors.ts";
 import type {
   Alignment,
   EditRefusedReason,
@@ -22,7 +23,7 @@ import type { Picture } from "./pictures.ts";
 import type { ElementStep } from "./steps.ts";
 import { alignOf, copyKey, setParagraphStyle } from "./styles.ts";
 import type { TextKey, TextStyle } from "./styles.ts";
-import { hexOf, storable } from "./values.ts";
+import { storable } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
 

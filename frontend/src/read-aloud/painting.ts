@@ -1,5 +1,6 @@
 // Where the voice is, drawn over the page and kept in view.
 
+import { typingIn } from "../dom.ts";
 import type { Boundary } from "../odr.ts";
 import type { PartPiece, Spoken } from "./parts.ts";
 import { Part } from "../lifecycle.ts";
@@ -296,13 +297,8 @@ export class Painting extends Part<ReadAloud> {
       "keydown",
       (event) => {
         // in text being edited, a key moves the caret, not the view
-        const target = event.target as HTMLElement | null;
-        const editing =
-          target?.nodeType === Node.ELEMENT_NODE &&
-          (target.isContentEditable ||
-            /^(INPUT|TEXTAREA|SELECT)$/.test(target.nodeName));
         if (
-          !editing &&
+          !typingIn(event.target) &&
           this.context.hasKeys(event) &&
           /^(Page(Up|Down)|Home|End|Arrow(Up|Down)| )$/.test(event.key)
         ) {

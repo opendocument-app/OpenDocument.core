@@ -1,5 +1,6 @@
 // An edit, laid out from the page it reaches on.
 
+import { elementOf } from "../dom.ts";
 import type { SourceSelection } from "../odr.ts";
 import { type Item } from "./pagination.ts";
 import { Part } from "../lifecycle.ts";
@@ -80,10 +81,7 @@ export class Edits extends Part<Pagination> {
       ) {
         textOnly = false;
       }
-      const target =
-        r.target.nodeType === 1
-          ? (r.target as Element)
-          : r.target.parentElement;
+      const target = elementOf(r.target);
       if (
         target &&
         (target.closest("style") ||

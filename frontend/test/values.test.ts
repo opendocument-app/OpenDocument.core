@@ -4,18 +4,23 @@ import { test } from "node:test";
 import { dragged } from "../src/document-editor/frame-geometry.ts";
 import {
   centimetres,
-  hexOf,
   hexOver,
   luminance,
   pixels,
   storable,
 } from "../src/document-editor/values.ts";
+import { automaticOn, hexOf } from "../src/colors.ts";
 
 test("a transparent colour is none", () => {
   assert.equal(hexOf("rgb(1, 2, 255)"), "#0102ff");
   assert.equal(hexOf("rgba(1, 2, 3, 0.5)"), "#010203");
   assert.equal(hexOf("rgba(0, 0, 0, 0)"), null);
   assert.equal(hexOf("red"), null);
+});
+
+test("automatic text is white on a dark fill", () => {
+  assert.equal(automaticOn("#1f3864"), "#ffffff");
+  assert.equal(automaticOn("#ffff00"), "initial");
 });
 
 test("a translucent colour is mixed with what is under it", () => {

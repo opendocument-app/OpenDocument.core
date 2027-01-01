@@ -6,6 +6,7 @@
 // This part is the document in the page: its runs, paragraphs and pages, and
 // the ids that name them.
 
+import { elementOf } from "../dom.ts";
 import type { Boundary, SourceSelection } from "../odr.ts";
 import type { EditRefusedReason, ElementId } from "../../page-api";
 import { placeOf, pointIn } from "./caret.ts";
@@ -55,13 +56,7 @@ export function pageIdOf(page: Element) {
 /// The run @p node sits in, or null where it sits outside every run. A
 /// paragraph carries an address too, so the tag is part of the question.
 export function runOf(node: Node | null | undefined) {
-  if (node === null || node === undefined) {
-    return null;
-  }
-  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
-  return element === null
-    ? null
-    : element.closest<HTMLElement>("x-s[data-odr-id]");
+  return elementOf(node)?.closest<HTMLElement>("x-s[data-odr-id]") ?? null;
 }
 
 /// What wraps a field: its text has no address, so no edit reaches into it.
@@ -88,21 +83,11 @@ export function takesNoRoom(node: Node): boolean {
 
 /// The field @p node sits in, or null.
 export function fieldOf(node: Node | null | undefined) {
-  if (node === null || node === undefined) {
-    return null;
-  }
-  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
-  return element === null ? null : element.closest<HTMLElement>(FIELD);
+  return elementOf(node)?.closest<HTMLElement>(FIELD) ?? null;
 }
 
 export function paragraphOf(node: Node | null | undefined) {
-  if (node === null || node === undefined) {
-    return null;
-  }
-  const element = node.nodeType === 1 ? (node as Element) : node.parentElement;
-  return element === null
-    ? null
-    : element.closest<HTMLElement>("x-p[data-odr-id]");
+  return elementOf(node)?.closest<HTMLElement>("x-p[data-odr-id]") ?? null;
 }
 
 /// The runs of @p paragraph, in document order - one under a span or a link
@@ -381,11 +366,7 @@ export class Model extends Part<TextEditor> {
       return null;
     }
     const node = selection.getRangeAt(0).startContainer;
-    const element =
-      node.nodeType === 1 ? (node as Element) : node.parentElement;
-    return element === null
-      ? null
-      : element.closest<HTMLElement>("[data-odr-page]");
+    return elementOf(node)?.closest<HTMLElement>("[data-odr-page]") ?? null;
   }
 
   selectSource(range: Range) {

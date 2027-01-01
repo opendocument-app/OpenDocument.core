@@ -1,7 +1,7 @@
 // Copying the cells selected.
+import { typingIn } from "../dom.ts";
 import type { Context } from "../lifecycle.ts";
 import type { SheetCells } from "./cells.ts";
-import { typingIn } from "./keyboard.ts";
 import { clipboardText } from "./notation.ts";
 import type { CellSelection } from "./selection.ts";
 import { textOf } from "./values.ts";

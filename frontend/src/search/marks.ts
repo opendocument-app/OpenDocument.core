@@ -1,6 +1,6 @@
 // Marking a keyword in the page.
 
-import { collect, textOf } from "./blocks.ts";
+import { collect, textOf } from "../text-blocks.ts";
 import type { BlockPiece, WalkerOptions } from "../odr.ts";
 import { find, fold } from "./fold.ts";
 

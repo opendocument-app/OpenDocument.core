@@ -1,5 +1,6 @@
 // The pen and the eraser.
 
+import { samplesOf } from "../dom.ts";
 import type { AnnotationColor } from "../../page-api";
 import { touches } from "./geometry.ts";
 import { isMark } from "./history.ts";
@@ -42,17 +43,9 @@ export class Drawing extends Part<Annotations> {
     }
     const page = this.owner.pageBoxes.pageOf(this.live.stroke.page)!;
     const points = this.live.stroke.strokes[0];
-    // a synthetic event coalesces none, and is its own sample
-    let samples =
-      typeof event.getCoalescedEvents === "function"
-        ? event.getCoalescedEvents()
-        : [];
-    if (samples.length === 0) {
-      samples = [event];
-    }
     let appended = false;
     const scale = this.owner.pageBoxes.layoutScale(page);
-    for (const sample of samples) {
+    for (const sample of samplesOf(event)) {
       const p = toBox(page, sample.clientX * scale, sample.clientY * scale);
       // drop the sub-point jitter a pointer emits while nearly still
       if (

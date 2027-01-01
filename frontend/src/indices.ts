@@ -1,4 +1,4 @@
-// One or several of a list's entries, by index.
+// Entries of a list, by index.
 
 /// The indices a call names, one or a list, each once and in order.
 export function named(indices: number | number[]): number[] {

@@ -1,6 +1,7 @@
 // Where the other participants are, and telling them where this page is. See
 // `docs/design/collaborative-editing.md`.
 
+import { elementOf } from "../dom.ts";
 import type { Editor, Op, ShownSelection } from "../odr.ts";
 import type {
   EditSelection,
@@ -156,10 +157,10 @@ export class Presence extends Part<EditingMode> {
         ? box
         : shown.target;
     if (node) {
-      this.context.port.reveal(
-        node.nodeType === 1 ? (node as Element) : node.parentElement!,
-        { block: "nearest", inline: "nearest" },
-      );
+      this.context.port.reveal(elementOf(node)!, {
+        block: "nearest",
+        inline: "nearest",
+      });
     }
   }
 

@@ -1,25 +1,12 @@
 // Values as the wire spells them.
 
+import { hexOf } from "../colors.ts";
+
 /// @p text without the characters XML cannot hold.
 export function storable(text: string) {
   return text
     .replace(/[\v\f]/g, " ")
     .replace(/[\0-\x08\x0e-\x1f\u{d800}-\u{dfff}\u{fffe}\u{ffff}]/gu, "");
-}
-
-/// `#rrggbb` for a computed `rgb(…)`, null for a transparent one.
-export function hexOf(computed: string) {
-  const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(
-    computed,
-  );
-  if (match === null || (match[4] !== undefined && Number(match[4]) === 0)) {
-    return null;
-  }
-  let hex = "#";
-  for (let i = 1; i <= 3; ++i) {
-    hex += `0${Number(match[i]).toString(16)}`.slice(-2);
-  }
-  return hex;
 }
 
 /// `#rrggbb` for what a computed fill shows over @p under, null for a

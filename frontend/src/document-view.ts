@@ -1,5 +1,6 @@
 // Maps temporary page fragments to the document editor's authoritative DOM.
 
+import { elementOf } from "./dom.ts";
 import {
   type Affinity,
   type Boundary,
@@ -166,8 +167,7 @@ class SourceView extends Installed {
     if (!node) {
       return null;
     }
-    const element =
-      node.nodeType === 1 ? (node as Element) : node.parentElement;
+    const element = elementOf(node);
     if (this.source.contains(node)) {
       const addressed = element?.closest("x-s[data-odr-id], x-p[data-odr-id]");
       const owner = addressed ?? element?.closest("x-p");
@@ -488,8 +488,7 @@ class SourceView extends Installed {
     }
     const s = this.context.selection();
     const node = s?.anchorNode;
-    const element =
-      node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
+    const element = elementOf(node);
     let run = element?.closest("x-s[data-odr-source-id]");
     let record = run && this.mappings.get(run);
     if (!run || !record) {

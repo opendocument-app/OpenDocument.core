@@ -6,6 +6,7 @@
 //   whose lines the eraser takes; null where the page keeps the press
 // - `insert(layer, stroke)` and `erase(frames)`: one undo step each
 
+import { samplesOf } from "../dom.ts";
 import type { Stroke } from "../odr.ts";
 import type { DrawingTool, PenStyle } from "../../page-api";
 import {
@@ -53,11 +54,7 @@ function eraseTo(pass: EraserPass, event: PointerEvent) {
 }
 
 function drawTo(line: PenDrawing, event: PointerEvent) {
-  const samples =
-    typeof event.getCoalescedEvents === "function"
-      ? event.getCoalescedEvents()
-      : [];
-  (samples.length === 0 ? [event] : samples).forEach((sample) => {
+  samplesOf(event).forEach((sample) => {
     const point = layerPoint(line.layer, sample);
     const last = line.points.slice(-2);
     // a pointer jitters while nearly still

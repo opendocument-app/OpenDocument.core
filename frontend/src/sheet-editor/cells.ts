@@ -1,11 +1,11 @@
 // Writing a value or a formula into a cell, and the locks that refuse one.
 
+import { setOrRemove } from "../dom.ts";
 import type { EditRefusedReason } from "../../page-api";
 import type { CellValue, MadeCells, Op, SelectedCell } from "../odr.ts";
 import type { EditedSheet } from "./edited-sheet.ts";
 import type { Formulas } from "./formulas.ts";
 import type { SheetLog, Step } from "./log.ts";
-import { setAttribute } from "./styles.ts";
 import { formulaOf, fromValue, same } from "./values.ts";
 import type { CellFormula, WrittenValue } from "./values.ts";
 
@@ -127,8 +127,8 @@ export class Cells {
       if (!this.sheet.api.showValue(column, row, show)) {
         return false;
       }
-      setAttribute(cell, "data-odr-formula", state.formula);
-      setAttribute(cell, "data-odr-reads", state.reads);
+      setOrRemove(cell, "data-odr-formula", state.formula);
+      setOrRemove(cell, "data-odr-reads", state.reads);
       if (result === undefined) {
         computed.delete(cell);
       } else {

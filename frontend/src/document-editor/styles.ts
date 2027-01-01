@@ -1,10 +1,11 @@
 // The style of a run and of a paragraph: what it shows, and stating it.
 
+import { automaticOn, hexOf } from "../colors.ts";
 import { firstFamily } from "../fonts/font-family.ts";
 import type { Alignment, FormatStyle, SelectionStyle } from "../../page-api";
 import { idOf, indentOf } from "./model.ts";
 import type { Step } from "./steps.ts";
-import { centimetres, hexOf, pixels } from "./values.ts";
+import { centimetres, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
 import type { TextEditor } from "./text-editor.ts";
 
@@ -269,11 +270,7 @@ export class Styles extends Part<TextEditor> {
         css.removeProperty("--odr-auto-color");
       } else {
         css.backgroundColor = style.highlight;
-        const rgb = parseInt(style.highlight.slice(1), 16);
-        const dark =
-          299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255) <
-          128000;
-        css.setProperty("--odr-auto-color", dark ? "#ffffff" : "initial");
+        css.setProperty("--odr-auto-color", automaticOn(style.highlight));
       }
     }
     if (style.size !== undefined) {

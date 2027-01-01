@@ -1,5 +1,6 @@
 // The HTML of a clipboard, read as paragraphs and tables.
 
+import { hexOf } from "../colors.ts";
 import { firstFamily } from "../fonts/font-family.ts";
 import type { Alignment } from "../../page-api";
 import { imageSize } from "./image-size.ts";
@@ -8,7 +9,7 @@ import { isOrdered } from "./numbering.ts";
 import { IMAGE_DATA_LIMIT, IMAGE_TYPES } from "./pictures.ts";
 import type { Picture } from "./pictures.ts";
 import type { TextStyle } from "./styles.ts";
-import { centimetres, hexOf, hexOver, luminance, storable } from "./values.ts";
+import { centimetres, hexOver, luminance, storable } from "./values.ts";
 
 export type PastedInline =
   | { kind: "text"; text: string; style: TextStyle }

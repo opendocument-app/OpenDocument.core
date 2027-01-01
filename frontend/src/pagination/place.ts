@@ -1,6 +1,7 @@
 // Points of the source on the pages, and the scroll position held over a
 // layout.
 
+import { caretAt } from "../dom.ts";
 import type { ViewportRect } from "../../page-api";
 import { type Boundary, type SourcePoint } from "../odr.ts";
 import { type Item } from "./pagination.ts";
@@ -29,16 +30,8 @@ export class Place extends Part<Pagination> {
     if (anchored) {
       const x = port.left + port.width / 2;
       const y = port.top + Math.min(80, port.height / 4);
-      const caret = document.caretPositionFromPoint
-        ? document.caretPositionFromPoint(x, y)
-        : null;
-      const r =
-        !caret && document.caretRangeFromPoint
-          ? document.caretRangeFromPoint(x, y)
-          : null;
-      const node = caret ? caret.offsetNode : r?.startContainer;
-      const offset = caret ? caret.offset : r?.startOffset;
-      point = node ? this.owner.view.sourcePoint(node, offset!) : null;
+      const caret = caretAt(x, y);
+      point = caret && this.owner.view.sourcePoint(...caret);
     }
     const top = (): number | null => {
       const at = point && this.projectedPoint(point);

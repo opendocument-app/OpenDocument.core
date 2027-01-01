@@ -1,6 +1,8 @@
 // How a cell looks: reading its style, painting one, and the fill the dark
 // theme shows for it.
 
+import { automaticOn, hexOf } from "../colors.ts";
+import { setOrRemove } from "../dom.ts";
 import type { FormatStyle } from "../../page-api";
 
 export type SheetToggle = "bold" | "italic" | "underline" | "strikethrough";
@@ -21,18 +23,6 @@ export interface StyledNode {
 
 type Triple = [number, number, number];
 
-export function setAttribute(
-  cell: Element,
-  name: string,
-  value: string | null,
-) {
-  if (value === null) {
-    cell.removeAttribute(name);
-  } else {
-    cell.setAttribute(name, value);
-  }
-}
-
 export const TOGGLES: string[] = [
   "bold",
   "italic",
@@ -45,21 +35,6 @@ export const KEYS = TOGGLES.concat([
   "fill",
   "align",
 ]) as (keyof CellStyle)[];
-
-/// `#rrggbb` for a computed `rgb(…)`, null for a transparent one.
-function hexOf(computed: string) {
-  const match = /^rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)$/.exec(
-    computed,
-  );
-  if (match === null || (match[4] !== undefined && Number(match[4]) === 0)) {
-    return null;
-  }
-  let hex = "#";
-  for (let i = 1; i <= 3; ++i) {
-    hex += `0${Number(match[i]).toString(16)}`.slice(-2);
-  }
-  return hex;
-}
 
 // `html::dark_fill`: the lightness mirrored in oklab into the band from
 // the dark page to the lightest ground its text reads on, the hue kept.
@@ -243,11 +218,7 @@ export function snapshot(cell: HTMLElement): StyledNode[] {
 
 export function restore(shot: StyledNode[]) {
   for (const one of shot) {
-    if (one.style === null) {
-      one.node.removeAttribute("style");
-    } else {
-      one.node.setAttribute("style", one.style);
-    }
+    setOrRemove(one.node, "style", one.style);
   }
 }
 
@@ -312,11 +283,7 @@ export function paintCell(
     if (style.fill === null) {
       cell.style.setProperty("--odr-auto-color", "inherit");
     } else {
-      const rgb = parseInt(style.fill.slice(1), 16);
-      const dark =
-        299 * (rgb >> 16) + 587 * ((rgb >> 8) & 255) + 114 * (rgb & 255) <
-        128000;
-      cell.style.setProperty("--odr-auto-color", dark ? "#ffffff" : "initial");
+      cell.style.setProperty("--odr-auto-color", automaticOn(style.fill));
     }
     cell.style.setProperty("--odr-fill", fill);
     cell.style.setProperty(

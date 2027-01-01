@@ -6,7 +6,7 @@ import {
   changes,
   takesLast,
 } from "../src/pdf-annotation/arrangement.ts";
-import { named } from "../src/several.ts";
+import { named } from "../src/indices.ts";
 import type { Entry, PageChange } from "../src/pdf-annotation/types.ts";
 
 function ops(...list: PageChange[]): Entry[] {

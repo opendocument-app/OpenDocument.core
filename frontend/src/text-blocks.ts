@@ -1,7 +1,7 @@
 // The text of the page as the boxes it flows in, which search matches within
 // and read-aloud reads one at a time.
 
-import type { Block, WalkerOptions } from "../odr.ts";
+import type { Block, WalkerOptions } from "./odr.ts";
 
 const inlineTags: Record<string, boolean> = {
   A: true,
@@ -121,6 +121,17 @@ export function textOf(node: Node, options?: WalkerOptions | null): string {
     : options!.atom!(node as Element)!;
 }
 
+/// Adds the @p text @p node stands for to the end of @p block.
+export function append<T>(
+  block: { text: string; pieces: { node: T; begin: number; end: number }[] },
+  node: T,
+  text: string,
+) {
+  const begin = block.text.length;
+  block.pieces.push({ node, begin, end: begin + text.length });
+  block.text += text;
+}
+
 /// Every block under @p root: its text, and the piece of it each node the
 /// walker visits contributed, `[begin, end)`. A pdf writes a word per span
 /// and a slide a run per span, so a block of several pieces is the
@@ -137,13 +148,7 @@ export function collect(root: Node, options?: WalkerOptions | null) {
       block = owner;
       result.push(open);
     }
-    const text = textOf(node, options);
-    open.pieces.push({
-      node,
-      begin: open.text.length,
-      end: open.text.length + text.length,
-    });
-    open.text += text;
+    append(open, node, textOf(node, options));
   }
   return result;
 }

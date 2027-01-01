@@ -1,6 +1,7 @@
 // The frames of a page: their boxes, the handles on the selected one, and the
 // marks of the active and the empty ones.
 
+import { caretAt, elementOf } from "../dom.ts";
 import { pictureOf } from "./caret.ts";
 import { dragged } from "./frame-geometry.ts";
 import { idOf } from "./model.ts";
@@ -264,12 +265,9 @@ export class Frames extends Part<TextEditor> {
       if (ended.type === "pointerup" && kind === "move") {
         this.state.handles!.parentNode!.removeChild(this.state.handles!);
         this.state.handles = null;
-        const at = document.caretRangeFromPoint
-          ? document.caretRangeFromPoint(ended.clientX, ended.clientY)
-          : null;
+        const at = caretAt(ended.clientX, ended.clientY);
         if (at !== null) {
-          window.getSelection()!.removeAllRanges();
-          window.getSelection()!.addRange(at);
+          window.getSelection()!.collapse(...at);
         }
       }
     };
@@ -314,8 +312,7 @@ export class Frames extends Part<TextEditor> {
       this.activePage = page;
     }
     const node = page === null ? null : window.getSelection()!.anchorNode;
-    const element =
-      node && (node.nodeType === 1 ? (node as Element) : node.parentElement);
+    const element = elementOf(node);
     const frame = element
       ? element.closest<HTMLElement>(".odr-text-frame")
       : null;

@@ -10,7 +10,7 @@ import type {
   RemoveSlideRequest,
 } from "../../page-api";
 import type { Box } from "./frames.ts";
-import { moved, named } from "../several.ts";
+import { moved, named } from "../indices.ts";
 import { pageIdOf } from "./model.ts";
 import { leaving } from "./removed.ts";
 import type { Step } from "./steps.ts";
