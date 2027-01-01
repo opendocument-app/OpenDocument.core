@@ -389,7 +389,7 @@ void CffFont::parse_top_dict(const Range top_dict) {
           encoding > 1) {
         parse_encoding(encoding);
       }
-    } catch (const std::exception &) {
+    } catch (const std::exception &) { // NOLINT(bugprone-empty-catch)
     }
   }
 }
