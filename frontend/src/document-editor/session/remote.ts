@@ -237,6 +237,24 @@ export class Remote extends Part<DocumentEditor> {
     return page;
   }
 
+  /// Runs @p move, and puts the selection back into the text it was in: a
+  /// browser drops it from a node that moves.
+  private keepingSelection(move: () => void) {
+    const selection = this.context.selection();
+    const anchor = selection?.anchorNode;
+    const focus = selection?.focusNode;
+    const anchorOffset = selection?.anchorOffset;
+    const focusOffset = selection?.focusOffset;
+    move();
+    if (
+      anchor?.isConnected &&
+      focus?.isConnected &&
+      (selection!.anchorNode !== anchor || selection!.focusNode !== focus)
+    ) {
+      selection!.setBaseAndExtent(anchor, anchorOffset!, focus, focusOffset!);
+    }
+  }
+
   /// Applies another participant's transaction to the page, whole or not at
   /// all. The page's own undo history ends there.
   readonly applyRemote = (ops: Op[]): boolean => {
@@ -250,7 +268,7 @@ export class Remote extends Part<DocumentEditor> {
           this.owner.sending.follow(op);
           const step = this.remoteStep(op);
           if (step !== null) {
-            step.apply();
+            this.keepingSelection(step.apply.bind(step));
             applied.push(step);
           }
         }

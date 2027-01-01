@@ -232,12 +232,17 @@
           check("a removal is shown", texts() === "helloXYworld!|", texts());
           odr.editing.receive({ type: "transaction", revision: 19, ops: [{ op: "restoreElement", id: "9:1" }] });
           check("and its restore", texts() === "helloXYworld!|new", texts());
+          select(run("9:1").firstChild, 2);
           odr.editing.receive({
             type: "transaction",
             revision: 20,
             ops: [{ op: "mergeParagraph", paragraph: 10, next: "9:2" }],
           });
           check("a merge is shown", texts() === "helloXYworld!new", texts());
+          check(
+            "with the caret in the text it moved",
+            window.getSelection().anchorNode === run("9:1").firstChild && window.getSelection().anchorOffset === 2
+          );
           odr.editing.receive({
             type: "transaction",
             revision: 21,
@@ -246,7 +251,8 @@
           check(
             "and a split into the paragraph it took brings that one back",
             texts() === "helloXYworld!|new" &&
-              document.querySelectorAll('x-p[data-odr-id="9:2"]').length === 1,
+              document.querySelectorAll('x-p[data-odr-id="9:2"]').length === 1 &&
+              window.getSelection().anchorNode === run("9:1").firstChild,
             texts()
           );
           odr.editing.receive({

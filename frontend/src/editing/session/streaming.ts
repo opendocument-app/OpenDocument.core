@@ -22,6 +22,9 @@ interface Rebased {
 }
 
 export class Streaming extends Part<Editing> {
+  // what the host pushed since a composition stands in the way, in its order
+  private waiting: SessionMessage[] = [];
+
   private get outbox() {
     return this.owner.outbox;
   }
@@ -162,6 +165,7 @@ export class Streaming extends Part<Editing> {
   readonly disconnect = () => {
     if (this.outbox.session !== null) {
       this.outbox.session = null;
+      this.waiting = [];
       this.owner.presence.clearPeers();
       this.editor?.disconnect?.();
     }
@@ -302,6 +306,40 @@ export class Streaming extends Part<Editing> {
     ) {
       return false;
     }
+    if (this.awaits(message)) {
+      this.waiting.push(message);
+      return true;
+    }
+    return this.take(message);
+  };
+
+  /// Whether @p message has to wait for the end of a composition.
+  private awaits(message: SessionMessage) {
+    return (
+      /^(ack|refuse|transaction)$/.test(message.type) &&
+      (this.waiting.length > 0 ||
+        (message.type === "transaction" &&
+          (this.editor?.awaitsComposition?.(message.ops, this.takeWaiting) ??
+            false)))
+    );
+  }
+
+  private readonly takeWaiting = () => {
+    const waiting = this.waiting;
+    this.waiting = [];
+    for (const message of waiting) {
+      if (this.outbox.session === null) {
+        return;
+      }
+      if (this.awaits(message)) {
+        this.waiting.push(message);
+      } else if (!this.take(message) && this.outbox.session !== null) {
+        this.fail("unnameableEdit");
+      }
+    }
+  };
+
+  private take(message: SessionMessage) {
     switch (message.type) {
       case "ack":
         return this.takeAck(message);
@@ -314,5 +352,5 @@ export class Streaming extends Part<Editing> {
       default:
         return false;
     }
-  };
+  }
 }

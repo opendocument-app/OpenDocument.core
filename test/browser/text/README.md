@@ -106,7 +106,8 @@ An uncancelable `beforeinput` stands for Chrome before 76 there and in
 `tests.html`: the check writes what the browser would, before the `input`.
 `check-composition.cjs` composes at a caret with a mark set, and wherever a
 caret can stand outside a run, plain and in `paginated-composition.html`; what
-it composed is then replayed on a fresh page.
+it composed is then replayed on a fresh page. It also has another participant
+split the paragraph being composed in, which waits for the composition.
 `check-loading.cjs` uses a page before its last script is there.
 
 `fonts.html` checks missing-font discovery for quoted family names and names

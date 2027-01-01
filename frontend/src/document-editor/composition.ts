@@ -31,7 +31,7 @@ import type { Place, RunPlace, Span } from "./model.ts";
 import type { StepSelection } from "./step-selection.ts";
 import type { NodePlace } from "./steps.ts";
 import type { TextStyle } from "./styles.ts";
-import { Part } from "../lifecycle.ts";
+import { Part, type Stop } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
 /// A run the browser may write into, with where it sat and what it held.
@@ -62,6 +62,17 @@ interface Held {
   style: string | null;
 }
 
+// another's edit waits no longer than this after the last key: an Android
+// keyboard may hold a composition open for good
+const PATIENCE = 5000;
+
+/// Whether @p op leaves every run where it is.
+function keepsRuns(op: Op) {
+  return /^(insert(Text|Run|LineBreak|Paragraph)|set(Text|Paragraph)Style)$/.test(
+    op.op,
+  );
+}
+
 export class Composition extends Part<DocumentEditor> {
   private get edits() {
     return this.owner.edits;
@@ -78,6 +89,10 @@ export class Composition extends Part<DocumentEditor> {
   // between its start and its end the caret is the browser's: WebKit gives a
   // composition up where a script moves it
   private composing = false;
+
+  // what waits for the end of the composition, and since when it may not
+  private waiting: (() => void) | null = null;
+  private patience: Stop | null = null;
 
   // where WebKit took composed text away to put the final text in
   private committing: Commit | null = null;
@@ -688,6 +703,9 @@ export class Composition extends Part<DocumentEditor> {
   };
 
   readonly onInput = (event: Event) => {
+    if (this.waiting !== null) {
+      this.waitOn();
+    }
     if (this.api.editing.isEnabled()) {
       const view = this.model.viewAdapter();
       // the view may have lost the run, and the final text is to come
@@ -711,6 +729,12 @@ export class Composition extends Part<DocumentEditor> {
   // for a browser that writes a composition without an `input` for it
   readonly onCompositionEnd = () => {
     this.composing = false;
+    if (this.waiting !== null) {
+      this.patience?.();
+      // WebKit writes the final text after it
+      this.context.timeout(this.waiting, 0);
+      this.waiting = null;
+    }
     this.release();
     if (this.api.editing.isEnabled()) {
       const view = this.model.viewAdapter();
@@ -729,6 +753,49 @@ export class Composition extends Part<DocumentEditor> {
       this.markComposed();
     }
     this.committing = null;
+  };
+
+  /// Whether @p ops would take the run being composed in elsewhere. If so
+  /// @p then runs once the composition ended.
+  readonly awaited = (ops: Op[], then: () => void) => {
+    const run = runOf(this.caretPoint()?.startContainer);
+    // a view composes in a copy, which `finishComposition` ends
+    if (!this.composing || this.model.viewAdapter() || run === null) {
+      return false;
+    }
+    const moves = ops.some(
+      (op) =>
+        !keepsRuns(op) &&
+        [op.id, op.paragraph, op.next].some(
+          (id) =>
+            id !== undefined &&
+            this.context.find(`[data-odr-id="${String(id)}"]`)?.contains(run),
+        ),
+    );
+    if (moves) {
+      this.waiting = then;
+      this.waitOn();
+    }
+    return moves;
+  };
+
+  private waitOn() {
+    this.patience?.();
+    this.patience = this.context.timeout(this.endComposition, PATIENCE);
+  }
+
+  /// Ends the composition with what it wrote so far. Browsers do so as the
+  /// focus goes, not as a script moves the caret.
+  private readonly endComposition = () => {
+    const at = this.owner.caret.spanOf({});
+    this.model.root.blur();
+    if (this.composing) {
+      this.onCompositionEnd();
+    }
+    this.model.root.focus({ preventScroll: true });
+    if (at !== null) {
+      this.edits.restore(at.start);
+    }
   };
 
   /// Puts the mark that waited for the composed text on it, as one undo with
