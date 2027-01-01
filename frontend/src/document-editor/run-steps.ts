@@ -22,7 +22,12 @@ function joinText(run: HTMLElement) {
   run.textContent = "";
   run.appendChild(node);
   if (anchor[0] === node || focus[0] === node) {
+    const focused = document.activeElement as HTMLElement | null;
     selection.setBaseAndExtent(anchor[0]!, anchor[1], focus[0]!, focus[1]);
+    // Chrome focuses what the selection is in
+    if (focused !== document.activeElement) {
+      focused?.focus({ preventScroll: true });
+    }
   }
   return node;
 }

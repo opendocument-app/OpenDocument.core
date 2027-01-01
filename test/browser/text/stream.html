@@ -407,6 +407,21 @@
               bridged
             );
             odr.editing.disconnect();
+
+            odr.editing.committed();
+            odr.editing.connect({ client: 5, revision: 0 });
+            odr.search("ello");
+            select(run(11).querySelector("mark").firstChild, 1);
+            const button = document.getElementById("out").appendChild(document.createElement("button"));
+            button.focus();
+            odr.editing.receive({ type: "transaction", revision: 1, ops: [{ op: "insertText", id: 11, offset: 0, text: "_" }] });
+            check(
+              "an edit of text a search marked leaves the focus where it is",
+              run(11).querySelector("mark") === null && document.activeElement === button,
+              document.activeElement.nodeName
+            );
+            button.remove();
+            odr.editing.disconnect();
           });
         });
     </script>
