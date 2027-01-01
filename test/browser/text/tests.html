@@ -1391,6 +1391,48 @@
       );
       check("and redo writes it again", odr.editing.redo() && run(31).textContent === "thirdxy");
 
+      // Chrome before 76 lets no key be cancelled: it writes the edit itself,
+      // and the editor takes that back to do its own
+      function overwrite(type, write) {
+        document.body.dispatchEvent(
+          new InputEvent("beforeinput", { inputType: type, bubbles: true, cancelable: false })
+        );
+        write();
+        document.body.dispatchEvent(new InputEvent("input", { inputType: type, bubbles: true }));
+      }
+      function opNames() {
+        return ops().map(function (op) { return op.op; }).join();
+      }
+      reset();
+      note("keys the browser lets nobody cancel");
+      select(run(11).firstChild, 5);
+      overwrite("insertParagraph", function () {
+        var head = paragraph(10).cloneNode(false);
+        var start = run(11).cloneNode(false);
+        start.textContent = "first";
+        head.appendChild(start);
+        run(11).firstChild.data = " run ";
+        paragraph(10).parentNode.insertBefore(head, paragraph(10));
+        select(run(13).firstChild, 0);
+      });
+      check("Enter splits the paragraph once", texts() === "first| run a link and a tail|bold|third|", texts());
+      check("with the operations of a split", opNames() === "deleteText,insertRun,splitParagraph", ops());
+      check("undo takes it back in one", odr.editing.undo() && texts() === "first run a link and a tail|bold|third|", texts());
+
+      reset();
+      select(run(31).firstChild, 0);
+      overwrite("deleteContentBackward", function () {
+        var moved = document.createElement("span");
+        moved.style.fontSize = "1em";
+        moved.textContent = "third";
+        run(21).appendChild(moved);
+        run(21).setAttribute("style", "color: red");
+        paragraph(30).remove();
+      });
+      check("Backspace at the start joins the paragraphs", texts() === "first run a link and a tail|boldthird|", texts());
+      check("with one operation", opNames() === "mergeParagraph", ops());
+      check("and nothing of the browser's", flow.querySelector("span") === null && !run(21).hasAttribute("style"), flow.innerHTML);
+
       // a browser that ends a composition without an `input` for what it wrote
       reset();
       select(run(11).firstChild, 5);
@@ -2212,6 +2254,19 @@
         document.body.getAttribute("contenteditable") === null
       );
       check("and nothing reported an error", errors.length === 0);
+
+      // the browser may write nothing, and what follows is not its edit
+      reset();
+      note("a key the browser writes nothing for");
+      select(run(31).firstChild, 2);
+      document.body.dispatchEvent(
+        new InputEvent("beforeinput", { inputType: "deleteContentForward", bubbles: true, cancelable: false })
+      );
+      setTimeout(function () {
+        input("insertText", "!");
+        document.body.dispatchEvent(new InputEvent("input", { inputType: "insertText", bubbles: true }));
+        check("the next one is kept", run(31).textContent === "th!ird", run(31).textContent);
+      }, 20);
     </script>
   </body>
 </html>

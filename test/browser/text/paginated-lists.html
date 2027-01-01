@@ -130,6 +130,25 @@
           check("an undo with pages", odr.editing.undo() === true && text(11) === "intro!", text(11));
           var at = odrFrontend.home.parts.documentView.capture();
           check("puts the caret back there", at !== null && at.anchor.element === source.querySelector('[data-odr-id="11"]') && at.anchor.offset === 6, at && at.anchor.offset);
+
+          note("an Enter the browser lets nobody cancel");
+          while (odr.editing.undo()) {}
+          caret(31, 1);
+          function dispatch(type) {
+            document.body.dispatchEvent(new InputEvent(type, { inputType: "insertParagraph", bubbles: true }));
+          }
+          dispatch("beforeinput");
+          var shown = document.querySelector('.odr-pagination-body [data-odr-source-id="31"]').closest("x-p");
+          shown.parentNode.insertBefore(shown.cloneNode(true), shown);
+          dispatch("input");
+          check("is one operation", ops().length === 1 && ops()[0].op === "splitParagraph", ops());
+          input("insertText", "n");
+          return wait(200);
+        })
+        .then(function () {
+          check("and opens one item", marks() === "1.a 2.b 3.n 4.c 1.x 2.y", marks());
+          var pages = document.querySelector(".odr-pagination-body").querySelectorAll("x-p").length;
+          check("which the page shows once", pages === source.querySelectorAll("x-p").length, pages);
         });
     </script>
   </body>

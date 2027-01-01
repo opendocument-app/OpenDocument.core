@@ -27,7 +27,7 @@ frames and comments are in [object editing](object-editing.md).
 | `list-changes`, `list-gestures` | the steps on lists; making one and moving in one |
 | `removed` | what the page took away, which a restore puts back |
 | `edits`, `deleting` | a range replaced, a split, an object at the caret; what a delete key takes |
-| `input`, `composition`, `keys` | typing; what the browser writes itself; Escape and Tab |
+| `input`, `composition`, `browser-edit`, `keys` | typing; what the browser writes itself; what it writes and we take back; Escape and Tab |
 | `pasting`, `clipboard-html`, `image-size` | a paste; reading the HTML of a clipboard, and how large a picture in it is |
 | `format`, `marks` | the style of the selection; marks on a range, and the one that waits at the caret |
 | `table-gestures`, `gestures` | inserting and removing tables, rows and columns; what such gestures share |
@@ -60,6 +60,11 @@ last in the paragraph, or between two objects by a `splitParagraph` there, an
 `insertRun` and a `mergeParagraph`. What stands beside that run is read-only
 and a link around it loses its `href` while composing, because at an edge the
 browser writes beside the run.
+
+Chrome before 76 lets no key be cancelled. Text it writes inside a run is read
+back as composed text is. A paragraph it splits or joins names no operation, so
+Enter and the delete keys are taken back at the `input`, and the editor does
+them itself.
 
 ### 2. Every edit is one of three shapes
 
