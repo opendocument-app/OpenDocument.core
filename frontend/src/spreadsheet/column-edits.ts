@@ -1,5 +1,7 @@
 // Columns put into a sheet and taken out of it.
 import type { ColumnSlice } from "../odr.ts";
+import type { SheetBounds } from "./bounds.ts";
+import { rowOf } from "./cells.ts";
 import type { SheetCells } from "./cells.ts";
 import type { SheetGrid } from "./grid.ts";
 import type { SheetMarkup } from "./markup.ts";
@@ -12,6 +14,7 @@ import type { SheetSorting } from "./sorting.ts";
 export class ColumnEdits {
   private readonly markup: SheetMarkup;
   private readonly cells: SheetCells;
+  private readonly bounds: SheetBounds;
   private readonly raised: RaisedCell;
   private readonly grid: SheetGrid;
   private readonly selection: CellSelection;
@@ -20,6 +23,7 @@ export class ColumnEdits {
   constructor(
     markup: SheetMarkup,
     cells: SheetCells,
+    bounds: SheetBounds,
     raised: RaisedCell,
     grid: SheetGrid,
     selection: CellSelection,
@@ -27,6 +31,7 @@ export class ColumnEdits {
   ) {
     this.markup = markup;
     this.cells = cells;
+    this.bounds = bounds;
     this.raised = raised;
     this.grid = grid;
     this.selection = selection;
@@ -90,6 +95,7 @@ export class ColumnEdits {
       }
       return next;
     });
+    this.cells.resize("column", slice.merges, 1);
     slice.headers.forEach((header) => {
       this.markup.headerRow.insertBefore(header, nextHeader);
     });
@@ -103,20 +109,28 @@ export class ColumnEdits {
 
   // @p count empty columns from @p column on, the columns right of it moved
   // on. A new column is as wide as Excel's default one, because every table
-  // of the sheet has to state it, and its cells have no style. Null where the
-  // edge would cut a merge, or lies past the rendered columns.
+  // of the sheet has to state it, and its cells have no style. A merged cell
+  // around the edge grows over them. Null past the rendered columns, or where
+  // a merged cell would leave the grid.
   insertColumns(
     column: number,
     count: number,
     width?: string,
   ): ColumnSlice | null {
+    const over = this.cells.mergesOver("column", column);
     if (
       column > this.markup.lastColumn() + 1 ||
-      this.cells.colspanReaches(column)
+      over.some((merge) => !this.bounds.holdsColumns(merge.end + count))
     ) {
       return null;
     }
-    const slice: ColumnSlice = { widths: [], headers: [], cells: [] };
+    const slice: ColumnSlice = {
+      widths: [],
+      headers: [],
+      cells: [],
+      merges: over.map((merge) => ({ cell: merge.cell, by: count })),
+    };
+    const merged = new Set(over.map((merge) => merge.cell));
     for (let i = 0; i < count; ++i) {
       slice.widths.push(width ?? "64px");
       const header = document.createElement("th");
@@ -129,7 +143,9 @@ export class ColumnEdits {
     const rows = this.markup.bodyRows();
     for (const row of rows) {
       const tds: HTMLTableCellElement[] = [];
-      for (let j = 0; j < count; ++j) {
+      const before =
+        merged.size === 0 ? null : this.cells.rowCells(rowOf(row))[column - 1];
+      for (let j = 0; j < (merged.has(before!) ? 0 : count); ++j) {
         const td = document.createElement("td");
         td.style.cssText = "max-width:0;white-space:nowrap";
         tds.push(td);
@@ -142,18 +158,17 @@ export class ColumnEdits {
 
   // Takes the columns from @p column on away, @p count of them at most, and
   // moves the columns right of them back. What was taken, for
-  // `restoreColumns`; null where an edge would cut a merge.
+  // `restoreColumns`; null where that takes the start of a merged cell and not
+  // all of it.
   deleteColumns(column: number, count: number): ColumnSlice | null {
-    if (
-      this.cells.colspanReaches(column) ||
-      this.cells.colspanReaches(column + count)
-    ) {
+    const merges = this.cells.mergesLosing("column", column, count);
+    if (merges === null) {
       return null;
     }
     this.raised.lower();
     const end = Math.min(column + count, this.markup.lastColumn() + 1);
     const headers = this.markup.columnHeaders();
-    const slice: ColumnSlice = { widths: [], headers: [], cells: [] };
+    const slice: ColumnSlice = { widths: [], headers: [], cells: [], merges };
     const headCols = this.markup.head.querySelectorAll("col");
     for (let at = column; at < end; ++at) {
       let width = getComputedStyle(headCols[at + 1]).width;
@@ -194,6 +209,7 @@ export class ColumnEdits {
       }
       slice.cells.push({ tr, tds });
     }
+    this.cells.resize("column", merges, -1);
     slice.headers.forEach((node) => {
       node.remove();
     });

@@ -201,8 +201,9 @@ LibreOffice applies a row's `table:default-cell-style-name` to every row.
 A reference moves with its cell, absolute ones too; one entirely inside
 removed cells becomes `#REF!`. Tables, conditional formats, validations,
 page breaks, chart ranges, pivot sources, sparklines and ods conditions move
-as well. An edit refuses before writing anything where it would cut a merge,
-an array formula or a pivot table, push a cell off the grid, remove a table's
+as well. A merged cell grows with an insert inside it and shrinks with a delete.
+An edit refuses before writing anything where it would take the start of a
+merged cell and not all of it, cut an array formula or a pivot table, push a cell off the grid, remove a table's
 header or totals row, or meet a formula that does not parse. A structural op
 splits the log, so no op coalesces across it.
 

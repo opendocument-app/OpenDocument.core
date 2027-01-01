@@ -1,5 +1,5 @@
 // Rows put into a sheet and taken out of it.
-import type { RowRun, TakenRows } from "../odr.ts";
+import type { Resized, RowRun, TakenRows } from "../odr.ts";
 import type { SheetBounds } from "./bounds.ts";
 import { rowOf } from "./cells.ts";
 import type { RowEntry, SheetCells } from "./cells.ts";
@@ -45,10 +45,33 @@ export class RowEdits {
     this.cells.invalidate();
   }
 
-  private changed() {
+  /// @p runs went in or out.
+  private changed(runs: TakenRows[]) {
     this.cells.invalidate();
+    runs.forEach((run) => {
+      run.merges.forEach((merge) => {
+        this.fitText(merge.cell);
+      });
+    });
     this.grid.refresh();
     this.selection.rowsChanged();
+  }
+
+  // Lets the text of a merged cell be as high as its rows state, which the
+  // renderer limits it to.
+  private fitText(cell: HTMLTableCellElement) {
+    const name = "--odr-text-max-height";
+    if (getComputedStyle(cell).getPropertyValue(name) === "") {
+      return;
+    }
+    const shown = this.cells.rows();
+    const first = this.cells.positionOf(cell)!.row;
+    let height = 0;
+    for (let i = 0; i < Number(cell.getAttribute("rowspan") ?? 1); ++i) {
+      const row = shown.get(first + i)?.tr.cells[0];
+      height += row ? parseFloat(getComputedStyle(row).maxHeight) : NaN;
+    }
+    cell.style.setProperty(name, isNaN(height) ? "none" : `${height}px`);
   }
 
   // Puts the rows of each of @p runs in at its index, the last run first as
@@ -57,6 +80,9 @@ export class RowEdits {
   // @p after picks the one before.
   restoreRuns(runs: TakenRows[], after?: boolean) {
     this.raised.lower();
+    runs.forEach((run) => {
+      this.cells.resize("row", run.merges, 1);
+    });
     runs = runs.slice().reverse();
     this.relabel((label) => {
       runs.forEach((run) => {
@@ -72,11 +98,7 @@ export class RowEdits {
       this.bounds.contentRows += run.rows.length;
       this.putIn(run.index, run.rows, shown, sorted, after);
     });
-    this.changed();
-  }
-
-  restoreRows(row: number, rows: HTMLTableRowElement[], after?: boolean) {
-    this.restoreRuns([{ index: row, rows }], after);
+    this.changed(runs);
   }
 
   private putIn(
@@ -108,11 +130,23 @@ export class RowEdits {
     }
   }
 
-  // Inserts @p count unstyled rows at @p row. Returns null if the edit cuts a
-  // merge or lies past the rendered rows.
-  insertRows(row: number, count: number, after?: boolean) {
-    if (row > this.cells.lastRow() + 1 || this.cells.spanReaches(row)) {
+  // Inserts @p count unstyled rows at @p row, which a merged cell around it
+  // grows over. Null past the rendered rows, or where a merged cell would
+  // leave the grid.
+  insertRows(row: number, count: number, after?: boolean): TakenRows | null {
+    const over = this.cells.mergesOver("row", row);
+    if (
+      row > this.cells.lastRow() + 1 ||
+      over.some((merge) => !this.bounds.holdsRows(merge.end + count))
+    ) {
       return null;
+    }
+    const covered = new Set<number>();
+    for (const merge of over) {
+      const columns = Number(merge.cell.getAttribute("colspan") ?? 1);
+      for (let i = 0; i < columns; ++i) {
+        covered.add(merge.position.column + i);
+      }
     }
     const cols = this.markup.head.querySelectorAll("col");
     const rows: HTMLTableRowElement[] = [];
@@ -122,6 +156,9 @@ export class RowEdits {
       th.className = "odr-sheet-row-header";
       tr.appendChild(th);
       for (let column = 0; column <= this.markup.lastColumn(); ++column) {
+        if (covered.has(column)) {
+          continue;
+        }
         const td = document.createElement("td");
         const width = cols[column + 1];
         td.style.cssText = `${
@@ -131,25 +168,27 @@ export class RowEdits {
       }
       rows.push(tr);
     }
-    this.restoreRows(row, rows, after);
-    return rows;
+    const merges = over.map((merge) => ({ cell: merge.cell, by: count }));
+    const made = { index: row, rows, merges };
+    this.restoreRuns([made], after);
+    return made;
   }
 
   // Takes @p runs of rows away, the last one first, and moves the rows below
-  // up. The runs with their `rows`, for `restoreRuns`; null where an edge
-  // would cut a merge.
+  // up. The runs with their `rows`, for `restoreRuns`; null where that
+  // takes the start of a merged cell and not all of it.
   deleteRuns(runs: RowRun[]): TakenRows[] | null {
-    const cuts = runs.some(
-      (run) =>
-        this.cells.spanReaches(run.index) ||
-        this.cells.spanReaches(run.index + run.count),
-    );
-    if (cuts) {
-      return null;
+    const merges: Resized[][] = [];
+    for (const run of runs) {
+      const losing = this.cells.mergesLosing("row", run.index, run.count);
+      if (losing === null) {
+        return null;
+      }
+      merges.push(losing);
     }
     this.raised.lower();
     const shown = this.cells.rows();
-    const taken = runs.map((run) => {
+    const taken = runs.map((run, i) => {
       const rows: HTMLTableRowElement[] = [];
       for (let at = run.index; at < run.index + run.count; ++at) {
         const entry = shown.get(at);
@@ -157,9 +196,10 @@ export class RowEdits {
           rows.push(entry.tr);
         }
       }
-      return { index: run.index, rows };
+      return { index: run.index, rows, merges: merges[i] };
     });
     taken.forEach((run) => {
+      this.cells.resize("row", run.merges, -1);
       this.bounds.contentRows -= run.rows.length;
       run.rows.forEach((tr) => {
         tr.remove();
@@ -174,12 +214,7 @@ export class RowEdits {
       });
       return label;
     });
-    this.changed();
+    this.changed(taken);
     return taken;
-  }
-
-  deleteRows(row: number, count: number) {
-    const taken = this.deleteRuns([{ index: row, count }]);
-    return taken === null ? null : taken[0].rows;
   }
 }

@@ -1,10 +1,14 @@
 // The cells of a sheet by position: rows by their labels, merges, and the
 // order a sort shows the rows in.
 import type { CellPosition } from "../../page-api";
-import type { SelectedCell } from "../odr.ts";
+import type { Resized, SelectedCell } from "../odr.ts";
 import type { SheetMarkup } from "./markup.ts";
 import { placeCells } from "./spans.ts";
 import type { Covering, Spanning } from "./spans.ts";
+
+type Axis = "row" | "column";
+
+const SPANS = { row: "rowspan", column: "colspan" };
 
 /// A row, and where the sheet merges its cells by column.
 export interface RowEntry {
@@ -191,36 +195,62 @@ export class SheetCells {
     return result;
   }
 
-  // Whether a `rowspan` starting above @p row reaches it, so an edge there
-  // would cut a merge.
-  spanReaches(row: number) {
-    if (!this.merged) {
-      return false;
-    }
-    const cells =
-      this.markup.element.querySelectorAll<HTMLTableCellElement>("td[rowspan]");
-    for (const cell of cells) {
-      const top = rowOf(cell.parentElement as HTMLTableRowElement);
-      if (top < row && top + Number(cell.getAttribute("rowspan")) > row) {
-        return true;
-      }
-    }
-    return false;
+  /// The merged cells that reach over the edge before row or column @p at.
+  mergesOver(axis: Axis, at: number) {
+    return this.merges(axis).filter(
+      (merge) => merge.start < at && merge.end > at,
+    );
   }
 
-  // Whether a `colspan` starting left of @p column reaches it, so an edge
-  // there would cut a merge.
-  colspanReaches(column: number) {
-    const cells = this.markup.element.querySelectorAll("td[colspan]");
-    for (const cell of cells) {
-      const left = this.positionOf(cell)!.column;
-      if (
-        left < column &&
-        left + Number(cell.getAttribute("colspan")) > column
-      ) {
-        return true;
+  /// The merged cells a delete of @p count rows or columns from @p at on
+  /// shrinks; null where it takes the start of one and not all of it.
+  mergesLosing(axis: Axis, at: number, count: number): Resized[] | null {
+    const end = at + count;
+    const merges = this.merges(axis);
+    return merges.some(
+      (merge) => merge.start >= at && merge.start < end && merge.end > end,
+    )
+      ? null
+      : merges
+          .filter((merge) => merge.start < at && merge.end > at)
+          .map((merge) => ({
+            cell: merge.cell,
+            by: Math.min(merge.end, end) - at,
+          }));
+  }
+
+  /// Resizes each of @p merges, @p sign times what it states.
+  resize(axis: Axis, merges: Resized[], sign: 1 | -1) {
+    const name = SPANS[axis];
+    for (const merge of merges) {
+      const cell = merge.cell;
+      const span = Number(cell.getAttribute(name) ?? 1) + sign * merge.by;
+      if (span > 1) {
+        cell.setAttribute(name, String(span));
+      } else {
+        cell.removeAttribute(name);
       }
     }
-    return false;
+  }
+
+  // The cells merged along @p axis, and the rows or columns each is over.
+  private merges(axis: Axis) {
+    if (!this.merged) {
+      return [];
+    }
+    const name = SPANS[axis];
+    const cells = this.markup.element.querySelectorAll<HTMLTableCellElement>(
+      `td[${name}]`,
+    );
+    return Array.from(cells, (cell) => {
+      const position = this.positionOf(cell)!;
+      const start = position[axis];
+      return {
+        cell,
+        position,
+        start,
+        end: start + Number(cell.getAttribute(name)),
+      };
+    });
   }
 }

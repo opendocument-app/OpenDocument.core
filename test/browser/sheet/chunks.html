@@ -93,12 +93,12 @@
       var inserted = odrFrontend.home.parts.sheets.current().insertRows(2, 1);
       check("a row goes into the chunk of the row it moves", counts() === "2 3 1", counts());
       check("and every row is labelled again", labels() === "123456", labels());
-      odrFrontend.home.parts.sheets.current().deleteRows(2, 1);
+      odrFrontend.home.parts.sheets.current().deleteRuns([{ index: 2, count: 1 }]);
       check("a delete takes it out of that chunk", counts() === "2 2 1" && column(1) === "r1,r2,r3,r4,r5");
 
-      var taken = odrFrontend.home.parts.sheets.current().deleteRows(4, 1);
+      var taken = odrFrontend.home.parts.sheets.current().deleteRuns([{ index: 4, count: 1 }]);
       check("a chunk with no row left goes", chunks.length === 2, counts());
-      odrFrontend.home.parts.sheets.current().restoreRows(4, taken);
+      odrFrontend.home.parts.sheets.current().restoreRuns(taken);
       check("and a row past the last chunk goes into the last one", counts() === "2 3", counts());
       check("in its place", column(1) === "r1,r2,r3,r4,r5", column(1));
 
@@ -139,7 +139,7 @@
       last.classList.add("odr-chunk-near");
       last.dispatchEvent(new CustomEvent("odr-chunk-near", { bubbles: true }));
       check("also where a row went in above it meanwhile", far.style.clipPath !== "");
-      odrFrontend.home.parts.sheets.current().deleteRows(0, 1);
+      odrFrontend.home.parts.sheets.current().deleteRuns([{ index: 0, count: 1 }]);
 
       note("search");
       // the report is text of the page too, so the hits are counted in the sheet

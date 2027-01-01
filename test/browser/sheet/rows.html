@@ -9,8 +9,8 @@
   </head>
   <body class="odr-body odr-gridlines-soft" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
     <!-- B3 sums A1:A3 and B4 doubles B3, so a row inserted inside A1:A3 or
-         deleted out of it reaches both. D4 spans two rows, so an edge at row
-         5 would cut it. -->
+         deleted out of it reaches both. D4 spans two rows, so an insert at
+         row 5 grows it. -->
     <script>
       buildSheet(2, [
         [1, "", "", ""],
@@ -95,8 +95,19 @@
       note("merges");
       refusals.length = 0;
       odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 6 });
-      check("an edge inside a merge refuses", odr.editing.insertRows("above") === false && refusals.join() === "unsupportedEdit at 6", refusals.join());
-      check("and so does a delete cutting it", odr.editing.deleteRows() === false);
+      var merge = odr.sheet.cellAt(3, 5);
+      var shown = column(0);
+      check("an insert inside a merge grows it", odr.editing.insertRows("above") === true && merge.getAttribute("rowspan") === "3", merge.outerHTML);
+      check("and every cell keeps its place", odr.sheet.positionOf(odr.sheet.cellAt(0, 7)) !== null && column(0) !== shown, column(0));
+      check("an undo shrinks it again", odr.editing.undo() && merge.getAttribute("rowspan") === "2" && column(0) === shown, column(0));
+      check("and a redo grows it", odr.editing.redo() && merge.getAttribute("rowspan") === "3");
+      odr.editing.undo();
+      check("a delete of its last row shrinks it", odr.editing.deleteRows() === true && !merge.hasAttribute("rowspan"), merge.outerHTML);
+      check("an undo grows it again", odr.editing.undo() && merge.getAttribute("rowspan") === "2" && column(0) === shown, column(0));
+      check("none of them is refused", refusals.length === 0, refusals.join());
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 5 });
+      check("a delete of its first row alone refuses", odr.editing.deleteRows() === false && refusals.join() === "unsupportedEdit at 5", refusals.join());
+      odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 6 });
       check("an edge after it does not", odr.editing.insertRows("below") === true && column(0) === ",4,5,2,3,x,y,,z", column(0));
 
       note("delete");

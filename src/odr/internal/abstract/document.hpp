@@ -978,7 +978,7 @@ public:
     throw UnsupportedOperation();
   }
   /// Inserts @p count empty rows at @p row, shifting cells and references.
-  /// @throws UnsupportedOperation if unsupported, cutting a merge or pushing
+  /// @throws UnsupportedOperation if unsupported or pushing
   /// a cell off the grid.
   virtual void sheet_insert_rows([[maybe_unused]] ElementIdentifier element_id,
                                  [[maybe_unused]] std::uint32_t row,
@@ -987,7 +987,8 @@ public:
   }
   /// Deletes @p count rows at @p row, shifting cells and references up.
   /// References to deleted cells become `#REF!`.
-  /// @throws UnsupportedOperation if unsupported or cutting a merge.
+  /// @throws UnsupportedOperation if unsupported or taking only the start of
+  /// a merge.
   virtual void sheet_delete_rows([[maybe_unused]] ElementIdentifier element_id,
                                  [[maybe_unused]] std::uint32_t row,
                                  [[maybe_unused]] std::uint32_t count) {
@@ -995,7 +996,7 @@ public:
   }
   /// Inserts @p count empty columns at @p column, shifting cells and
   /// references.
-  /// @throws UnsupportedOperation if unsupported, cutting a merge or pushing
+  /// @throws UnsupportedOperation if unsupported or pushing
   /// a cell off the grid.
   virtual void
   sheet_insert_columns([[maybe_unused]] ElementIdentifier element_id,
@@ -1005,7 +1006,8 @@ public:
   }
   /// Deletes @p count columns at @p column, shifting cells and references
   /// left. References to deleted cells become `#REF!`.
-  /// @throws UnsupportedOperation if unsupported or cutting a merge.
+  /// @throws UnsupportedOperation if unsupported or taking only the start of
+  /// a merge.
   virtual void
   sheet_delete_columns([[maybe_unused]] ElementIdentifier element_id,
                        [[maybe_unused]] std::uint32_t column,

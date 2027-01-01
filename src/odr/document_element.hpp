@@ -621,22 +621,26 @@ public:
 
   /// Inserts @p count empty rows at @p row, shifting cells and all
   /// references.
-  /// @throws UnsupportedOperation if the edit cuts a merge or pushes a cell
-  /// off the grid.
+  /// A merged cell the edit goes through grows.
+  /// @throws UnsupportedOperation if the edit pushes a cell off the grid.
   void insert_rows(std::uint32_t row, std::uint32_t count) const;
   /// Removes @p count rows from @p row on, and moves the rows below up. A
   /// reference into the removed rows becomes `#REF!`.
-  /// @throws UnsupportedOperation where the edit would cut a merge.
+  /// A merged cell that loses a part shrinks.
+  /// @throws UnsupportedOperation where the edit would take the start of a
+  /// merged cell and not all of it.
   void delete_rows(std::uint32_t row, std::uint32_t count) const;
 
   /// Inserts @p count empty columns at @p column, shifting cells and all
   /// references.
-  /// @throws UnsupportedOperation if the edit cuts a merge or pushes a cell
-  /// off the grid.
+  /// A merged cell the edit goes through grows.
+  /// @throws UnsupportedOperation if the edit pushes a cell off the grid.
   void insert_columns(std::uint32_t column, std::uint32_t count) const;
   /// Removes @p count columns from @p column on, and moves the columns right
   /// of them left. A reference into the removed columns becomes `#REF!`.
-  /// @throws UnsupportedOperation where the edit would cut a merge.
+  /// A merged cell that loses a part shrinks.
+  /// @throws UnsupportedOperation where the edit would take the start of a
+  /// merged cell and not all of it.
   void delete_columns(std::uint32_t column, std::uint32_t count) const;
 
   [[nodiscard]] TableStyle style() const;

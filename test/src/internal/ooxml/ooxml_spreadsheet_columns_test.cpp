@@ -153,13 +153,12 @@ TEST(OoxmlSpreadsheetColumns, a_declaration_ends_at_the_last_column) {
                        R"(customWidth="1"/></cols>)"));
 }
 
-TEST(OoxmlSpreadsheetColumns, a_merge_moves_and_one_the_edit_cuts_refuses) {
+TEST(OoxmlSpreadsheetColumns, a_merge_moves_and_goes_with_its_columns) {
   const Document document = decode(workbook(
       abc, R"(<mergeCells count="1"><mergeCell ref="B1:C1"/></mergeCells>)"));
   const Sheet sheet = first_sheet(document);
 
-  EXPECT_THROW(sheet.insert_columns(2, 1), UnsupportedOperation);
-  EXPECT_THROW(sheet.delete_columns(2, 1), UnsupportedOperation);
+  EXPECT_THROW(sheet.delete_columns(1, 1), UnsupportedOperation);
 
   sheet.insert_columns(1, 1);
   EXPECT_TRUE(contains(sheet_xml(document), R"(<mergeCell ref="C1:D1"/>)"));

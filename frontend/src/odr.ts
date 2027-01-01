@@ -478,15 +478,25 @@ export interface RowRun {
   count: number;
 }
 
+/// A merged cell, and by how many rows or columns an edit resizes it.
+export interface Resized {
+  cell: HTMLTableCellElement;
+  by: number;
+}
+
 export interface TakenRows {
   index: number;
   rows: HTMLTableRowElement[];
+  /// The merged cells that are larger while the rows are there.
+  merges: Resized[];
 }
 
 export interface ColumnSlice {
   widths: string[];
   headers: HTMLTableCellElement[];
   cells: { tr: HTMLTableRowElement; tds: HTMLTableCellElement[] }[];
+  /// The merged cells that are larger while the columns are there.
+  merges: Resized[];
 }
 
 /// The rows and columns made for a cell of the grid past the content.
@@ -495,7 +505,7 @@ export interface MadeCells {
   columns: ColumnSlice | null;
   columnCount: number;
   rowsAt: number;
-  rows: HTMLTableRowElement[] | null;
+  rows: TakenRows[] | null;
   rowCount: number;
 }
 
@@ -522,13 +532,7 @@ export interface Sheet extends OdrSheet {
   selectedCells(): SelectedCell[];
   selectedRows(): number[];
   rowBeside(row: number, by: number): number;
-  insertRows(
-    row: number,
-    count: number,
-    after?: boolean,
-  ): HTMLTableRowElement[] | null;
-  deleteRows(row: number, count: number): HTMLTableRowElement[] | null;
-  restoreRows(row: number, rows: HTMLTableRowElement[], after?: boolean): void;
+  insertRows(row: number, count: number, after?: boolean): TakenRows | null;
   deleteRuns(runs: RowRun[]): TakenRows[] | null;
   restoreRuns(runs: TakenRows[], after?: boolean): void;
   insertColumns(
