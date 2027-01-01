@@ -5,4 +5,14 @@
   mark.current {
     background: orange;
   }
+  @media print {
+    mark.highlight {
+      background: none;
+      color: inherit;
+    }
+    /* a pdf paints a hit behind its glyphs (`pdf_file.cpp`) */
+    .gl:has(+ .ov mark.highlight) {
+      background: none;
+    }
+  }
 }

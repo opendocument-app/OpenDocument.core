@@ -283,8 +283,14 @@
   }
   /* One page box to a sheet. The `@page` rule the head writes sizes the sheet. */
   @media print {
+    /* a browser leaves out what the document paints behind its text */
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
     &.odr-background {
       background: none;
+    }
+    &.odr-presentation {
+      display: none;
     }
     .odr-pages {
       display: block;

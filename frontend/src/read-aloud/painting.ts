@@ -128,8 +128,9 @@ export class Painting extends Part<ReadAloud> {
     this.styled = true;
     const style = document.createElement("style");
     style.textContent =
-      `::highlight(${this.nameOf("block")}){background-color:rgba(255,213,0,.25)}` +
-      `::highlight(${this.nameOf("word")}){background-color:rgba(255,170,0,.55)}` +
+      `@media screen{::highlight(${this.nameOf("block")}){background-color:rgba(255,213,0,.25)}` +
+      `::highlight(${this.nameOf("word")}){background-color:rgba(255,170,0,.55)}}` +
+      "@media print{.odr-read-layer{display:none}}" +
       ".odr-read-box{position:absolute;left:0;top:0;box-sizing:border-box;border-radius:2px}";
     document.head.appendChild(style);
     this.context.own(() => style.remove());

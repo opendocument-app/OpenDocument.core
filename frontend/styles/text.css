@@ -82,4 +82,7 @@
   [contenteditable]:focus {
     outline: none;
   }
+  @media print {
+    --odr-text-wash: transparent !important;
+  }
 }

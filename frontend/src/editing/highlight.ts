@@ -186,7 +186,7 @@ class Highlights extends Installed {
         mark.color
       } 28%,transparent)}`;
     });
-    this.rules!.textContent = text;
+    this.rules!.textContent = `@media screen{${text}}@media print{.odr-highlight-layer{display:none}}`;
   }
 
   /// Outlines @p boxes in @p mark's color, each an element or `{rect, fill,
