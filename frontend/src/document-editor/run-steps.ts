@@ -9,6 +9,24 @@ import type { ElementStep, Side, Step, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
 
+/// Writes @p text in place of @p deleted at @p offset of @p run. The browser
+/// moves a caret beside it along, which a new text node would lose.
+function replaceText(
+  run: HTMLElement,
+  offset: number,
+  deleted: string,
+  text: string,
+) {
+  const node = run.firstChild;
+  if (node instanceof Text && node === run.lastChild) {
+    node.replaceData(offset, deleted.length, text);
+  } else {
+    const before = run.textContent;
+    run.textContent =
+      before.slice(0, offset) + text + before.slice(offset + deleted.length);
+  }
+}
+
 export class RunSteps extends Part<DocumentEditor> {
   /// The `deleteText` and `insertText` that turn @p before into @p after in
   /// run @p id.
@@ -43,13 +61,14 @@ export class RunSteps extends Part<DocumentEditor> {
     if (text === before) {
       return null; // an edit that changes nothing is not an operation
     }
+    const change = this.parts.editing.textDifference(before, text);
     return {
       ops: this.textOps(idOf(run), before, text),
       apply() {
-        run.textContent = text;
+        replaceText(run, change.offset, change.deleted, change.inserted);
       },
       revert() {
-        run.textContent = before;
+        replaceText(run, change.offset, change.inserted, change.deleted);
       },
     };
   }
