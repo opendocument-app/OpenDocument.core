@@ -1,0 +1,68 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>formula checks on a cut sheet</title>
+    <link rel="stylesheet" href="document.css" />
+    <link rel="stylesheet" href="spreadsheet.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts"
+        data-odr-formula-syntax="ooxml" data-odr-formula-settings='{"dialect":"excel"}'>
+    <script src="build-sheet.js"></script>
+    <script>
+      buildSheet(0, [
+        [1, { text: 6, attributes: { "data-odr-formula": "SUM(A1:A3)", "data-odr-reads": "0,0,0,0,2" } }],
+        [2, { text: 6, attributes: { "data-odr-formula": "SUM(A:A)", "data-odr-reads": "0,0,0,0,*" } }],
+        [3, ""],
+      ]);
+      // Five columns, of which the page shows two, and every row.
+      document.querySelector(".odr-sheet").setAttribute("data-odr-sheet-name", "s");
+      document.querySelector(".odr-sheet").setAttribute("data-odr-cut", "5,3");
+    </script>
+    <div id="report" style="margin-top:400px"></div>
+    <script src="error-codes.js"></script>
+    <script src="editing.js"></script>
+    <script src="spreadsheet.js"></script>
+    <script src="odr-page.js"></script>
+    <script src="sheet-editor.js"></script>
+    <script src="checks.js"></script>
+    <script>
+      function write(column, row, text) {
+        odr.goToCell(column, row);
+        odrFrontend.home.parts.editing.editAt(column, row);
+        sheetEditor().value = text;
+        pressKey("Enter");
+      }
+      function sums() {
+        return odr.sheet.cellAt(1, 0).textContent + "|" + odr.sheet.cellAt(1, 1).textContent;
+      }
+      function cut() {
+        var extent = odrFrontend.home.parts.sheets.current().cut();
+        return extent.columns + "," + extent.rows;
+      }
+      odr.editing.enable();
+      odr.editing.loadFormulas().then(function (computes) {
+        check("the page computes", computes === true);
+
+        odr.goToCell(0, 2);
+        check("insert a row above the last one", odr.editing.insertRows("above"));
+        write(0, 0, "10");
+        check("the sums read the last row", sums() === "15|15", sums());
+        check("the sheet is a row longer", cut() === "5,4", cut());
+
+        write(0, 4, "100");
+        check("a whole column reads a row added below", sums() === "15|115", sums());
+
+        odr.goToCell(0, 1);
+        check("delete a row", odr.editing.deleteRows());
+        check("and the sheet is shorter", cut() === "5,4", cut());
+        odr.editing.undo();
+        check("undo puts it back", cut() === "5,5", cut());
+
+        odr.goToCell(0, 0);
+        check("insert a column", odr.editing.insertColumns("left"));
+        check("the sheet is a column wider", cut() === "6,5", cut());
+      });
+    </script>
+  </body>
+</html>

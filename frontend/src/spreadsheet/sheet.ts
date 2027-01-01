@@ -106,6 +106,7 @@ export class SheetTable {
       goToCell: (column, row) => selection.goToCell(column, row),
       inGrid: (column, row) => grid.inGrid(column, row),
       extent: () => bounds.contentExtent(),
+      cut: () => bounds.cutExtent(),
       reach: () => grid.reach(),
       materialize: (column, row) => maker.materialize(column, row),
       unmaterialize: (made) => maker.unmaterialize(made),

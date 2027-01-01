@@ -84,7 +84,10 @@
         context = create(grown);
         context.parts.sheets.all[0].insertRows(3, 1);
         context.parts.sheets.all[1].deleteRows(0, 1);
+        context.parts.sheets.all[1].insertColumns(0, 1);
         context.destroy();
+        var stated = grown.children[1].getAttribute("data-odr-cut");
+        check("the size of a cut sheet follows the edits", stated === "6,2", stated);
         context = create(grown);
         var rows = context.parts.sheets.all.map(function (each) {
           return each.extent().rows;
