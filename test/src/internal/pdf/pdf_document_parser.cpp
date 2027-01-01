@@ -1031,6 +1031,34 @@ TEST(DocumentParser, shading_reads_function_stream) {
   }
 }
 
+TEST(DocumentParser, shading_reads_indirect_function_entries) {
+  PdfFileBuilder builder;
+  builder.object("<< /Type /Catalog /Pages 2 0 R >>")
+      .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+      .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] "
+              "/Resources << /Shading << /S0 4 0 R >> >> >>")
+      .object("<< /ShadingType 2 /ColorSpace /DeviceGray "
+              "/Coords [0 0 100 0] /Function 5 0 R >>")
+      .object("<< /FunctionType 3 /Domain [0 1] /Functions 6 0 R "
+              "/Bounds [] /Encode [0 7 0 R] >>")
+      .object("[8 0 R]")
+      .object("1")
+      .object("<< /FunctionType 2 /Domain [0 1] /C0 9 0 R /C1 [7 0 R] "
+              "/N 7 0 R >>")
+      .object("[0.5]")
+      .trailer("/Root 1 0 R");
+  DocumentParser parser(
+      std::make_unique<std::istringstream>(builder.build_classic()));
+  const auto document = parser.parse_document();
+  EXPECT_FALSE(parser.is_recovered());
+  const Page *page = first_page(*document);
+  ASSERT_NE(page, nullptr);
+  const auto &shading = page->resources->shading.at("S0");
+  ASSERT_NE(shading, nullptr);
+  EXPECT_DOUBLE_EQ(shading->stops.front().rgb[0], 0.5);
+  EXPECT_DOUBLE_EQ(shading->stops.back().rgb[0], 1.0);
+}
+
 TEST(DocumentParser, cyclic_color_space_names_are_rejected) {
   PdfFileBuilder builder;
   builder.object("<< /Type /Catalog /Pages 2 0 R >>")
