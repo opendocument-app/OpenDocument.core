@@ -307,6 +307,10 @@ export class Turns extends Part<Viewport> {
     }
     if (!this.single) {
       this.context.port.onScroll(this.track);
+      if (window.visualViewport) {
+        this.context.listen(window.visualViewport, "scroll", this.track);
+        this.context.listen(window.visualViewport, "resize", this.track);
+      }
     }
     this.context.listen(window, "hashchange", () => {
       const index = hashedIndex(this.owner.hash());

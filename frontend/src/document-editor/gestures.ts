@@ -43,7 +43,7 @@ function placeBeside(element: Element): Place | null {
 }
 
 export class Gestures extends Part<TextEditor> {
-  /// Whether any of @p page is in the viewport.
+  /// Whether any of @p page is on screen.
   private inView(page: Element) {
     if (page.getClientRects().length === 0) {
       return false;
@@ -51,8 +51,8 @@ export class Gestures extends Part<TextEditor> {
     const box = this.api.getViewportRect
       ? this.api.getViewportRect(page)!
       : page.getBoundingClientRect();
-    const port = this.context.port;
-    return box.bottom > port.top && box.top < port.bottom;
+    const shown = this.context.port.shown;
+    return box.bottom > shown.top && box.top < shown.bottom;
   }
 
   /// The page a gesture without one takes: the selected one, else the current

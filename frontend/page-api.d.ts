@@ -87,8 +87,8 @@ export interface Odr {
    * that names no page, and for a page that does not show. */
   getPageRect(index: number): ViewportRect | null;
   /** The index of the current page, from 0: the one shown, or where all show,
-   * the one at the top of the window. Once less than half of that one is left,
-   * it is the next. Null without pages. */
+   * the one at the top of the screen, also under a pinch zoom. Once less than
+   * half of that one is left, it is the next. Null without pages. */
   getPage(): number | null;
   /** Goes to a page, counted from 0. False for an index that names none. A page
    * that pagination has not reached answers true and is shown once it is

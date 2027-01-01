@@ -85,6 +85,24 @@ export class Port {
     return this.top + this.height;
   }
 
+  /// The part of it on screen: a pinch zoom or an on-screen keyboard leaves
+  /// less than the window.
+  get shown() {
+    const view = window.visualViewport;
+    const top = view ? view.offsetTop : 0;
+    const left = view ? view.offsetLeft : 0;
+    const bottom = top + (view ? view.height : window.innerHeight);
+    const right = left + (view ? view.width : window.innerWidth);
+    return this.scroller === null
+      ? { left, top, right, bottom }
+      : {
+          left: Math.max(left, this.left),
+          top: Math.max(top, this.top),
+          right: Math.min(right, this.right),
+          bottom: Math.min(bottom, this.bottom),
+        };
+  }
+
   /// What the scroll bar of the scroller takes, with its borders.
   get bar() {
     return this.scroller === null

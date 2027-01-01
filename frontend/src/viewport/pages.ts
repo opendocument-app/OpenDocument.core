@@ -149,11 +149,11 @@ export class Pages extends Part<Viewport> {
 
   // The first page whose foot is below the top of the viewport, by more than
   // the pixel a webview leaves of the page before after scrolling to one.
-  topPage(): Element | null {
+  topPage(from = this.context.port.top): Element | null {
     let low = 0;
     let high = this.pageList.length - 1;
     let found: Element | null = null;
-    const top = this.context.port.top + 2;
+    const top = from + 2;
     while (low <= high) {
       const middle = (low + high) >> 1;
       if (this.owner.boxes.boxOf(this.pageList[middle]).bottom > top) {
@@ -167,19 +167,20 @@ export class Pages extends Part<Viewport> {
   }
 
   // The page the reader is on: the top one, or the next where that shows more
-  // and less than half of the top one is left. One taller than the viewport
-  // counts as whole once it fills it.
+  // and less than half of the top one is left. One taller than the screen
+  // counts as whole once it fills it. Under a pinch zoom both go by what is on
+  // screen.
   readPage(): Element | null {
-    const page = this.topPage();
+    const screen = this.context.port.shown;
+    const page = this.topPage(screen.top);
     const next = page && this.pageList[this.pageIndex(page) + 1];
     if (!page || !next) {
       return page;
     }
-    const port = this.context.port;
     const box = this.owner.boxes.boxOf(page);
     const shows = (at: { top: number; bottom: number }) =>
-      Math.min(at.bottom, port.bottom) - Math.max(at.top, port.top);
-    return shows(box) < Math.min(box.height, port.height) / 2 &&
+      Math.min(at.bottom, screen.bottom) - Math.max(at.top, screen.top);
+    return shows(box) < Math.min(box.height, screen.bottom - screen.top) / 2 &&
       shows(this.owner.boxes.boxOf(next)) > shows(box)
       ? next
       : page;
