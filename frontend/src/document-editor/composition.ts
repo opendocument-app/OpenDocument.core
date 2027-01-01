@@ -12,6 +12,7 @@ import {
   gapOf,
   holdsField,
   isCollapsed,
+  lookAt,
   openingAt,
   type Opening,
   placeOf,
@@ -128,24 +129,28 @@ export class Composition extends Part<DocumentEditor> {
   /// operation inserts between two objects only by a split there.
   private putRun(home: HTMLElement, opening: Opening | null): RunPlace {
     const paragraphs = this.owner.paragraphs;
+    const look = lookAt({
+      run: null,
+      offset: 0,
+      paragraph: home,
+      after: opening?.after,
+    });
     const split = opening !== null && !opening.last;
     if (split) {
       this.owner.history.perform(
         paragraphs.splitParagraph(home, opening.after),
       );
     }
-    const run = this.owner.history.perform(
-      this.owner.runSteps.appendRun(home, ""),
-    ).element;
+    const run = this.edits.appendRun(home, "", look);
     if (split) {
       this.owner.history.perform(paragraphs.mergeParagraph(home));
     }
     return startOf(run);
   }
 
-  /// A run for a key at a caret that no run takes, as between two line breaks.
-  /// Null where an operation cannot put one exactly there.
-  runAtCaret(): RunPlace | null {
+  /// The paragraph and the place in it of a caret that no run takes, as between
+  /// two line breaks. Null where an operation cannot put text exactly there.
+  private gap() {
     const point = this.caretPoint();
     const home = paragraphOf(point?.startContainer);
     if (point === null || !point.collapsed || home === null) {
@@ -156,8 +161,38 @@ export class Composition extends Part<DocumentEditor> {
       !holdsField(gapOf(home, null, null)) &&
       // a log of that scope holds no paragraph operation
       (opening.last || this.api.editing.scope() !== "paragraph")
-      ? this.putRun(home, opening)
+      ? { home, opening }
       : null;
+  }
+
+  /// The selection, or the caret where no run takes it.
+  selected(): Span | null {
+    const at = this.owner.caret.spanOf({});
+    const gap = at === null ? this.gap() : null;
+    return gap === null
+      ? at
+      : caretSpan({
+          run: null,
+          offset: 0,
+          paragraph: gap.home,
+          after: gap.opening.after,
+        });
+  }
+
+  /// A run for a key at a caret that no run takes, null where there can be
+  /// none. A mark that waits there goes along.
+  runAtCaret(): RunPlace | null {
+    const gap = this.gap();
+    if (gap === null) {
+      return null;
+    }
+    const marks = this.owner.marks;
+    const mark = marks.pendingApplies(this.selected()) ? marks.pending : null;
+    const place = this.putRun(gap.home, gap.opening);
+    if (mark !== null) {
+      marks.setPending(mark, place);
+    }
+    return place;
   }
 
   /// Makes a run at the caret, or at the end of @p paragraph where that is
@@ -637,7 +672,7 @@ export class Composition extends Part<DocumentEditor> {
     this.committing = null;
     this.composedMark = null;
     if (this.api.editing.isEnabled()) {
-      const mark = this.owner.marks.pendingApplies(this.owner.caret.spanOf({}))
+      const mark = this.owner.marks.pendingApplies(this.selected())
         ? this.owner.marks.pending
         : null;
       if (!this.beginComposition()) {

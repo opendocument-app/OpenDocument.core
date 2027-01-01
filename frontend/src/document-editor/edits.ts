@@ -7,7 +7,10 @@ import {
   caretSpan,
   contentsOf,
   coversOnlyText,
+  gapOf,
+  holdsContent,
   holdsField,
+  lookAt,
   paragraphsBetween,
   rangeBetween,
   removableWhole,
@@ -98,6 +101,23 @@ export class Edits extends Part<DocumentEditor> {
     return this.owner.runSteps;
   }
 
+  /// Puts a run of @p text last in @p paragraph, looking like @p look.
+  appendRun(
+    paragraph: HTMLElement,
+    text: string,
+    look: HTMLElement | null,
+  ): HTMLElement {
+    const run = this.history.perform(
+      this.runSteps.appendRun(paragraph, text),
+    ).element;
+    const style =
+      look === null ? null : this.owner.styles.missingStyle(run, look);
+    if (style !== null) {
+      this.history.perform(this.owner.styles.setRunStyle(run, style));
+    }
+    return run;
+  }
+
   /// Replaces what @p at covers with @p text, and answers where the caret
   /// then sits. One run, several runs, or several paragraphs - the last case
   /// merges what is left of the two ends into one paragraph.
@@ -158,12 +178,9 @@ export class Edits extends Part<DocumentEditor> {
       if (text === "") {
         return start;
       }
-      // a paragraph holding no run at all: the text opens one
-      const opened = this.history.perform(
-        this.runSteps.appendRun(start.paragraph, text),
-      );
+      // no run ends there: the text opens one
       return {
-        run: opened.element,
+        run: this.appendRun(start.paragraph, text, lookAt(start)),
         offset: text.length,
         paragraph: start.paragraph,
       };
@@ -298,8 +315,14 @@ export class Edits extends Part<DocumentEditor> {
     const split = this.history.perform(
       this.owner.paragraphs.splitParagraph(paragraph, after),
     );
-    const first = runsOf(split.tail!)[0];
-    return first === undefined ? besideRuns(split.tail!) : startOf(first);
+    const tail = split.tail!;
+    const first = runsOf(tail)[0];
+    if (first === undefined) {
+      return besideRuns(tail);
+    }
+    return holdsContent(gapOf(tail, null, first))
+      ? { run: null, offset: 0, paragraph: tail, after: null }
+      : startOf(first);
   }
 
   /// What the caret covers goes, and what `make(anchor, where)` makes goes
@@ -359,7 +382,7 @@ export class Edits extends Part<DocumentEditor> {
       return;
     }
     const range = document.createRange();
-    if (caret.after !== undefined) {
+    if (caret.after) {
       range.setStartAfter(styledLineOf(caret.after) ?? caret.after);
     } else {
       range.setStart(caret.paragraph, 0);

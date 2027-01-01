@@ -254,11 +254,11 @@ export class DocumentEditor extends Installed {
         ),
       format: (style) =>
         this.composition.apart(() =>
-          this.format.format(style, this.caret.spanOf({})),
+          this.format.format(style, this.composition.selected()),
         ),
       toggle: (property) =>
         this.composition.apart(() =>
-          this.format.toggle(property, this.caret.spanOf({})),
+          this.format.toggle(property, this.composition.selected()),
         ),
       canUndo: () => this.history.done.length > 0,
       canRedo: () => this.history.undone.length > 0,

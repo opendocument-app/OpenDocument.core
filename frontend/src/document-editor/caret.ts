@@ -55,6 +55,27 @@ export function besideRuns(paragraph: HTMLElement): Place {
   return { run: null, offset: 0, paragraph };
 }
 
+/// The run whose look text at @p place takes: the one before it in its
+/// paragraph, else the first after it. One in a link gives none.
+export function lookAt(place: Place): HTMLElement | null {
+  if (place.run !== null) {
+    return place.run;
+  }
+  const runs = runsOf(place.paragraph).filter(
+    (run) => run.closest("a") === null,
+  );
+  const after = place.after;
+  const before = runs.filter(
+    (run) =>
+      after === undefined ||
+      (after !== null &&
+        (run.compareDocumentPosition(after) &
+          Node.DOCUMENT_POSITION_PRECEDING) ===
+          0),
+  );
+  return before.pop() ?? runs[0] ?? null;
+}
+
 /// The end of the last run of @p paragraph, else the place beside its runs.
 export function endOfText(paragraph: HTMLElement): Place {
   const last = runsOf(paragraph).pop();

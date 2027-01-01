@@ -213,14 +213,38 @@ export class Styles extends Part<DocumentEditor> {
     return null;
   }
 
+  /// The style @p run shows, without what the page alone makes of its colours.
+  private statedStyle(run: HTMLElement) {
+    const stated = this.styleOf(run);
+    stated.color = this.statedColor(run);
+    // the dark sheet shows none
+    stated.highlight = hexOf(run.style.backgroundColor);
+    return stated;
+  }
+
+  /// What makes @p run look like @p other, as far as the file holds it; null
+  /// where it does already.
+  missingStyle(run: HTMLElement, other: HTMLElement): TextStyle | null {
+    const own = this.statedStyle(run);
+    const wanted = this.statedStyle(other);
+    const missing: Partial<ShownTextStyle> = {};
+    for (const key of properties) {
+      if (
+        own[key] !== wanted[key] &&
+        (key !== "size" || wanted.size !== null) &&
+        this.owner.model.offers("data-odr-formats", key)
+      ) {
+        copyKey(missing, wanted, key);
+      }
+    }
+    return Object.keys(missing).length === 0 ? null : (missing as TextStyle);
+  }
+
   /// States @p style on @p run as the renderer writes it; undo puts the
   /// attribute back as it was.
   setRunStyle(run: HTMLElement, style: TextStyle): Step {
     const before = run.getAttribute("style");
-    const shown = this.styleOf(run);
-    shown.color = this.statedColor(run);
-    // the dark sheet shows none
-    shown.highlight = hexOf(run.style.backgroundColor);
+    const shown = this.statedStyle(run);
     const from: Partial<ShownTextStyle> = {};
     for (const key of Object.keys(style)) {
       copyKey(from, shown, key as TextKey);

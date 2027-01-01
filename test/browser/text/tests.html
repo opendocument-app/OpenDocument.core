@@ -2136,6 +2136,61 @@
         [held, lines.innerHTML]
       );
 
+      // what is typed there looks like the text before it
+      function between() {
+        reset();
+        Object.assign(run(31).style, { fontWeight: "bold", color: "#ff0000", fontSize: "20pt" });
+        select(run(31).firstChild, 2);
+        input("insertLineBreak");
+        input("insertLineBreak");
+        lines = paragraph(30);
+        second = lines.querySelectorAll("br[data-odr-id]")[1];
+        select(lines, Array.prototype.indexOf.call(lines.childNodes, second));
+      }
+      function looks(text) {
+        var found = Array.from(lines.querySelectorAll("x-s[data-odr-id]")).filter((each) => each.textContent === text)[0];
+        var shown = getComputedStyle(found);
+        return [shown.fontWeight, shown.color, shown.fontSize].join();
+      }
+      between();
+      var bold = looks("th");
+      input("insertText", "x");
+      check("it looks like the text before", looks("x") === bold, [bold, looks("x")]);
+      between();
+      check("a toggle there reads that look", odr.editing.toggle("bold") && ops().every((op) => op.op !== "setTextStyle"), ops());
+      input("insertText", "x");
+      check("and waits for the letter", looks("x") === bold.replace("700", "400"), looks("x"));
+      between();
+      held = lines.innerHTML;
+      check("Enter there is taken", input("insertParagraph") === "taken" && ops().pop().op === "splitParagraph", ops());
+      check(
+        "and splits between the breaks",
+        lines.querySelectorAll("br[data-odr-id]").length === 1 &&
+          lines.nextElementSibling.querySelectorAll("br[data-odr-id]").length === 1,
+        [lines.innerHTML, lines.nextElementSibling.innerHTML]
+      );
+      input("insertText", "y");
+      lines = lines.nextElementSibling;
+      check("a letter goes ahead of the break", lines.textContent[0] === "y" && looks("y") === bold, [lines.innerHTML, looks("y")]);
+      odr.editing.undo();
+      odr.editing.undo();
+      lines = paragraph(30);
+      check("and undo joins them again", lines.innerHTML === held, [held, lines.innerHTML]);
+      select(run(31).firstChild, 2);
+      input("insertParagraph");
+      input("insertText", "w");
+      check("nor does Enter before a break go past it", paragraph(30).nextElementSibling.textContent[0] === "w" &&
+        paragraph(30).nextElementSibling.querySelectorAll("br[data-odr-id]").length === 2, paragraph(30).nextElementSibling.innerHTML);
+
+      reset();
+      run(31).style.fontWeight = "bold";
+      select(run(31).firstChild, run(31).textContent.length);
+      lines = paragraph(30);
+      Array.from(lines.querySelectorAll("x-s[data-odr-id]")).slice(1).forEach((each) => each.remove());
+      input("insertLineBreak");
+      input("insertText", "z");
+      check("after the last break too", looks("z") === looks(run(31).textContent), lines.innerHTML);
+
       // At the start of a run the break goes before it, and in a paragraph
       // holding no run it is the paragraph's.
       reset();
