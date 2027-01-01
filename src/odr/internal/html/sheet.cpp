@@ -84,6 +84,12 @@ constexpr double digit_pixels = 7.5;
 constexpr double gutter_padding_pixels = 14;
 /// What a row that states no height is estimated at, before it is laid out.
 constexpr double estimated_row_pixels = 20;
+/// What the page lays a row out at where its cells hold one line, and what the
+/// padding and the border of a cell add to a stated height.
+constexpr double laid_out_row_pixels = 19;
+constexpr double row_edge_pixels = 3;
+/// About a `ch` of the page's font, which a width in `ch` is laid out with.
+constexpr double ch_pixels = 8;
 /// A chunk of a sheet holds about as many cells (`lazy-loading.md` decision 3).
 constexpr std::uint32_t chunk_cells = 4096;
 
@@ -1099,9 +1105,62 @@ std::string pair_of(const std::uint32_t first, const std::uint32_t second) {
   return std::to_string(first) + "," + std::to_string(second);
 }
 
-/// The drawings of @p sheet, in a layer of no height at the corner of A1, which
-/// the pen draws in. Only the lines the eraser takes have an address.
-void write_shapes(const Sheet &sheet, const html::WritingState &state) {
+/// Where the page draws the corners of the cells of @p rows, from A1. Past the
+/// rendered cells the grid goes on at the size @p grid gives a cell.
+class CellCorners final {
+public:
+  CellCorners(const html::SheetRows &rows, const SheetGrid &grid)
+      : m_grid{grid} {
+    m_columns.reserve(rows.end_column + 1);
+    m_rows.reserve(rows.end_row + 1);
+    for (std::uint32_t column = 0; column < rows.end_column; ++column) {
+      m_columns.push_back(m_columns.back() + column_pixels(rows, column));
+    }
+    for (std::uint32_t row = 0; row < rows.end_row; ++row) {
+      const std::optional<double> height =
+          html::css_pixels(rows.sheet.row_style(row).height);
+      m_rows.push_back(m_rows.back() + (height.has_value()
+                                            ? *height + row_edge_pixels
+                                            : laid_out_row_pixels));
+    }
+  }
+
+  [[nodiscard]] double left(const std::uint32_t column) const {
+    return at(m_columns, column, m_grid.column_pixels);
+  }
+  [[nodiscard]] double top(const std::uint32_t row) const {
+    return at(m_rows, row, m_grid.row_pixels);
+  }
+
+private:
+  SheetGrid m_grid;
+  std::vector<double> m_columns{0};
+  std::vector<double> m_rows{0};
+
+  static double at(const std::vector<double> &corners,
+                   const std::uint32_t index, const double size) {
+    const std::size_t last = corners.size() - 1;
+    return index <= last
+               ? corners[index]
+               : corners[last] + static_cast<double>(index - last) * size;
+  }
+
+  /// A width in `ch` is the least the column takes, next to the estimate.
+  static double column_pixels(const html::SheetRows &rows,
+                              const std::uint32_t column) {
+    const double pixels = rows.column_pixels[column].value_or(0);
+    const std::optional<Measure> width = rows.sheet.column_style(column).width;
+    return width.has_value() && width->unit().name() == "ch"
+               ? std::max(pixels, width->magnitude() * ch_pixels)
+               : pixels;
+  }
+};
+
+/// The drawings of the sheet, in a layer of no height at the corner of A1,
+/// which the pen draws in. Only the lines the eraser takes have an address.
+void write_shapes(const html::SheetRows &rows,
+                  const html::WritingState &state) {
+  const Sheet &sheet = rows.sheet;
   const ElementRange shapes = sheet.shapes();
   if (shapes.begin() == shapes.end() && !state.config().editable) {
     return;
@@ -1110,10 +1169,29 @@ void write_shapes(const Sheet &sheet, const html::WritingState &state) {
   line_state.set_editable_markup(true);
   state.out().write_element_begin(
       "div", html::HtmlElementOptions().set_class("odr-sheet-shapes"));
+  std::optional<CellCorners> corners;
   for (const Element shape : shapes) {
     const Frame frame = shape.as_frame();
+    const std::optional<TablePosition> cell =
+        frame ? frame.anchor_cell() : std::nullopt;
+    if (cell.has_value()) {
+      if (!corners.has_value()) {
+        corners.emplace(rows, sheet_grid(sheet, state.file_type(),
+                                         rows.end_column, rows.end_row));
+      }
+      state.out().write_element_begin(
+          "div", html::HtmlElementOptions().set_style(
+                     fmt::format("position:absolute;left:{}px;top:{}px;",
+                                 util::number::to_string_significant(
+                                     corners->left(cell->column), 7),
+                                 util::number::to_string_significant(
+                                     corners->top(cell->row), 7))));
+    }
     html::translate_element(
         shape, frame && html::is_drawn_line(frame) ? line_state : state);
+    if (cell.has_value()) {
+      state.out().write_element_end("div");
+    }
   }
   state.out().write_element_end("div");
 }
@@ -1222,7 +1300,7 @@ void html::translate_sheet(const Sheet &sheet, const WritingState &state) {
     state.out().write_element_end("table");
   }
 
-  write_shapes(sheet, sheet_state);
+  write_shapes(*rows, sheet_state);
 
   // a chunk ends where no merge is open, so no `rowspan` crosses two tables;
   // without lazy layout, all the rows are one table

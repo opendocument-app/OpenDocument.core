@@ -2397,23 +2397,45 @@ public:
       [[maybe_unused]] const ElementIdentifier element_id) const override {
     return AnchorType::at_page;
   }
+  [[nodiscard]] std::optional<TablePosition>
+  frame_anchor_cell(const ElementIdentifier element_id) const override {
+    const pugi::xml_node from =
+        get_one_cell_anchor(element_id).child("xdr:from");
+    if (!from) {
+      return std::nullopt;
+    }
+    return TablePosition(from.child("xdr:col").text().as_uint(),
+                         from.child("xdr:row").text().as_uint());
+  }
   [[nodiscard]] std::optional<Measure>
   frame_x(const ElementIdentifier element_id) const override {
+    if (const pugi::xml_node anchor = get_one_cell_anchor(element_id)) {
+      return read_emus_text(anchor.child("xdr:from").child("xdr:colOff"));
+    }
     return read_emus_attribute(
         get_frame_xfrm(element_id).child("a:off").attribute("x"));
   }
   [[nodiscard]] std::optional<Measure>
   frame_y(const ElementIdentifier element_id) const override {
+    if (const pugi::xml_node anchor = get_one_cell_anchor(element_id)) {
+      return read_emus_text(anchor.child("xdr:from").child("xdr:rowOff"));
+    }
     return read_emus_attribute(
         get_frame_xfrm(element_id).child("a:off").attribute("y"));
   }
   [[nodiscard]] std::optional<Measure>
   frame_width(const ElementIdentifier element_id) const override {
+    if (const pugi::xml_node anchor = get_one_cell_anchor(element_id)) {
+      return read_emus_attribute(anchor.child("xdr:ext").attribute("cx"));
+    }
     return read_emus_attribute(
         get_frame_xfrm(element_id).child("a:ext").attribute("cx"));
   }
   [[nodiscard]] std::optional<Measure>
   frame_height(const ElementIdentifier element_id) const override {
+    if (const pugi::xml_node anchor = get_one_cell_anchor(element_id)) {
+      return read_emus_attribute(anchor.child("xdr:ext").attribute("cy"));
+    }
     return read_emus_attribute(
         get_frame_xfrm(element_id).child("a:ext").attribute("cy"));
   }
@@ -2498,6 +2520,18 @@ private:
   get_freeform(const ElementIdentifier element_id) const {
     const pugi::xml_node shape = get_node(element_id).child("xdr:sp");
     return is_rgb_freeform(shape.child("xdr:spPr")) ? shape : pugi::xml_node();
+  }
+
+  /// The `xdr:oneCellAnchor` @p element_id where it holds something we draw.
+  /// [ECMA-376] 20.5.2.24: it states the place and the size, which the
+  /// `a:xfrm` may leave out.
+  [[nodiscard]] pugi::xml_node
+  get_one_cell_anchor(const ElementIdentifier element_id) const {
+    const pugi::xml_node anchor = get_node(element_id);
+    const bool drawn = anchor.child("xdr:pic") || get_freeform(element_id);
+    return drawn && std::string_view(anchor.name()) == "xdr:oneCellAnchor"
+               ? anchor
+               : pugi::xml_node();
   }
 
   /// The `a:xfrm` of what the anchor @p element_id holds.

@@ -719,6 +719,10 @@ public:
 
   [[nodiscard]] virtual AnchorType
   frame_anchor_type(ElementIdentifier element_id) const = 0;
+  [[nodiscard]] virtual std::optional<TablePosition>
+  frame_anchor_cell([[maybe_unused]] const ElementIdentifier element_id) const {
+    return {};
+  }
   [[nodiscard]] virtual std::optional<Measure>
   frame_x(ElementIdentifier element_id) const = 0;
   [[nodiscard]] virtual std::optional<Measure>
