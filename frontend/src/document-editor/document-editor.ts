@@ -220,7 +220,7 @@ export class DocumentEditor extends Installed {
       moveSlide: (request) =>
         this.composition.apart(() => this.slides.moveSlide(request ?? {})),
       currentSlide: this.slides.currentSlide,
-      hasCaret: () => this.caret.insertSpan() !== null,
+      hasCaret: () => this.composition.insertSpan() !== null,
       removeTable: this.tableGestures.removeTable,
       insertTable: (request) =>
         this.composition.apart(() =>

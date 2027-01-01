@@ -127,7 +127,7 @@ export class Comments extends Part<DocumentEditor> {
     }
     // one run, as the page names it
     text = text.replace(/[\r\n\t]+/g, " ").trim();
-    const at = this.owner.caret.insertSpan();
+    const at = this.owner.composition.insertSpan();
     if (at === null || this.owner.model.outOfScope(at)) {
       this.owner.model.refuse(at === null ? "range" : "outOfScope", at);
       return false;

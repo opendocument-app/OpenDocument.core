@@ -235,7 +235,7 @@ export class Pictures extends Part<DocumentEditor> {
       return true;
     }
 
-    const at = this.owner.caret.insertSpan();
+    const at = this.owner.composition.insertSpan();
     if (at === null || this.owner.model.outOfScope(at)) {
       this.owner.model.refuse(at === null ? "range" : "outOfScope", at);
       return false;

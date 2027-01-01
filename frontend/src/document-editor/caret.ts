@@ -16,6 +16,7 @@ import {
   paragraphOf,
   runOf,
   runsOf,
+  trailingBreakOf,
 } from "./model.ts";
 import type { Edge, Place, RunEdge, RunPlace, Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";
@@ -74,6 +75,18 @@ export function lookAt(place: Place): HTMLElement | null {
           0),
   );
   return before.pop() ?? runs[0] ?? null;
+}
+
+/// Whether @p place, which is in no run, has something that shows after it.
+export function leadsOn(place: Place) {
+  return (
+    place.run === null &&
+    place.after !== undefined &&
+    // spares the range, for the reason `trailingBreakOf` has
+    (place.after === null ||
+      place.after !== trailingBreakOf(place.paragraph)) &&
+    shows(gapOf(place.paragraph, place.after, null))
+  );
 }
 
 /// The end of the last run of @p paragraph, else the place beside its runs.
@@ -615,13 +628,8 @@ export class Caret extends Part<DocumentEditor> {
     );
   }
 
-  /// Where the host inserts: the selection, or the last one's end where a
-  /// control of the host took the selection away.
-  insertSpan(): Span | null {
-    const selection = this.context.selection();
-    if (selection !== null && selection.rangeCount > 0) {
-      return this.spanOf({});
-    }
+  /// The end of the last selection, null where it is gone.
+  lastSpan(): Span | null {
     const last = this.last;
     if (last === null || !this.owner.model.root.contains(last.startContainer)) {
       return null;

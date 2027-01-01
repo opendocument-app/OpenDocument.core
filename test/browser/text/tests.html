@@ -2182,6 +2182,39 @@
       check("nor does Enter before a break go past it", paragraph(30).nextElementSibling.textContent[0] === "w" &&
         paragraph(30).nextElementSibling.querySelectorAll("br[data-odr-id]").length === 2, paragraph(30).nextElementSibling.innerHTML);
 
+      // the text of the paragraphs from 30 on, a `/` per line break
+      function linesFrom(count) {
+        var found = [];
+        for (var each = paragraph(30); found.length < count; each = each.nextElementSibling) {
+          found.push(
+            Array.from(each.querySelectorAll("x-s,br[data-odr-id]"))
+              .map((node) => (node.tagName === "BR" ? "/" : node.textContent))
+              .join("")
+          );
+        }
+        return found.join("|");
+      }
+      between();
+      var rest = linesFrom(1).slice(4);
+      select(run(31).firstChild, 2);
+      odr.editing.paste({ text: "X\nY" });
+      check("lines pasted before a break stay before it", linesFrom(2) === "thX|Y//" + rest, linesFrom(2));
+      between();
+      select(run(31).firstChild, 2);
+      odr.editing.paste({ text: "", html: "<p>X</p><p>Y<br>Z</p>" });
+      check("and so does HTML", linesFrom(2) === "thX|Y/Z//" + rest, linesFrom(2));
+      between();
+      check("a paste between two breaks goes in there", odr.editing.paste({ text: "X\nY" }) && linesFrom(2) === "th/X|Y/" + rest, linesFrom(2));
+      between();
+      check("so does a line break", input("insertLineBreak") === "taken" && linesFrom(1) === "th///" + rest, linesFrom(1));
+      input("insertText", "x");
+      check("and a letter after it", linesFrom(1) === "th//x/" + rest, linesFrom(1));
+      between();
+      select(run(31).firstChild, 2);
+      input("insertLineBreak");
+      input("insertText", "x");
+      check("nor does one before a break go past it", linesFrom(1) === "th/x//" + rest, linesFrom(1));
+
       reset();
       run(31).style.fontWeight = "bold";
       select(run(31).firstChild, run(31).textContent.length);

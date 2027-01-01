@@ -12,7 +12,6 @@ import {
   gapOf,
   holdsField,
   isCollapsed,
-  lookAt,
   openingAt,
   type Opening,
   placeOf,
@@ -125,26 +124,17 @@ export class Composition extends Part<DocumentEditor> {
     return place === null ? null : caretSpan(place);
   }
 
-  /// Puts an empty run into @p home at @p opening, null for its end. An
-  /// operation inserts between two objects only by a split there.
+  /// Puts an empty run into @p home at @p opening, null for its end.
   private putRun(home: HTMLElement, opening: Opening | null): RunPlace {
-    const paragraphs = this.owner.paragraphs;
-    const look = lookAt({
-      run: null,
-      offset: 0,
-      paragraph: home,
-      after: opening?.after,
-    });
-    const split = opening !== null && !opening.last;
-    if (split) {
-      this.owner.history.perform(
-        paragraphs.splitParagraph(home, opening.after),
-      );
-    }
-    const run = this.edits.appendRun(home, "", look);
-    if (split) {
-      this.owner.history.perform(paragraphs.mergeParagraph(home));
-    }
+    const run = this.edits.openRun(
+      {
+        run: null,
+        offset: 0,
+        paragraph: home,
+        after: opening === null || opening.last ? undefined : opening.after,
+      },
+      "",
+    );
     return startOf(run);
   }
 
@@ -177,6 +167,14 @@ export class Composition extends Part<DocumentEditor> {
           paragraph: gap.home,
           after: gap.opening.after,
         });
+  }
+
+  /// Where the host inserts: the selection, or the last one's end where a
+  /// control of the host took the selection away.
+  insertSpan(): Span | null {
+    return this.context.selection()?.rangeCount
+      ? this.selected()
+      : this.owner.caret.lastSpan();
   }
 
   /// A run for a key at a caret that no run takes, null where there can be
