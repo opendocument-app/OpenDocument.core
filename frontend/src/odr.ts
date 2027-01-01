@@ -585,6 +585,7 @@ export interface PageEvents {
   "odr-page-change": CustomEvent<PageChangeDetail>;
   /// The page to turn to once it is laid out, -1 for none.
   "odr-page-wanted": CustomEvent<{ page: number }>;
+  "odr-page-print": CustomEvent<{ page: number }>;
   "odr-pages-change": CustomEvent<null>;
   "odr-pagination-change": CustomEvent<PaginationState>;
   "odr-pagination-leave": CustomEvent<null>;

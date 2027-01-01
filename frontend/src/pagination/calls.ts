@@ -74,6 +74,9 @@ export class Calls extends Part<Pagination> {
     this.context.listen(this.context.root, "odr-page-wanted", (event) => {
       this.passes.wantPage(event.detail.page);
     });
+    this.context.listen(this.context.root, "odr-page-print", (event) => {
+      this.passes.printPage(event.detail.page);
+    });
     this.context.listen(this.context.root, "odr-search-state", (event) => {
       this.passes.suspended.searching = event.detail.active;
       if (this.passes.suspended.searching) {
@@ -141,11 +144,18 @@ export class Calls extends Part<Pagination> {
       );
     }
     this.context.listen(window, "beforeprint", () => {
+      // `preparePrint` chose one of the pages
+      if (this.owner.column.querySelector(".odr-page-printed") !== null) {
+        return;
+      }
       this.passes.suspended.printing = true;
       this.passes.stop();
       this.owner.report();
     });
     this.context.listen(window, "afterprint", () => {
+      if (!this.passes.suspended.printing) {
+        return;
+      }
       this.passes.suspended.printing = false;
       this.passes.layOut();
     });

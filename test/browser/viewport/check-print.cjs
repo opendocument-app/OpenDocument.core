@@ -151,6 +151,35 @@ run(
     ]);
     const pdf = (await page.pdf()).toString("latin1");
     assert.equal(pdf.match(/\/Type\s*\/Page\b/g).length, 3);
+    // one page of a paginated text: its box without the foot margin, and not
+    // the text that follows
+    await page.goto("about:blank");
+    await page.setContent(
+      html(
+        ["document.css"],
+        `<div data-odr-pagination="true"><div class="odr-pagination-original"><div class="odr-text-flow">${"<x-p style='display:block;height:100px'>text</x-p>".repeat(99)}</div></div>
+        <template data-odr-page-template="root" data-odr-next-layout="root" data-odr-master-page="">
+          <div class="odr-page-outer odr-pagination-page odr-page" style="width:400px;height:300px">
+            <div class="odr-pagination-inner" style="margin-bottom:50px"><div class="odr-pagination-body"></div></div>
+          </div>
+        </template></div>`,
+        ["document-view.js", "pagination.js", "viewport.js"],
+      ),
+    );
+    await page.evaluate(() => odr.preparePrint({ page: 30, keep: true }));
+    assert.deepEqual(await both(".odr-page-printed", "height"), [
+      "300px",
+      "250px",
+    ]);
+    assert.equal(
+      await page.evaluate(() => {
+        const pages = document.querySelectorAll(".odr-page");
+        return Array.from(pages).filter((n) => n.offsetHeight > 0).length;
+      }),
+      1,
+    );
+    assert.equal(await style(".odr-pagination-pending", "display"), "none");
+
     console.log("PASS a print shows the document and nothing laid over it");
   },
   { chromiumOnly: true },

@@ -33,35 +33,101 @@ export class Print extends Part<Viewport> {
     return style;
   }
 
-  /// Has a print show @p page alone, until it is over, or with @p keep until the
-  /// next call; null for every page.
-  private narrow(page: Element | null, keep: boolean) {
+  /// The sheet of a page that pagination made: its box has the margins, and
+  /// leaves out the one at the foot, which could take a second, empty sheet.
+  private paginatedSheet(page: HTMLElement): string {
+    const inner = page.querySelector<HTMLElement>(
+      ":scope > .odr-pagination-inner",
+    );
+    if (inner === null) {
+      return "";
+    }
+    const height = page.style.height;
+    const margin = inner.style.marginBottom;
+    return (
+      (this.context.whole ? "@page{margin:0}" : "") +
+      (height && height !== "auto" && margin
+        ? `@media print{.odr-page-printed{height:calc(${height} - ${margin})!important}` +
+          ".odr-page-printed>.odr-pagination-inner{margin-bottom:0!important}}"
+        : "")
+    );
+  }
+
+  /// Has a print show the page at @p index alone, once it is there, until it is
+  /// over, or with @p keep until the next call; null for every page.
+  private narrow(index: number | null, keep: boolean) {
     this.widen?.();
-    if (page === null) {
+    if (index === null) {
       return;
     }
     const style = document.createElement("style");
-    style.textContent =
-      "@media print{[data-odr-print-page] .odr-page:not(.odr-page-printed){" +
-      "display:none!important}" +
-      ".odr-page-printed{break-before:auto!important;" +
-      "break-after:auto!important}}";
-    document.head.appendChild(style);
-    this.owner.body.setAttribute("data-odr-print-page", "");
-    page.classList.add("odr-page-printed");
-    const unlisten = keep
-      ? null
-      : this.context.listen(window, "afterprint", () => this.widen?.());
-    const release = this.context.own(() => {
-      style.remove();
-      this.owner.body.removeAttribute("data-odr-print-page");
-      page.classList.remove("odr-page-printed");
-    });
+    let page: HTMLElement | null = null;
+    const mark = () => {
+      const now = this.owner.pageList[index] as HTMLElement | undefined;
+      if (page?.isConnected || now === undefined) {
+        return;
+      }
+      page = now;
+      page.classList.add("odr-page-printed");
+      this.owner.body.setAttribute("data-odr-print-page", "");
+      style.textContent =
+        "@media print{[data-odr-print-page] .odr-page:not(.odr-page-printed){" +
+        "display:none!important}" +
+        ".odr-page-printed{break-before:auto!important;" +
+        "break-after:auto!important}}" +
+        this.paginatedSheet(page);
+      document.head.appendChild(style);
+    };
+    mark();
+    const stops = [
+      // a relayout replaces the page
+      this.context.listen(this.context.root, "odr-pagination-change", mark),
+      this.context.own(() => {
+        style.remove();
+        this.owner.body.removeAttribute("data-odr-print-page");
+        page?.classList.remove("odr-page-printed");
+      }),
+    ];
+    if (!keep) {
+      stops.push(
+        this.context.listen(window, "afterprint", () => this.widen?.()),
+      );
+    }
     this.widen = () => {
       this.widen = null;
-      unlisten?.();
-      release();
+      stops.forEach((stop) => stop());
+      this.context.dispatch("odr-page-print", { page: -1 });
     };
+    this.context.dispatch("odr-page-print", { page: index });
+  }
+
+  /// Resolves once pagination has filled the page at @p index, or has no such
+  /// page.
+  private filled(index: number | null): Promise<void> {
+    const over = () => {
+      const state = this.api.pagination?.getState();
+      return (
+        index === null ||
+        !state?.active ||
+        state.complete ||
+        this.owner.pageList.length > index + 1
+      );
+    };
+    if (over()) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      const stop = this.context.listen(
+        this.context.root,
+        "odr-pagination-change",
+        () => {
+          if (over()) {
+            stop();
+            resolve();
+          }
+        },
+      );
+    });
   }
 
   start() {
@@ -74,38 +140,45 @@ export class Print extends Part<Viewport> {
     // `afterprint`.
     this.api.preparePrint = (options) => {
       const index = options?.page ?? null;
-      const page = index === null ? null : (this.owner.pageList[index] ?? null);
-      const missing = index !== null && page === null;
-      this.narrow(page, options?.keep === true);
-      const all = Array.from(this.owner.chunks.all).filter(
-        (chunk) => page === null || page.contains(chunk),
-      );
+      this.narrow(index, options?.keep === true);
+      const widen = this.widen;
+      const pageOf = () =>
+        index === null ? null : (this.owner.pageList[index] ?? null);
+      const load = () => {
+        const page = pageOf();
+        return Promise.all(
+          Array.from(this.owner.chunks.all)
+            .filter((chunk) => index === null || page?.contains(chunk))
+            .map((chunk) =>
+              this.owner.chunks.load(chunk).then(
+                () => true,
+                () => false,
+              ),
+            ),
+        );
+      };
       let layout: HTMLStyleElement | null = null;
       let over = false;
       let stop: Stop;
-      const loaded = Promise.all(
-        all.map((chunk) =>
-          this.owner.chunks.load(chunk).then(
-            () => true,
-            () => false,
-          ),
-        ),
-      ).then((results) => {
-        if (over) {
-          return false;
-        }
-        layout = this.layOutAll();
-        const waits: Promise<unknown>[] = Array.from(
-          (page ?? this.owner.body).querySelectorAll("img"),
-          imageLoaded,
-        );
-        if (document.fonts?.ready) {
-          waits.push(document.fonts.ready);
-        }
-        return Promise.all(waits).then(
-          () => !missing && !results.includes(false),
-        );
-      });
+      const loaded = this.filled(index)
+        .then(load)
+        .then((results) => {
+          if (over) {
+            return false;
+          }
+          layout = this.layOutAll();
+          const waits: Promise<unknown>[] = Array.from(
+            (pageOf() ?? this.owner.body).querySelectorAll("img"),
+            imageLoaded,
+          );
+          if (document.fonts?.ready) {
+            waits.push(document.fonts.ready);
+          }
+          return Promise.all(waits).then(
+            () =>
+              (index === null || pageOf() !== null) && !results.includes(false),
+          );
+        });
       const late = new Promise<boolean>((resolve) => {
         const stopTimer = this.context.timeout(
           () => resolve(false),
@@ -121,6 +194,10 @@ export class Print extends Part<Viewport> {
         over = true;
         if (layout !== null) {
           layout.remove();
+        }
+        // all print where there is no such page
+        if (index !== null && pageOf() === null && this.widen === widen) {
+          widen?.();
         }
         const detail: PrintReadyDetail = { complete };
         this.context.emit("onPrintReady", detail);
