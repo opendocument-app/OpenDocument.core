@@ -181,6 +181,23 @@
       odr.editing.undo();
       odr.editing.setTool(null);
 
+      var box = layers[0].appendChild(document.createElement("div"));
+      box.style.cssText = "position:absolute;left:80px;top:60px";
+      box.innerHTML = '<div class="odr-stroke" data-odr-id="8" style="position:absolute;left:0;top:0;width:30pt;height:10pt"><svg viewBox="0 0 30 10" style="position:absolute;width:100%;height:100%"><path d="M0 5L30 5" stroke="#000"/></svg></div>';
+      var before = layers[0].children.length;
+      var line = box.firstElementChild.getBoundingClientRect();
+      odr.editing.setTool("eraser");
+      var corner = layers[0].getBoundingClientRect();
+      var x = (line.left + line.width / 2 - corner.left) * 0.75;
+      drag(0, [60, 5, 60, 110, x, 110, x, 5]);
+      check("a pass takes a line anchored to a cell with the others",
+        box.children.length === 0 && layers[0].children.length < before, layers[0].innerHTML);
+      odr.editing.undo();
+      check("and undo puts each back where it was",
+        box.children.length === 1 && layers[0].children.length === before);
+      odr.editing.setTool(null);
+      box.remove();
+
       odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 1 });
       check("a row put in between moves no line and drops no op",
         odr.editing.insertRows("above") === true && strokes(0) === 2 &&
@@ -207,6 +224,14 @@
       check("and goes", strokes(1) === 1);
       remote([{ op: "restoreElement", id: "9:1" }]);
       check("and comes back", strokes(1) === 2);
+      var anchored = layers[1].appendChild(document.createElement("div"));
+      anchored.style.cssText = "position:absolute;left:80px;top:30px";
+      anchored.innerHTML = '<div class="odr-stroke" data-odr-id="8" style="position:absolute;left:0;top:0;width:10pt;height:10pt"><svg viewBox="0 0 10 10"><path d="M0 0L10 10"/></svg></div>';
+      remote([{ op: "removeElement", id: 8 }]);
+      check("so does a line anchored to a cell", anchored.children.length === 0);
+      remote([{ op: "restoreElement", id: 8 }]);
+      check("which comes back to its cell", anchored.children.length === 1);
+      anchored.remove();
       odr.editing.setTool("pen");
       drag(0, [30, 10, 60, 40]);
       Promise.resolve().then(function () {

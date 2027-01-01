@@ -23,6 +23,16 @@ const std::string picture =
     R"(<a:blip r:embed="rId9"/></xdr:blipFill><xdr:spPr/></xdr:pic>)"
     R"(<xdr:clientData/></xdr:oneCellAnchor>)";
 
+/// A picture from B1 to D3, with @p transform in its properties.
+std::string two_cells(const std::string &transform) {
+  return R"(<xdr:twoCellAnchor><xdr:from><xdr:col>1</xdr:col><xdr:colOff>76200</xdr:colOff>)"
+         R"(<xdr:row>0</xdr:row><xdr:rowOff>38100</xdr:rowOff></xdr:from>)"
+         R"(<xdr:to><xdr:col>3</xdr:col><xdr:colOff>152400</xdr:colOff>)"
+         R"(<xdr:row>2</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:pic><xdr:spPr>)" +
+         transform +
+         R"(</xdr:spPr></xdr:pic><xdr:clientData/></xdr:twoCellAnchor>)";
+}
+
 Document with_drawing(const std::string &drawing) {
   return decode(workbook_with_parts(
       R"(<row r="1" ht="30"><c r="A1"><v>1</v></c></row>)"
@@ -70,11 +80,45 @@ TEST(OoxmlSpreadsheetAnchors, a_chart_takes_no_room) {
   EXPECT_FALSE(frame.width().has_value());
 }
 
-TEST(OoxmlSpreadsheetAnchors, a_two_cell_anchor_names_no_cell) {
-  const Document document = with_drawing(
-      R"(<xdr:twoCellAnchor><xdr:from><xdr:col>2</xdr:col><xdr:row>3</xdr:row></xdr:from>)"
-      R"(<xdr:to><xdr:col>4</xdr:col><xdr:row>5</xdr:row></xdr:to><xdr:pic/></xdr:twoCellAnchor>)");
-  EXPECT_FALSE(first_frame(document).anchor_cell().has_value());
+TEST(OoxmlSpreadsheetAnchors, a_two_cell_anchor_keeps_the_stated_size) {
+  const Document document = with_drawing(two_cells(
+      R"(<a:xfrm><a:off x="1" y="1"/><a:ext cx="1828800" cy="914400"/></a:xfrm>)"));
+  const Frame frame = first_frame(document);
+  EXPECT_EQ(frame.anchor_cell(), TablePosition(1, 0));
+  EXPECT_DOUBLE_EQ(frame.x()->magnitude_in(KnownUnit::pixel), 8);
+  EXPECT_DOUBLE_EQ(frame.y()->magnitude_in(KnownUnit::pixel), 4);
+  EXPECT_DOUBLE_EQ(frame.width()->magnitude_in(KnownUnit::inch), 2);
+  EXPECT_DOUBLE_EQ(frame.height()->magnitude_in(KnownUnit::inch), 1);
+}
+
+TEST(OoxmlSpreadsheetAnchors,
+     a_two_cell_anchor_without_a_size_spans_its_cells) {
+  for (const std::string transform :
+       {"", R"(<a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></a:xfrm>)"}) {
+    const Document document = with_drawing(two_cells(transform));
+    const Frame frame = first_frame(document);
+    // from 8px into B to 16px into D, and from 4px into row 1 of 40px to the
+    // top of row 3, past one of 20px
+    EXPECT_NEAR(frame.width()->magnitude_in(KnownUnit::pixel), 136, 1e-6);
+    EXPECT_NEAR(frame.height()->magnitude_in(KnownUnit::pixel), 56, 1e-6);
+  }
+}
+
+TEST(OoxmlSpreadsheetAnchors, a_level_line_keeps_its_height_of_zero) {
+  const Document document = with_drawing(two_cells(
+      R"(<a:xfrm><a:off x="1" y="1"/><a:ext cx="1828800" cy="0"/></a:xfrm>)"));
+  const Frame frame = first_frame(document);
+  EXPECT_DOUBLE_EQ(frame.width()->magnitude_in(KnownUnit::inch), 2);
+  EXPECT_DOUBLE_EQ(frame.height()->magnitude_in(KnownUnit::inch), 0);
+}
+
+TEST(OoxmlSpreadsheetAnchors, a_hidden_row_or_column_takes_no_room) {
+  const Document document = decode(workbook_with_parts(
+      R"(<row r="1" ht="30"/><row r="2" ht="15" hidden="1"/>)", two_cells(""),
+      "", "", R"(<cols><col min="3" max="3" width="20" hidden="1"/></cols>)"));
+  const Frame frame = first_frame(document);
+  EXPECT_NEAR(frame.width()->magnitude_in(KnownUnit::pixel), 72, 1e-6);
+  EXPECT_NEAR(frame.height()->magnitude_in(KnownUnit::pixel), 36, 1e-6);
 }
 
 TEST(OoxmlSpreadsheetAnchors, the_anchor_moves_with_its_cell) {

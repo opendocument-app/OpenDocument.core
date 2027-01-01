@@ -57,9 +57,12 @@ byte-copies the rest. pugixml does not parse the XML declaration, so save
 writes one. Every save sets `calcPr/@fullCalcOnLoad` ([ECMA-376] 18.2.2) so
 the reader recomputes what the evaluator cannot.
 
-**A `xdr:oneCellAnchor` names its cell** (`Frame::anchor_cell`), and its offset
-counts from there. The page sizes columns and rows by its own rules, so only
-the renderer knows where a cell is (`CellCorners` in `html/sheet.cpp`).
+**A drawing is placed by the cell its anchor names** (`Frame::anchor_cell`), and
+its offset counts from there. The page sizes columns and rows by its own rules,
+so only the renderer knows where a cell is (`CellCorners` in `html/sheet.cpp`).
+A `xdr:twoCellAnchor` keeps the size its `a:xfrm` states, so a picture is not
+distorted by the page's columns, and else spans its cells at Excel's sizes. An
+`xdr:absoluteAnchor` counts from A1.
 
 ## Features
 
@@ -87,5 +90,3 @@ the renderer knows where a cell is (`CellCorners` in `html/sheet.cpp`).
 - Hyperlinks (`link_href` is empty) and comments are not modelled.
   Comments move with row and column edits.
 - Preset shapes, the text and the theme colours of a freeform.
-- A `xdr:twoCellAnchor` is placed by its `a:xfrm`, which counts from A1 at the
-  widths of Excel, not by its cells.
