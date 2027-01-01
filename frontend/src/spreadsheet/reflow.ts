@@ -1,5 +1,6 @@
 // How far the text of a cell runs over the empty cells beside it, measured
 // again when a value changes.
+import { rowOf } from "./cells.ts";
 import type { SheetCells } from "./cells.ts";
 import type { SheetMarkup } from "./markup.ts";
 
@@ -47,24 +48,18 @@ export function findBounds<Cell>(line: CellState<Cell>[]) {
 
 export class SheetReflow {
   private readonly cells: SheetCells;
-  // The rows a `reflow` waits on, by label.
-  private readonly waiting = new Set<number>();
+  // The rows whose chunk is far, by element: an edit above moves the labels.
+  private readonly waiting = new Set<HTMLTableRowElement>();
   // The rows `together` has yet to reflow, null outside of one.
   private reflows: Set<number> | null = null;
 
   constructor(markup: SheetMarkup, cells: SheetCells) {
     this.cells = cells;
     markup.context.listen(markup.table, "odr-chunk-near", (event) => {
-      this.waiting.forEach((row) => {
-        const entry = this.cells.rows().get(row);
-        if (
-          entry === undefined ||
-          (event.target as Element).contains(entry.tr)
-        ) {
-          this.waiting.delete(row);
-          if (entry !== undefined) {
-            this.reflow(row);
-          }
+      this.waiting.forEach((tr) => {
+        if ((event.target as Element).contains(tr)) {
+          this.waiting.delete(tr);
+          this.reflow(rowOf(tr));
         }
       });
     });
@@ -140,11 +135,10 @@ export class SheetReflow {
   // for one the sheet does not hold.
   private spillsOf(row: number): Spill[] | null {
     // a far chunk has no geometry: its rows wait until it is near
-    const at = this.cells.rows().get(row);
-    const chunk = at === undefined ? null : at.tr.closest(".odr-chunk");
+    const tr = this.cells.rows().get(row)?.tr;
     // without lazy layout, the rows are in no chunk
-    if (chunk !== null && !chunk.classList.contains("odr-chunk-near")) {
-      this.waiting.add(row);
+    if (tr?.closest(".odr-chunk:not(.odr-chunk-near)")) {
+      this.waiting.add(tr);
       return [];
     }
     const line = this.rowState(row);
