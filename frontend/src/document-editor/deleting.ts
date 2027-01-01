@@ -77,13 +77,9 @@ export class Deleting extends Part<DocumentEditor> {
   /// end of the word or line, or `extendForDelete` at the end of a paragraph.
   reach(type: string, at: Span): Span | null {
     const unit = units[type];
-    // Chromium states a delete to the end of a line down into the next
-    // paragraph
-    if (
-      /LineForward$/.test(type) &&
-      at.start.paragraph !== at.end.paragraph &&
-      this.context.selection()?.isCollapsed
-    ) {
+    // Chromium states a delete to the end of a line down into the next one,
+    // past a line break or into the next paragraph
+    if (/LineForward$/.test(type) && this.context.selection()?.isCollapsed) {
       at = { start: at.start, end: at.start };
     }
     if (unit !== undefined && isCollapsed(at)) {

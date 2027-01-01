@@ -2139,6 +2139,31 @@
         under.isConnected && under.textContent === kept && paragraph(30).textContent.length === 3,
         paragraph(30).textContent + "|" + under.textContent
       );
+      [
+        [1, "otwo", true],
+        [3, "onetwo", false],
+      ].forEach(function (c) {
+        reset();
+        var ahead = run(96).firstChild;
+        var next = run(97).firstChild;
+        select(ahead, c[0]);
+        input("deleteHardLineForward", null, {
+          targetRanges: [
+            new StaticRange({
+              startContainer: ahead,
+              startOffset: c[0],
+              endContainer: next,
+              endOffset: 1,
+            }),
+          ],
+        });
+        check(
+          "one stated past a line break from " + c[0] + " leaves what follows it",
+          paragraph(95).textContent === c[1] &&
+            (paragraph(95).querySelector('br[data-odr-id="101"]') !== null) === c[2],
+          paragraph(95).innerHTML
+        );
+      });
 
       // Typing over a selected line break replaces it.
       reset();
