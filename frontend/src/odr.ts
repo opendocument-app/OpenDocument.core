@@ -527,6 +527,8 @@ export interface Sheet extends OdrSheet {
   goToCell(column: number, row: number): boolean;
   inGrid(column: number, row: number): boolean;
   extent(): SheetExtent;
+  /// The extent of the whole sheet, null where the page shows all of it.
+  cut(): SheetExtent | null;
   reach(): CellPosition;
   materialize(column: number, row: number): MadeCells | null;
   unmaterialize(made: MadeCells): void;

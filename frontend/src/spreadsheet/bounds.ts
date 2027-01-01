@@ -14,6 +14,10 @@ export class SheetBounds {
   readonly growsRight: boolean;
   readonly growsDown: boolean;
   contentRows: number;
+  // the extent of the whole sheet as the page states it, where that shows less
+  private readonly statedCut: [number, number] | null;
+  private readonly statedRows: number;
+  private readonly statedColumns: number;
 
   constructor(markup: SheetMarkup, cells: SheetCells) {
     this.markup = markup;
@@ -27,22 +31,38 @@ export class SheetBounds {
       extent !== null && (cutAt === null || cutAt[0] <= extent[0]);
     this.growsDown =
       extent !== null && (cutAt === null || cutAt[1] <= extent[1]);
-    const statedRows = extent === null ? 0 : extent[1];
-    this.contentRows = statedRows;
-    markup.context.own(() => this.moveRows(this.contentRows - statedRows));
+    this.statedCut = cutAt;
+    this.statedRows = extent === null ? 0 : extent[1];
+    this.statedColumns = this.contentColumns();
+    this.contentRows = this.statedRows;
+    markup.context.own(() => this.restate());
   }
 
-  /// States the @p count rows the edits added, which stay in the document.
-  private moveRows(count: number) {
+  /// @p stated with the columns and rows the edits added.
+  private edited(stated: [number, number]): SheetExtent {
+    return {
+      columns: stated[0] + this.contentColumns() - this.statedColumns,
+      rows: stated[1] + this.contentRows - this.statedRows,
+    };
+  }
+
+  /// States what the edits added, which stays in the document.
+  private restate() {
     ["data-odr-sheet-extent", "data-odr-cut"].forEach((name) => {
       const stated = this.pairOf(name);
-      if (count !== 0 && stated !== null) {
+      if (stated !== null) {
+        const edited = this.edited(stated);
         this.markup.table.setAttribute(
           name,
-          `${stated[0]},${stated[1] + count}`,
+          `${edited.columns},${edited.rows}`,
         );
       }
     });
+  }
+
+  /// The extent of the whole sheet, null where the page shows all of it.
+  cutExtent(): SheetExtent | null {
+    return this.statedCut === null ? null : this.edited(this.statedCut);
   }
 
   private pairOf(name: string): [number, number] | null {

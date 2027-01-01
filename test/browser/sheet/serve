@@ -41,6 +41,7 @@ serve(
         "formula-old-chrome.html",
         "formula-chain.html",
         "formula-structure.html",
+        "formula-cut.html",
         "formula-sheets.html",
         "formula-input.html",
         "formula-scope.html",

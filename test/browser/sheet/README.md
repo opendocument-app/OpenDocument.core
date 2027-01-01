@@ -75,6 +75,8 @@ A page holds one `.odr-sheet`, except `sheets.html`, which holds two.
   file styled; the ops, one undo step per gesture, and the chords.
 - `cut.html`: a sheet the limits cut. Enabling the mode and a move past the
   rendered extent refuse with `sheetCut`; the edge of the sheet itself does not.
+- `formula-cut.html`: a sheet cut by its columns alone. Formulas and the
+  size of the whole sheet follow rows and columns put in and taken out.
 - `csv.html`: a page that states `data-odr-sheet-styles="false"`, as a csv
   does. A format and a toggle refuse with `unsupportedEdit`; a value is
   written.
