@@ -206,7 +206,8 @@ export class SheetOps extends Part<WorkbookEditor> {
 
   /// A host's sheet gesture. Without a `sheet` it is about the active one.
   sheetGesture(kind: "insertSheet" | "removeSheet" | "moveSheet") {
-    return (request: SheetRequest) => {
+    return (request?: SheetRequest | null) => {
+      request ??= {};
       const current = this.editors.active();
       current.overlay.finish();
       if (!this.api.editing.isEnabled()) {

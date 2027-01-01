@@ -13,7 +13,7 @@ type HostCallback = Exclude<
 
 type HostDetail<K extends HostCallback> = Parameters<NonNullable<Odr[K]>>[0];
 
-export const refusalMessages = {
+const refusalMessages = {
   newLine: "a line break inside a paragraph is not supported",
   formula: "cell holds a formula",
   rich: "cell holds more than text",
@@ -46,7 +46,7 @@ export class HostCallbacks extends Part<Editing> {
   }
 
   /// Falls back to `readOnly` for a reason no script here states.
-  refusal(reason: EditRefusedReason) {
+  refusal(reason: EditRefusedReason | keyof typeof refusalMessages) {
     const known = Object.prototype.hasOwnProperty.call(refusalMessages, reason)
       ? reason
       : "readOnly";

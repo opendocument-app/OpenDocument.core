@@ -269,7 +269,8 @@ type Gestures = {
   [K in Exclude<EditGesture, "setTool">]?: OdrEditing[K];
 };
 
-/// What a format's editor hands to `Editing.attach`.
+/// What a format's editor hands to `Editing.attach`. `supports` says which of its
+/// gestures the document has no use for.
 export interface Editor extends Gestures {
   operations(): Op[];
   /// The edit still open, which a save takes too.
@@ -410,8 +411,11 @@ export interface PageModule {
 }
 
 export interface Editing {
+  /// Every one there is.
+  readonly gestures: readonly EditGesture[];
   /// `odr.editing.supports` in @p scope.
   supportsIn(gesture: EditGesture, scope: EditingScope): boolean;
+  /// Throws where the document has an editor.
   attach(editor: Editor): void;
   sentLog(
     invert: (op: Op) => Op | null,

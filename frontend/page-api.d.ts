@@ -574,7 +574,8 @@ export interface OdrEditing {
   /** Whether `enable` would succeed. */
   isEditable(): boolean;
   /** Sets what an empty text box of a slide or a drawing page shows while
-   * editing. An empty string shows nothing. */
+   * editing, "Add text" when `HtmlConfig` states none. An empty string shows
+   * nothing. */
   setFramePrompt(text: string): void;
   scope(): EditingScope;
   /** Whether this page has a use for a call. What is selected can still refuse
@@ -588,7 +589,9 @@ export interface OdrEditing {
   /** Formats the selection. With nothing selected it formats the word at the
    * caret, else what is typed next. */
   format(style: FormatStyle): boolean;
-  /** Turns a property on or off. A mixed selection turns on. */
+  /** Turns a property on or off. A mixed selection turns on. At a caret beside a
+   * word it waits for what is typed next, and {@link Odr.onSelectionChange}
+   * shows it meanwhile. */
   toggle(property: ToggleProperty): boolean;
   /** Moves the selected paragraphs half an inch in, or out with `true`. An item
    * of a list moves by a level. Only in a document that is no spreadsheet. */
@@ -645,8 +648,9 @@ export interface OdrEditing {
   /** The index of the layout with a title and a content, which a new slide
    * usually has, in whatever language it is named. Null where there is none. */
   usualSlideLayout(): number | null;
-  /** The index of the slide that a call without a `page` works on. Null outside
-   * a presentation. */
+  /** The index of the slide that a call without a `page` works on: the selected
+   * one while any of it shows, else the one the reader is on. Null outside a
+   * presentation. */
   currentSlide(): number | null;
   insertSlide(request?: InsertSlideRequest | null): boolean;
   /** Removes a slide, or several at once. The last one stays. */
@@ -668,24 +672,30 @@ export interface OdrEditing {
   /** Inserts a picture, on a slide or a drawing page, or in a text at the
    * caret, see `hasCaret`. */
   insertImage(request: InsertImageRequest): boolean;
-  /** Arms a drawing tool, or none with null. Another name throws. */
+  /** Arms a drawing tool, or none with null. Another name throws. A line, and
+   * what one pass of the eraser takes, is one undo step. */
   setTool(tool?: DrawingTool | null): boolean;
   /** The tool armed, null for none. */
   getTool(): DrawingTool | null;
   /** Sets what the pen draws with. What is left out stays. False, and nothing
    * changed, for a value it does not take. */
   setPen(style: Partial<PenStyle>): boolean;
-  /** Inserts a comment after the selection. Only in a text document. */
+  /** Inserts a comment after the selection, dated now. The user edits its text
+   * in its popover. Only in a text document. */
   insertComment(request?: InsertCommentRequest | null): boolean;
-  /** Inserts a table at the caret. Only in a text document, and not in a list,
-   * a table or a text box. */
+  /** Inserts a table at the caret, where it splits the paragraph unless it is
+   * at its start. Only in a text document, and not in a list, a table or a text
+   * box. */
   insertTable(request?: InsertTableRequest | null): boolean;
-  /** Removes the table the caret is in. */
+  /** Removes the table the caret is in, with a frame that holds nothing
+   * else. */
   removeTable(): boolean;
-  /** Inserts rows above the cell the caret is in, or below. */
+  /** Inserts rows above the cell the caret is in, or below. A merged cell they
+   * fall into grows over them. */
   insertTableRow(request?: InsertTableLinesRequest | null): boolean;
   /** Removes the rows of the cell the caret is in. Not where they are all the
-   * table has, or a merged cell reaches past them. */
+   * table has, or a merged cell reaches past them. While connected it cannot be
+   * taken back. */
   removeTableRow(): boolean;
   /** Inserts columns left of the cell the caret is in, or right. */
   insertTableColumn(request?: InsertTableLinesRequest | null): boolean;
@@ -959,9 +969,9 @@ export interface DrawingToolChangeDetail {
 }
 
 export interface PenStyle {
-  /** As `#rrggbb`. */
+  /** As `#rrggbb`, `#1a73e8` at first. */
   color: string;
-  /** A length from 1/12700pt to 1584pt, such as `2pt`. */
+  /** A length from 1/12700pt to 1584pt, `2pt` at first. */
   width: string;
 }
 

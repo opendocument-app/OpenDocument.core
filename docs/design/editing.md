@@ -103,8 +103,10 @@ map onto the element model.
 
 `odr.editing` owns the mode, the operation log, undo/redo, refusals and the
 host callbacks (`onEditChange`, `onSelectionChange`, `onEditRefused` with
-`odr::ErrorCode` names). Format editors call `attach({...})` of `parts.editing`;
-their operations are concatenated and undo tries each in turn.
+`odr::ErrorCode` names). The format's editor calls `attach({...})` of
+`parts.editing`; a document has one, and a second throws. A gesture is a call
+of `odr.editing` that the editor carries out: `editing.ts` lists them, hands each
+on under its name and refuses what the editor does not have.
 `odr.editing.supports(name)` says whether the page takes a gesture, so a
 host can hide its control.
 

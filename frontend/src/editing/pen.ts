@@ -87,12 +87,7 @@ export class Pen extends Part<Editing> {
   private drawing: PenDrawing | EraserPass | null = null;
 
   strokes() {
-    for (let i = this.owner.editors.all.length - 1; i >= 0; --i) {
-      if (this.owner.editors.all[i].strokes !== undefined) {
-        return this.owner.editors.all[i].strokes!;
-      }
-    }
-    return null;
+    return this.owner.editor?.strokes ?? null;
   }
 
   setTool(next: DrawingTool | null) {

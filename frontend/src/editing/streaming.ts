@@ -11,7 +11,6 @@ import type {
   SessionMessage,
   TransactionMessage,
 } from "../../page-api";
-import { refusalMessages } from "./host-callbacks.ts";
 import { Part } from "../lifecycle.ts";
 import type { Editing } from "./editing.ts";
 
@@ -32,8 +31,8 @@ export class Streaming extends Part<Editing> {
     return this.outbox.session!;
   }
 
-  private get editors() {
-    return this.owner.editors;
+  private get editor() {
+    return this.owner.editor;
   }
 
   /// Rewrites the unanswered transactions to run after @p remote, which the
@@ -58,7 +57,7 @@ export class Streaming extends Part<Editing> {
       pending[i].ops = mine.ops!;
       remote = theirs.ops!;
       // a transaction's inverse runs where the remote ops past it do
-      this.editors.tell("rebase", {
+      this.editor?.rebase?.({
         transaction: pending[i].id,
         ops: remote,
         transform: this.session.transform!,
@@ -67,40 +66,32 @@ export class Streaming extends Part<Editing> {
     return { ops: remote, conflict: -1 };
   }
 
-  /// Takes back @p transactions, newest first; false where an editor could
+  /// Takes back @p transactions, newest first; false where the editor could
   /// not, which ends the connection.
   private rollback(transactions: number[]) {
-    let taken = true;
-    for (const editor of this.editors.all) {
-      if (
-        typeof editor.rollback === "function" &&
-        !editor.rollback(transactions)
-      ) {
-        taken = false;
-      }
-    }
-    if (!taken) {
-      this.context.emit(
-        "onError",
-        this.owner.callbacks.codes.unnameableEdit || 0,
-        refusalMessages.unnameableEdit,
-      );
-      this.disconnect();
-    }
-    return taken;
+    return (
+      (this.editor?.rollback?.(transactions) ?? true) ||
+      this.fail("unnameableEdit")
+    );
+  }
+
+  /// Tells the host that the page left the state of the session, and ends the
+  /// connection.
+  private fail(reason: "unnameableEdit" | "EditConflict") {
+    const refused = this.owner.callbacks.refusal(reason);
+    this.context.emit("onError", refused.code, refused.message);
+    this.disconnect();
+    return false;
   }
 
   readonly connect = (host?: EditHost) => {
     host ??= {};
-    // an editor that streams says so; one that does not would drop every
-    // edit, and edits made before connecting never reach the session
-    const streams = this.editors.all.some(
-      (editor) => typeof editor.connect === "function",
-    );
+    // an editor without `connect` would drop every edit, and edits made
+    // before connecting never reach the session
     if (
       !this.owner.mode.editable ||
-      !streams ||
-      this.editors.operations().length > 0
+      this.editor?.connect === undefined ||
+      this.editor.operations().length > 0
     ) {
       return false;
     }
@@ -164,7 +155,7 @@ export class Streaming extends Part<Editing> {
         }
       });
     }
-    this.editors.tell("connect", connected.client);
+    this.editor.connect(connected.client);
     this.owner.presence.schedulePresence();
     return true;
   };
@@ -174,7 +165,7 @@ export class Streaming extends Part<Editing> {
     if (this.outbox.session !== null) {
       this.outbox.session = null;
       this.owner.presence.clearPeers();
-      this.editors.tell("disconnect");
+      this.editor?.disconnect?.();
     }
   };
 
@@ -198,13 +189,7 @@ export class Streaming extends Part<Editing> {
   private takeAck(message: AckMessage) {
     if (this.session.refused.includes(message.id)) {
       // the page and the session disagree on what conflicts
-      this.context.emit(
-        "onError",
-        this.owner.callbacks.codes.EditConflict || 0,
-        refusalMessages.EditConflict,
-      );
-      this.disconnect();
-      return false;
+      return this.fail("EditConflict");
     }
     if (!this.answers(message.id)) {
       return false;
@@ -212,7 +197,7 @@ export class Streaming extends Part<Editing> {
     this.outbox.remember(message.revision, this.session.inFlight!.ops);
     this.session.revision = message.revision;
     this.session.inFlight = null;
-    this.editors.tell("acknowledged", message.id);
+    this.editor?.acknowledged?.(message.id);
     this.outbox.send();
     this.owner.presence.takeAhead();
     this.owner.presence.schedulePresence();
@@ -228,7 +213,7 @@ export class Streaming extends Part<Editing> {
       return false;
     }
     // an open composition is a step too, and goes out before the rest
-    this.editors.tell("settle");
+    this.editor?.settle?.();
     // transactions sent after it were made on top of it, so they go too
     this.outbox.flush();
     if (this.outbox.session === null) {
@@ -244,12 +229,12 @@ export class Streaming extends Part<Editing> {
       transaction: message.id,
       detail: message.reason === undefined ? null : message.reason,
     });
-    this.editors.changed();
+    this.owner.changed();
     return true;
   }
 
   private takeTransaction(message: RemoteTransactionMessage) {
-    this.editors.tell("settle");
+    this.editor?.settle?.();
     this.outbox.flush();
     // each call of the host may end the connection
     if (this.outbox.session === null) {
@@ -260,13 +245,7 @@ export class Streaming extends Part<Editing> {
       if (this.session.transform === null) {
         // the session ordered it before what this page has unanswered,
         // and the page has no transform: the host renders it again
-        this.context.emit(
-          "onError",
-          this.owner.callbacks.codes.unnameableEdit || 0,
-          refusalMessages.unnameableEdit,
-        );
-        this.disconnect();
-        return false;
+        return this.fail("unnameableEdit");
       }
       remote = this.rebase(message.ops);
     }
@@ -292,14 +271,8 @@ export class Streaming extends Part<Editing> {
         return false;
       }
     }
-    if (!this.editors.ask("applyRemote", remote.ops)) {
-      this.context.emit(
-        "onError",
-        this.owner.callbacks.codes.unnameableEdit || 0,
-        refusalMessages.unnameableEdit,
-      );
-      this.disconnect();
-      return false;
+    if (!this.editor?.applyRemote?.(remote.ops)) {
+      return this.fail("unnameableEdit");
     }
     if (this.outbox.session === null) {
       return true;
@@ -314,7 +287,7 @@ export class Streaming extends Part<Editing> {
     );
     this.outbox.send();
     this.owner.presence.takeAhead();
-    this.editors.changed();
+    this.owner.changed();
     return true;
   }
 

@@ -153,7 +153,7 @@ export class DocumentEditor extends Installed {
         (properties as FormatKey[])
           .concat(paragraphKeys)
           .filter((key) => this.model.offers("data-odr-formats", key)),
-      shiftIndent: this.format.shiftIndent,
+      shiftIndent: (out) => this.format.shiftIndent(out === true),
       strokes: this.strokes.calls,
       supports: (gesture, scope) => {
         // hosts tell a sheet by these
@@ -203,7 +203,7 @@ export class DocumentEditor extends Installed {
             (inserts === "picture" || this.model.pages().length === 0))
         );
       },
-      paste: this.pasting.pasteRequest,
+      paste: (request) => this.pasting.pasteRequest(request ?? {}),
       insertSlide: (request) =>
         this.composition.apart(() => this.slides.insertSlide(request ?? {})),
       insertTextBox: (request) =>

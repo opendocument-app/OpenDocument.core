@@ -32,7 +32,7 @@ export class Mode extends Part<Editing> {
     if (!this.editing) {
       this.editing = true;
       this.context.root.classList.add("odr-editing");
-      this.owner.editors.tell("enable");
+      this.owner.editor?.enable?.();
       this.modeChange(null);
     }
     return true;
@@ -41,10 +41,10 @@ export class Mode extends Part<Editing> {
   readonly disable = () => {
     if (this.editing) {
       // while an editor still takes what is open
-      this.owner.editors.tell("finish");
+      this.owner.editor?.finish?.();
       this.editing = false;
       this.owner.pen.setTool(null);
-      this.owner.editors.tell("disable");
+      this.owner.editor?.disable?.();
       this.context.root.classList.remove("odr-editing");
       this.modeChange(null);
     }

@@ -18,7 +18,7 @@ interface PeerState extends Peer {
   movedAt: number;
 }
 
-type Resolver = Editor & Required<Pick<Editor, "resolveSelection">>;
+type Resolve = NonNullable<Editor["resolveSelection"]>;
 
 const COLORS = [
   "#d93025",
@@ -60,17 +60,12 @@ export class Presence extends Part<Editing> {
     ) {
       return;
     }
+    const editor = this.owner.editor;
     // an editor that cannot say where its selection is says nothing
-    const tells = this.owner.editors.all.filter(
-      (editor) => typeof editor.presence === "function",
-    );
-    if (tells.length === 0) {
+    if (editor?.presence === undefined) {
       return;
     }
-    let selection: EditSelection | null = null;
-    for (let i = tells.length - 1; i >= 0 && selection === null; --i) {
-      selection = tells[i].presence!();
-    }
+    const selection = editor.presence();
     const key = JSON.stringify(selection);
     if (key === this.session.presence) {
       return;
@@ -92,22 +87,15 @@ export class Presence extends Part<Editing> {
     }
   };
 
-  /// The editor that shows a selection on the page, null for none.
-  private resolver(): Resolver | null {
-    for (let i = this.owner.editors.all.length - 1; i >= 0; --i) {
-      if (typeof this.owner.editors.all[i].resolveSelection === "function") {
-        return this.owner.editors.all[i] as Resolver;
-      }
-    }
-    return null;
-  }
-
   /// Hands every peer to `remote-marks.ts`, which asks the editor each time it
   /// draws where the selection shows: `{ranges, caret, boxes}`.
   private readonly drawPeers = () => {
     this.drawFrame = false;
-    const editor = this.resolver();
-    if (this.parts.remoteMarks === undefined || editor === null) {
+    const resolveSelection = this.owner.editor?.resolveSelection;
+    if (
+      this.parts.remoteMarks === undefined ||
+      resolveSelection === undefined
+    ) {
       return;
     }
     const keys: Record<string, boolean> = {};
@@ -121,10 +109,10 @@ export class Presence extends Part<Editing> {
         resolve() {
           return peer.selection === null
             ? null
-            : editor.resolveSelection(peer.selection);
+            : resolveSelection(peer.selection);
         },
         reveal: () => {
-          this.reveal(editor, peer);
+          this.reveal(resolveSelection, peer);
         },
       });
     });
@@ -134,21 +122,21 @@ export class Presence extends Part<Editing> {
       }
     });
     if (this.followed !== null && this.peers.has(this.followed)) {
-      this.reveal(editor, this.peers.get(this.followed)!);
+      this.reveal(resolveSelection, this.peers.get(this.followed)!);
     }
   };
 
   /// Brings @p peer's selection into view: its page turned to and its chunk
   /// laid out first, where it is in one the page has not.
-  private reveal(editor: Resolver, peer: PeerState) {
+  private reveal(resolve: Resolve, peer: PeerState) {
     let shown: ShownSelection | null =
-      peer.selection === null ? null : editor.resolveSelection(peer.selection);
+      peer.selection === null ? null : resolve(peer.selection);
     if (!shown) {
       return;
     }
     if (shown.target && this.parts.chunks !== undefined) {
       this.parts.chunks.show(shown.target);
-      shown = editor.resolveSelection(peer.selection!)!;
+      shown = resolve(peer.selection!)!;
     }
     const box = (shown.boxes ?? [])[0];
     const node = shown.caret
@@ -172,8 +160,11 @@ export class Presence extends Part<Editing> {
   }
 
   private movedPast(selection: EditSelection | null, ops: Op[]) {
-    return moved(selection, ops, this.session.movePosition, (points) =>
-      this.owner.editors.ask("precedes", points),
+    return moved(
+      selection,
+      ops,
+      this.session.movePosition,
+      (points) => this.owner.editor?.precedes?.(points) ?? false,
     );
   }
 
