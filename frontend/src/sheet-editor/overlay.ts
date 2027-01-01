@@ -364,10 +364,7 @@ export class CellOverlay {
     }
     this.sheet.api.pin(at);
     if (columns !== 0 || rows !== 0) {
-      const next = {
-        column: at.column + columns,
-        row: rows === 0 ? at.row : this.sheet.api.rowBeside(at.row, rows),
-      };
+      const next = this.sheet.api.beside(at, columns, rows);
       if (!this.sheet.api.goToCell(next.column, next.row)) {
         this.sheet.refuseCut(next.column, next.row);
       }

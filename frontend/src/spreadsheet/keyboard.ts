@@ -123,10 +123,7 @@ export class SheetKeyboard {
       }
       const widens = event.shiftKey && event.key !== "Tab";
       const base = widens ? from : (at as CellPosition);
-      const to = {
-        column: base.column + step[0],
-        row: step[1] === 0 ? base.row : this.cells.rowBeside(base.row, step[1]),
-      };
+      const to = this.cells.beside(base, step[0], step[1], widens);
       if (
         !(widens
           ? this.widenTo(to)

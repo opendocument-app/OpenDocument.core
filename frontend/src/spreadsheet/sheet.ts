@@ -91,7 +91,7 @@ export class SheetView {
       rectOf: (columns, rows) => grid.rectOf(columns, rows),
       selectedCells: () => selection.selectedCells(),
       selectedRows: () => selection.selectedRows(),
-      rowBeside: (row, by) => cells.rowBeside(row, by),
+      beside: (at, columns, rows) => cells.beside(at, columns, rows),
       insertRows: (row, count, after) => rowEdits.insertRows(row, count, after),
       deleteRuns: (runs) => rowEdits.deleteRuns(runs),
       restoreRuns: (runs, after) => rowEdits.restoreRuns(runs, after),

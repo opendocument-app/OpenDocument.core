@@ -134,9 +134,21 @@ export class SheetCells {
     return labels?.[place] ?? place;
   }
 
-  // The row @p by further down than @p row as the sheet shows them.
-  rowBeside(row: number, by: number) {
-    return this.rowAt(this.placeOf(row) + by);
+  // Where a step from @p at leads, as the sheet shows the rows. A merged cell
+  // is left at its far side, unless the step @p widens a selection.
+  beside(
+    at: CellPosition,
+    columns: number,
+    rows: number,
+    widens = false,
+  ): CellPosition {
+    const cell = widens ? null : this.cellAt(at.column, at.row);
+    const right = columns > 0 ? (cell?.colSpan ?? 1) - 1 : 0;
+    const down = rows > 0 ? (cell?.rowSpan ?? 1) - 1 : 0;
+    return {
+      column: at.column + right + columns,
+      row: rows === 0 ? at.row : this.rowAt(this.placeOf(at.row) + down + rows),
+    };
   }
 
   // Where a `td` sits, the way an op names it. Null for anything else - a
