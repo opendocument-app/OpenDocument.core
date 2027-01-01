@@ -14,7 +14,6 @@
 #include <odr/table_position.hpp>
 
 namespace odr {
-struct TablePosition;
 class File;
 struct TextStyle;
 struct ParagraphStyle;

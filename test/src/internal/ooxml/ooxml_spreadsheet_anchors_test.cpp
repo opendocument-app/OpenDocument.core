@@ -37,6 +37,15 @@ Frame first_frame(const Document &document) {
   return {};
 }
 
+std::string page_of(const Document &document) {
+  std::ostringstream page;
+  html::translate(document, HtmlConfig(), Logger::null())
+      .list_views()
+      .front()
+      .write_html(page);
+  return page.str();
+}
+
 } // namespace
 
 TEST(OoxmlSpreadsheetAnchors, a_one_cell_anchor_places_and_sizes_a_picture) {
@@ -72,18 +81,21 @@ TEST(OoxmlSpreadsheetAnchors, the_anchor_moves_with_its_cell) {
   const Document document = with_drawing(picture);
   first_sheet(document).insert_rows(1, 2);
   EXPECT_EQ(first_frame(document).anchor_cell(), TablePosition(2, 5));
+  first_sheet(document).insert_columns(0, 1);
+  EXPECT_EQ(first_frame(document).anchor_cell(), TablePosition(3, 5));
   EXPECT_EQ(first_frame(saved_document(document)).anchor_cell(),
-            TablePosition(2, 5));
+            TablePosition(3, 5));
 }
 
 TEST(OoxmlSpreadsheetAnchors, the_page_places_the_picture_at_its_cell) {
-  const Document document = with_drawing(picture);
-  std::ostringstream page;
-  html::translate(document, HtmlConfig(), Logger::null())
-      .list_views()
-      .front()
-      .write_html(page);
-  // two columns of 44px; rows of 40+3, 19 and, past the content, 20px
-  EXPECT_NE(page.str().find("position:absolute;left:88px;top:82px;"),
-            std::string::npos);
+  // two columns of 44px; rows of 40+3, 19.1875 and, past the content, 20px
+  EXPECT_TRUE(page_of(with_drawing(picture))
+                  .contains("position:absolute;left:88px;top:82.1875px;"));
+}
+
+TEST(OoxmlSpreadsheetAnchors, a_cell_past_the_grid_is_placed_at_its_end) {
+  std::string far = picture;
+  far.replace(far.find("<xdr:col>2<"), 11, "<xdr:col>4294967295<");
+  // four columns of 44px and the rest of the 16384 at 64px
+  EXPECT_TRUE(page_of(with_drawing(far)).contains("left:1048496px;"));
 }

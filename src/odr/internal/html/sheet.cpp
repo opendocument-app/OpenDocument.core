@@ -84,9 +84,10 @@ constexpr double digit_pixels = 7.5;
 constexpr double gutter_padding_pixels = 14;
 /// What a row that states no height is estimated at, before it is laid out.
 constexpr double estimated_row_pixels = 20;
-/// What the page lays a row out at where its cells hold one line, and what the
-/// padding and the border of a cell add to a stated height.
-constexpr double laid_out_row_pixels = 19;
+/// What the page lays a row out at where its cells hold one line, which is the
+/// least a row takes, and what the padding and the border of a cell add to a
+/// stated height. An error here adds up over the rows.
+constexpr double laid_out_row_pixels = 19.1875;
 constexpr double row_edge_pixels = 3;
 /// About a `ch` of the page's font, which a width in `ch` is laid out with.
 constexpr double ch_pixels = 8;
@@ -1119,17 +1120,18 @@ public:
     for (std::uint32_t row = 0; row < rows.end_row; ++row) {
       const std::optional<double> height =
           html::css_pixels(rows.sheet.row_style(row).height);
-      m_rows.push_back(m_rows.back() + (height.has_value()
-                                            ? *height + row_edge_pixels
-                                            : laid_out_row_pixels));
+      m_rows.push_back(
+          m_rows.back() +
+          std::max(laid_out_row_pixels, height.value_or(0) + row_edge_pixels));
     }
   }
 
   [[nodiscard]] double left(const std::uint32_t column) const {
-    return at(m_columns, column, m_grid.column_pixels);
+    return at(m_columns, std::min(column, m_grid.columns),
+              m_grid.column_pixels);
   }
   [[nodiscard]] double top(const std::uint32_t row) const {
-    return at(m_rows, row, m_grid.row_pixels);
+    return at(m_rows, std::min(row, m_grid.rows), m_grid.row_pixels);
   }
 
 private:
