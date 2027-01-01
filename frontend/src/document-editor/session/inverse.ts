@@ -1,8 +1,8 @@
 // What takes an operation back.
 
-import type { Op } from "../odr.ts";
-import { continuations, merges } from "./steps.ts";
-import type { Step } from "./steps.ts";
+import type { Op } from "../../odr.ts";
+import { continuations, merges } from "../steps.ts";
+import type { Step } from "../steps.ts";
 
 /// The op that takes @p op back, null for one that has none. See
 /// `docs/design/editing.md`.

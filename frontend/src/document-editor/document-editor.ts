@@ -24,9 +24,11 @@ import { Model } from "./model.ts";
 import { Paragraphs } from "./paragraphs.ts";
 import { Pasting } from "./pasting.ts";
 import { Pictures } from "./pictures.ts";
-import { Presence } from "./presence.ts";
-import { Remote } from "./remote.ts";
+import { Presence } from "./session/presence.ts";
+import { Remote } from "./session/remote.ts";
 import { Removed } from "./removed.ts";
+import { Restore } from "./session/restore.ts";
+import { Sending } from "./session/sending.ts";
 import { Slides } from "./slides.ts";
 import { RunSteps } from "./run-steps.ts";
 import { PenStrokes } from "./strokes.ts";
@@ -60,6 +62,8 @@ export class DocumentEditor extends Installed {
   readonly presence = new Presence(this);
   readonly remote = new Remote(this);
   readonly removed = new Removed(this);
+  readonly restore = new Restore(this);
+  readonly sending = new Sending(this, (ops) => this.remote.applyRemote(ops));
   readonly slides = new Slides(this);
   readonly runSteps = new RunSteps(this);
   readonly stepSelections = new StepSelections(this);
@@ -120,7 +124,7 @@ export class DocumentEditor extends Installed {
       operations: this.history.operations,
       connect: (id: number) => {
         this.model.mintAs(id);
-        this.history.sent.clear();
+        this.sending.sent.clear();
         if (this.history.undone.length > 0) {
           this.history.undone.length = 0;
           // a host shows whether there is a redo
@@ -140,14 +144,14 @@ export class DocumentEditor extends Installed {
         this.composition.recordWritten();
       },
       disconnect: () => {
-        this.history.sent.clear();
+        this.sending.sent.clear();
       },
-      acknowledged: this.history.sent.acknowledged,
-      rebase: this.history.sent.rebase,
+      acknowledged: this.sending.sent.acknowledged,
+      rebase: this.sending.sent.rebase,
       rollback: (transactions) => {
         this.marks.dropPending();
         const taken = this.history.withView(() =>
-          this.history.sent.rollback(transactions),
+          this.sending.sent.rollback(transactions),
         );
         this.emptyFrames.mark();
         return taken;

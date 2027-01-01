@@ -52,24 +52,6 @@ export function leaving(element: Removable) {
   };
 }
 
-/// Puts @p element back where it left, as the core does: ahead of what
-/// followed it, wherever that went meanwhile. Throws where that is gone.
-export function putReturning(element: Removable) {
-  let from = element.odrRemovedFrom!;
-  while (
-    from.next?.parentNode === null &&
-    from.next.odrRemovedFrom !== undefined
-  ) {
-    from = from.next.odrRemovedFrom;
-  }
-  const next = from.next;
-  if (next?.parentNode === null && !isLineBox(next)) {
-    throw new Error("what followed the element is gone");
-  }
-  const parent = next === null ? null : next.parentNode;
-  putBack(parent ?? from.parent, element, next);
-}
-
 /// @p node or the first after it that is no space between elements, which
 /// stays where it is as an edit moves those.
 function pastBlanks(node: Node | null) {
@@ -89,6 +71,35 @@ export class Removed extends Part<DocumentEditor> {
 
   returned(id: ElementId) {
     this.elements.delete(String(id));
+  }
+
+  /// Moves the places of what was taken from the end of @p paragraph and of
+  /// @p next as a merge joins them, @p moved what goes over. Answers what takes
+  /// that back.
+  rejoin(paragraph: Element, next: Element, moved: Node[]): Undo {
+    const changes: {
+      element: Removable;
+      from: RemovedFrom;
+      now: RemovedFrom;
+    }[] = [];
+    this.elements.forEach((element) => {
+      const from = element.odrRemovedFrom!;
+      const last = from.next === null || isLineBox(from.next);
+      const first = from.parent === paragraph;
+      if (!last || !(first ? moved.length > 0 : from.parent === next)) {
+        return;
+      }
+      const now = { ...from, parent: paragraph, next: first ? moved[0] : null };
+      element.odrRemovedFrom = now;
+      changes.push({ element, from, now });
+    });
+    return () => {
+      changes.forEach((change) => {
+        if (change.element.odrRemovedFrom === change.now) {
+          change.element.odrRemovedFrom = change.from;
+        }
+      });
+    };
   }
 
   /// The element @p id names in the model, or in what the page took away: the
@@ -139,54 +150,6 @@ export class Removed extends Part<DocumentEditor> {
         if (paragraph !== null) {
           refreshLineBox(paragraph);
         }
-      },
-    };
-  }
-
-  /// Puts back what the page took away, the element @p id names or one that
-  /// holds it.
-  restoreStep(id: ElementId): Step {
-    let key = String(id);
-    let found = this.elements.get(key);
-    if (found === undefined) {
-      this.elements.forEach((candidate, candidateKey) => {
-        if (
-          found === undefined &&
-          candidate.querySelector(`[data-odr-id="${key}"]`) !== null
-        ) {
-          found = candidate;
-          key = candidateKey;
-        }
-      });
-    }
-    if (found === undefined) {
-      throw new Error(`no removed element ${id}`);
-    }
-    const element = found;
-    const styled = element.odrRemovedFrom!.styled;
-    let paragraph: HTMLElement | null = null;
-    return {
-      ops: [],
-      apply: () => {
-        putReturning(element);
-        paragraph = element.nodeName === "X-P" ? null : paragraphOf(element);
-        if (styled !== null) {
-          element.parentNode!.insertBefore(styled, element.nextSibling);
-        }
-        if (paragraph !== null) {
-          refreshLineBox(paragraph);
-        }
-        this.elements.delete(key);
-      },
-      revert: () => {
-        element.parentNode!.removeChild(element);
-        if (styled !== null) {
-          styled.parentNode!.removeChild(styled);
-        }
-        if (paragraph !== null) {
-          refreshLineBox(paragraph);
-        }
-        this.elements.set(key, element);
       },
     };
   }

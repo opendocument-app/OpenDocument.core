@@ -12,8 +12,8 @@ import {
   refreshLineBox,
   shellCopy,
 } from "./model.ts";
-import { leaving, putReturning } from "./removed.ts";
-import type { Removable, RemovedFrom } from "./removed.ts";
+import { leaving } from "./removed.ts";
+import type { Removable } from "./removed.ts";
 import { merges, undoAll } from "./steps.ts";
 import type { ElementStep, Step, Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
@@ -25,7 +25,7 @@ interface SplitStep extends Step {
 }
 
 /// Whether something other than the line box follows @p node.
-function followedByContent(node: Node) {
+export function followedByContent(node: Node) {
   for (let next = node.nextSibling; next !== null; next = next.nextSibling) {
     if (!isLineBox(next)) {
       return true;
@@ -38,7 +38,7 @@ function followedByContent(node: Node) {
 /// all of them - into a copy of itself, the one in @p copies on a redo, as
 /// later steps hold it. The line box is the paragraph's own and stays out of
 /// the move.
-function splitLevel(
+export function splitLevel(
   element: HTMLElement,
   stays: Node | null,
   id: ElementId | null,
@@ -129,141 +129,6 @@ export class Paragraphs extends Part<DocumentEditor> {
     };
   }
 
-  /// Moves the places of what was taken from the end of @p paragraph and of
-  /// @p next as a merge joins them, @p moved what goes over. Answers what takes
-  /// that back.
-  private rejoin(paragraph: Element, next: Element, moved: Node[]): Undo {
-    const changes: {
-      element: Removable;
-      from: RemovedFrom;
-      now: RemovedFrom;
-    }[] = [];
-    this.owner.removed.elements.forEach((element) => {
-      const from = element.odrRemovedFrom!;
-      const last = from.next === null || isLineBox(from.next);
-      const first = from.parent === paragraph;
-      if (!last || !(first ? moved.length > 0 : from.parent === next)) {
-        return;
-      }
-      const now = { ...from, parent: paragraph, next: first ? moved[0] : null };
-      element.odrRemovedFrom = now;
-      changes.push({ element, from, now });
-    });
-    return () => {
-      changes.forEach((change) => {
-        if (change.element.odrRemovedFrom === change.now) {
-          change.element.odrRemovedFrom = change.from;
-        }
-      });
-    };
-  }
-
-  /// Splits @p paragraph after @p after, or before all of it where that is
-  /// null, into @p back: the paragraph a merge took returns where it was, with
-  /// the lists that left empty.
-  unmergeParagraph(
-    paragraph: HTMLElement,
-    after: HTMLElement | null,
-    back: Removable,
-  ): Step {
-    const from = back.odrRemovedFrom!;
-    const undoLog: Undo[] = [];
-
-    /// @p stays, or the last after it that no op names and the merge did not
-    /// bring: what is left of @p paragraph there.
-    function pastOwn(level: Element, stays: Node | null) {
-      let node = stays === null ? level.firstChild : stays.nextSibling;
-      while (
-        node !== null &&
-        !isLineBox(node) &&
-        !from.moved!.includes(node) &&
-        !(
-          node.nodeType === 1 &&
-          ((node as Element).hasAttribute("data-odr-id") ||
-            (node as Element).querySelector("[data-odr-id]") !== null)
-        )
-      ) {
-        stays = node;
-        node = node.nextSibling;
-      }
-      return stays;
-    }
-
-    const revert = () => {
-      undoAll(undoLog);
-      this.owner.removed.took(idOf(back), back);
-      refreshLineBox(paragraph);
-      this.owner.lists.renumber();
-    };
-
-    function putHeld(element: Removable) {
-      putReturning(element);
-      undoLog.push(() => {
-        element.parentNode!.removeChild(element);
-      });
-    }
-
-    return {
-      ops: [],
-      apply: () => {
-        if (from.moved === undefined) {
-          throw new Error("no merge took that paragraph");
-        }
-        let stays: Node | null = after;
-        let level =
-          after === null ? paragraph : (after.parentNode as HTMLElement);
-        while (level !== paragraph) {
-          stays = pastOwn(level, stays);
-          if (followedByContent(stays!)) {
-            splitLevel(level, stays, null, undoLog, new Map());
-          }
-          stays = level;
-          level = level.parentNode as HTMLElement;
-        }
-        stays = pastOwn(paragraph, stays);
-        try {
-          from.holders!.forEach(putHeld);
-          putHeld(back);
-          if (paragraphAfter(paragraph) !== back) {
-            throw new Error("the merged paragraph does not follow");
-          }
-        } catch (error) {
-          revert();
-          throw error;
-        }
-        let node = stays === null ? paragraph.firstChild : stays.nextSibling;
-        const moved: Node[] = [];
-        while (node !== null) {
-          const next = node.nextSibling;
-          if (!isLineBox(node) && !(node as Element).matches?.(MARKER)) {
-            moved.push(node);
-            back.insertBefore(node, lineBoxOf(back));
-          }
-          node = next;
-        }
-        undoLog.push(() => {
-          const box = lineBoxOf(paragraph);
-          moved.forEach((each) => {
-            paragraph.insertBefore(each, box);
-          });
-        });
-        from.rejoined!();
-        this.owner.removed.returned(idOf(back));
-        // taken from the end of @p paragraph since the merge
-        this.owner.removed.elements.forEach((element) => {
-          const left = element.odrRemovedFrom!;
-          if (left.parent === paragraph && left.next === moved[0]) {
-            left.next = null;
-          }
-        });
-        refreshLineBox(paragraph);
-        refreshLineBox(back);
-        this.owner.lists.renumber();
-      },
-      revert,
-    };
-  }
-
   /// @p paragraph takes the children of the paragraph after it, which goes.
   mergeParagraph(paragraph: HTMLElement): Step {
     let next: Removable | null = null;
@@ -314,7 +179,7 @@ export class Paragraphs extends Part<DocumentEditor> {
           }
           node = following;
         }
-        from.rejoined = this.rejoin(paragraph, next, from.moved);
+        from.rejoined = this.owner.removed.rejoin(paragraph, next, from.moved);
         undoLog.push(from.rejoined);
         parent.removeChild(next);
         this.owner.removed.took(idOf(next), next);

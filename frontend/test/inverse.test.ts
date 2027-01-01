@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { inverseOf, invertOp, redoOf } from "../src/document-editor/inverse.ts";
+import {
+  inverseOf,
+  invertOp,
+  redoOf,
+} from "../src/document-editor/session/inverse.ts";
 import { continuations, merges } from "../src/document-editor/steps.ts";
 import type { Step } from "../src/document-editor/steps.ts";
 import type { Op } from "../src/odr.ts";

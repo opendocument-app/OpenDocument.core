@@ -94,7 +94,7 @@ export class PenStrokes extends Part<DocumentEditor> {
       ops: [op],
       apply: () => {
         const own =
-          given === undefined ? null : this.owner.history.unordered(layer);
+          given === undefined ? null : this.owner.sending.unordered(layer);
         let next: Node | null = onPage ? own : layer.firstChild;
         // past the lines drawn before, to lie over them
         while (

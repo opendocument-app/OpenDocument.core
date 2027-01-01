@@ -1,19 +1,19 @@
 // Where the local selection is, as it travels, and where the selections of
 // the other participants show.
 
-import { elementOf } from "../dom.ts";
-import type { Boundary, Point, ShownSelection } from "../odr.ts";
+import { elementOf } from "../../dom.ts";
+import type { Boundary, Point, ShownSelection } from "../../odr.ts";
 import type {
   EditSelection,
   ElementId,
   FrameSelection,
   SlideSelection,
   TextSelection,
-} from "../../page-api";
-import { placeOf } from "./caret.ts";
-import { idOf, pageIdOf, runsOf } from "./model.ts";
-import { Part } from "../lifecycle.ts";
-import type { DocumentEditor } from "./document-editor.ts";
+} from "../../../page-api";
+import { placeOf } from "../caret.ts";
+import { idOf, pageIdOf, runsOf } from "../model.ts";
+import { Part } from "../../lifecycle.ts";
+import type { DocumentEditor } from "../document-editor.ts";
 
 function collapsedAt(point: Boundary) {
   const range = document.createRange();
