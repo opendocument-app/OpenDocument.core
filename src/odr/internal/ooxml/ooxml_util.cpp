@@ -5,6 +5,7 @@
 #include <odr/internal/common/path.hpp>
 #include <odr/internal/font/sfnt_font.hpp>
 #include <odr/internal/html/common.hpp>
+#include <odr/internal/ooxml/ooxml_namespace.hpp>
 #include <odr/internal/util/byte_string.hpp>
 #include <odr/internal/util/color_util.hpp>
 #include <odr/internal/util/string_util.hpp>
@@ -575,7 +576,7 @@ ooxml::parse_relationships(const abstract::ReadableFilesystem &filesystem,
     return {};
   }
 
-  const pugi::xml_document relationships = xml::parse(filesystem, rel_path);
+  const pugi::xml_document relationships = parse_part(filesystem, rel_path);
   return parse_relationships(relationships);
 }
 
@@ -641,7 +642,7 @@ std::vector<AbsPath> ooxml::parse_relationship_targets(
     return result;
   }
 
-  const pugi::xml_document relationships = xml::parse(filesystem, rel_path);
+  const pugi::xml_document relationships = parse_part(filesystem, rel_path);
   for (const pugi::xpath_node e :
        relationships.select_nodes("//Relationship")) {
     // the type is a uri, so `type` has to match a whole trailing segment

@@ -2,6 +2,7 @@
 
 #include <odr/internal/abstract/filesystem.hpp>
 #include <odr/internal/common/path.hpp>
+#include <odr/internal/ooxml/ooxml_namespace.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/xml/xml_util.hpp>
 
@@ -70,7 +71,7 @@ bool parse_optional_part(const abstract::ReadableFilesystem &files,
     return false;
   }
   try {
-    result = xml::parse(files, path);
+    result = parse_part(files, path);
   } catch (const std::exception &) {
     return false;
   }

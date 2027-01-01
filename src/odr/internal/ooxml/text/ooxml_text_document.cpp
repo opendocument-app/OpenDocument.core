@@ -9,6 +9,7 @@
 #include <odr/internal/common/pen_stroke.hpp>
 #include <odr/internal/ooxml/ooxml_crypto.hpp>
 #include <odr/internal/ooxml/ooxml_geometry.hpp>
+#include <odr/internal/ooxml/ooxml_namespace.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/text/ooxml_text_parser.hpp>
 #include <odr/internal/util/document_util.hpp>
@@ -221,14 +222,14 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
     : internal::Document(FileType::office_open_xml_document, DocumentType::text,
                          std::move(files), encryption_state,
                          std::move(archive)) {
-  m_document_xml = xml::parse(*m_files, AbsPath("/word/document.xml"));
+  m_document_xml = parse_part(*m_files, AbsPath("/word/document.xml"));
   if (m_files->is_file(AbsPath("/word/styles.xml"))) {
-    m_styles_xml = xml::parse(*m_files, AbsPath("/word/styles.xml"));
+    m_styles_xml = parse_part(*m_files, AbsPath("/word/styles.xml"));
   }
 
   // Optional: a document without a single list carries no numbering part.
   if (m_files->exists(AbsPath("/word/numbering.xml"))) {
-    m_numbering_xml = xml::parse(*m_files, AbsPath("/word/numbering.xml"));
+    m_numbering_xml = parse_part(*m_files, AbsPath("/word/numbering.xml"));
   }
 
   m_document_relations =
@@ -241,7 +242,7 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
   if (const auto path = parse_relationship_target(
           *m_files, AbsPath("/word/document.xml"), "comments");
       path.has_value() && m_files->is_file(*path)) {
-    m_comments_xml = xml::parse(*m_files, *path);
+    m_comments_xml = parse_part(*m_files, *path);
     m_comments_path = *path;
     m_element_registry.set_comments(m_comments_xml.document_element());
   }
@@ -256,7 +257,7 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
   if (const auto path = parse_relationship_target(
           *m_files, AbsPath("/word/document.xml"), "theme");
       path.has_value() && m_files->is_file(*path)) {
-    theme = xml::parse(*m_files, *path);
+    theme = parse_part(*m_files, *path);
   }
   m_style_registry =
       StyleRegistry(m_styles_xml.document_element(), theme.document_element());
@@ -324,7 +325,7 @@ ElementIdentifier Document::load_marginal_(const pugi::xml_node reference) {
         resolve_part_path(AbsPath("/word/document.xml"), target->second);
     m_marginal_parts.push_back(
         MarginalPart{.path = path,
-                     .xml = xml::parse(*m_files, path),
+                     .xml = parse_part(*m_files, path),
                      .relations = parse_relationships(*m_files, path)});
   } catch (const std::exception &) {
     // the document is worth showing without it
@@ -396,7 +397,7 @@ std::vector<abstract::EmbeddedFont> Document::embedded_fonts() const {
   if (!m_files->is_file(table)) {
     return result;
   }
-  const pugi::xml_document xml = xml::parse(*m_files, table);
+  const pugi::xml_document xml = parse_part(*m_files, table);
   const Relations relations = parse_relationships(*m_files, table);
   for (const pugi::xml_node font : xml.document_element().children("w:font")) {
     for (const auto &[name, weight, style] :
@@ -483,7 +484,7 @@ void Document::write_package_(std::ostream &out) const {
                                  const char *ns) {
     pugi::xml_document result;
     if (m_files->is_file(path)) {
-      result = xml::parse(*m_files, path);
+      result = parse_part(*m_files, path);
     } else {
       result.append_child(root).append_attribute("xmlns").set_value(ns);
     }

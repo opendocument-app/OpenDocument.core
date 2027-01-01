@@ -13,6 +13,7 @@
 #include <odr/internal/common/style.hpp>
 #include <odr/internal/ooxml/ooxml_crypto.hpp>
 #include <odr/internal/ooxml/ooxml_geometry.hpp>
+#include <odr/internal/ooxml/ooxml_namespace.hpp>
 #include <odr/internal/ooxml/ooxml_util.hpp>
 #include <odr/internal/ooxml/presentation/ooxml_presentation_parser.hpp>
 #include <odr/internal/ooxml/presentation/ooxml_presentation_style.hpp>
@@ -306,7 +307,7 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
     : internal::Document(FileType::office_open_xml_presentation,
                          DocumentType::presentation, std::move(files),
                          encryption_state, std::move(archive)) {
-  m_document_xml = xml::parse(*m_files, AbsPath("/ppt/presentation.xml"));
+  m_document_xml = parse_part(*m_files, AbsPath("/ppt/presentation.xml"));
 
   // Only the parts the slide-id list names: a package may relate anything at
   // all to the presentation, and a Google Slides export relates a protobuf.
@@ -319,7 +320,7 @@ Document::Document(std::shared_ptr<abstract::ReadableFilesystem> files,
     const std::string id = slide_id.attribute("r:id").value();
     AbsPath slide_path =
         resolve_part_path(AbsPath("/ppt/presentation.xml"), relations.at(id));
-    m_slides_xml[id] = xml::parse(*m_files, slide_path);
+    m_slides_xml[id] = parse_part(*m_files, slide_path);
     m_slide_ids_by_path[slide_path] = id;
     slides.push_back(std::move(slide_path));
   }
@@ -828,7 +829,7 @@ pugi::xml_node Document::written_part_(const AbsPath &path) {
     return {};
   }
   pugi::xml_document &xml = m_written_parts[path];
-  xml = xml::parse(*m_files, path);
+  xml = parse_part(*m_files, path);
   return xml.document_element();
 }
 
@@ -1150,7 +1151,7 @@ pugi::xml_node Document::copy_part_(const AbsPath &path,
     copy.reset(written->second);
   } else if (m_files->is_file(path)) {
     try {
-      copy = xml::parse(*m_files, path);
+      copy = parse_part(*m_files, path);
     } catch (const NoXmlFile &) {
       return {};
     }
@@ -1175,7 +1176,7 @@ void Document::cut_slide_references_(const AbsPath &slide,
     }
     if (m_files->is_file(path)) {
       try {
-        xml = xml::parse(*m_files, path);
+        xml = parse_part(*m_files, path);
         return xml.document_element();
       } catch (const NoXmlFile &) {
         return pugi::xml_node();
