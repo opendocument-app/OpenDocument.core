@@ -60,7 +60,8 @@ std::string type1::to_cff(const Type1Font &font) {
   }
 
   return cff::build_cff(font.name(), glyphs, /*default_width=*/0,
-                        /*nominal_width=*/0, font.font_bbox());
+                        /*nominal_width=*/0, font.font_bbox(),
+                        font.font_matrix());
 }
 
 } // namespace odr::internal::font

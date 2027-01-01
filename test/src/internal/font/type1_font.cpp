@@ -75,6 +75,24 @@ TEST(Type1FontTest, ConvertsToLoadableCff) {
   EXPECT_TRUE(sfnt::SfntFont::is_sfnt(cff::wrap_to_otf(font)));
 }
 
+TEST(Type1FontTest, CffKeepsTheFontMatrix) {
+  const auto convert = [](const std::string &matrix) {
+    std::string program = build_type1();
+    const std::string original = "0.001 0 0 0.001 0 0";
+    program.replace(program.find(original), original.size(), matrix);
+    return odr::internal::font::cff::CffFont(to_cff(Type1Font{program}));
+  };
+  const auto half = convert("0.0005 0 0 0.0005 0 0");
+  EXPECT_EQ(half.units_per_em(), 2000);
+  // the shortest real, 0.0005
+  EXPECT_TRUE(
+      half.data().contains(std::string_view("\x1e\x0a\x00\x05\xff", 5)));
+  EXPECT_EQ(convert("0.001 0 0.0002 0.001 0 0").units_per_em(), 1000);
+  // a matrix with no extent is no better than the default
+  EXPECT_EQ(convert("0 0 0 0 0 0").data(),
+            convert("0.001 0 0 0.001 0 0").data());
+}
+
 TEST(Type1FontTest, BrokenGlyphBecomesEmptyInCff) {
   // 1 0 div: the translation throws on the division by zero.
   const Type1Font font{
