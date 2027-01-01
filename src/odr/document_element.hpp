@@ -11,9 +11,9 @@
 #include <odr/definitions.hpp>
 #include <odr/quantity.hpp>
 #include <odr/table_dimension.hpp>
+#include <odr/table_position.hpp>
 
 namespace odr {
-struct TablePosition;
 class File;
 struct TextStyle;
 struct ParagraphStyle;
@@ -961,6 +961,9 @@ public:
 
   [[nodiscard]] ShapeType shape_type() const;
   [[nodiscard]] AnchorType anchor_type() const;
+  /// The cell of its sheet whose corner @ref x and @ref y count from; none
+  /// where they count from the corner of the sheet, or outside of one.
+  [[nodiscard]] std::optional<TablePosition> anchor_cell() const;
   [[nodiscard]] std::optional<Measure> x() const;
   [[nodiscard]] std::optional<Measure> y() const;
   [[nodiscard]] std::optional<Measure> width() const;

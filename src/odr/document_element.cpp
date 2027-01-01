@@ -1254,6 +1254,11 @@ AnchorType Frame::anchor_type() const {
                    : AnchorType::none;
 }
 
+std::optional<TablePosition> Frame::anchor_cell() const {
+  return exists_() ? m_typed_view->frame_anchor_cell(m_identifier)
+                   : std::nullopt;
+}
+
 std::optional<Measure> Frame::x() const {
   return exists_() ? m_typed_view->frame_x(m_identifier)
                    : std::optional<Measure>();
