@@ -289,6 +289,9 @@ export interface Editor extends Gestures {
   connect?(client: number): void;
   disconnect?(): void;
   acknowledged?(transaction: number): void;
+  /// Whether @p ops would move the text a composition is in. If so it calls
+  /// @p then once that ended.
+  awaitsComposition?(ops: Op[], then: () => void): boolean;
   applyRemote?(ops: Op[]): boolean;
   rebase?(event: RebaseEvent): void;
   rollback?(transactions: number[]): boolean;

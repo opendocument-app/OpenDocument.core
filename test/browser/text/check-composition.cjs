@@ -279,6 +279,55 @@ async function checkPlace(page, cdp, paginated, place) {
   console.log(`PASS composed${paginated ? " in pages" : ""}: ${name}`);
 }
 
+/// Another participant splits the paragraph while a composition is in it. That
+/// waits for the end of the composition, or where none @p comes for a while.
+async function checkWaiting(page, cdp, comes) {
+  const name = comes ? "until it ends" : "no longer than a while";
+  await page.goto("http://127.0.0.1:8734/composition.html");
+  await page.evaluate(async () => {
+    flow.innerHTML =
+      '<x-p style="display:block" data-odr-id="20"><x-s data-odr-id="21">ab </x-s><x-s data-odr-id="22">cd</x-s><wbr></x-p>';
+    odr.editing.committed();
+    odr.editing.enable();
+    odr.editing.connect({ client: 1, revision: 0, submit() {} });
+    await odrFrontend.home.parts.editing.module();
+    document.body.focus();
+    window.getSelection().collapse(byId(22).firstChild, 1);
+  });
+  const compose = (text) =>
+    cdp.send("Input.imeSetComposition", {
+      text,
+      selectionStart: text.length,
+      selectionEnd: text.length,
+    });
+  const shown = () =>
+    page.evaluate(() =>
+      Array.from(flow.querySelectorAll("x-p"), (each) => each.textContent),
+    );
+  await compose("ni");
+  assert.equal(
+    await page.evaluate(() =>
+      odr.editing.receive({
+        type: "transaction",
+        client: 2,
+        revision: 1,
+        ops: [{ op: "splitParagraph", paragraph: 20, after: 21, id: "2:1" }],
+      }),
+    ),
+    true,
+  );
+  await compose("nih");
+  assert.deepEqual(await shown(), ["ab cnihd"], name);
+  if (comes) {
+    await cdp.send("Input.insertText", { text: "你" });
+  }
+  await page.waitForFunction(() => flow.querySelectorAll("x-p").length === 2);
+  await page.keyboard.type("x");
+  assert.deepEqual(await shown(), ["ab ", comes ? "c你xd" : "cnihxd"], name);
+  assert.equal(await page.evaluate(() => odr.editing.isConnected()), true);
+  console.log(`PASS another's Enter waits ${name}`);
+}
+
 run(
   async ({ page }) => {
     const cdp = await page.context().newCDPSession(page);
@@ -385,6 +434,8 @@ run(
         await checkPlace(page, cdp, paginated, place);
       }
     }
+    await checkWaiting(page, cdp, true);
+    await checkWaiting(page, cdp, false);
   },
   { chromiumOnly: true },
 );

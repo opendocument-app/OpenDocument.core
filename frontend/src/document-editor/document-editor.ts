@@ -147,6 +147,7 @@ export class DocumentEditor extends Installed {
         this.sending.sent.clear();
       },
       acknowledged: this.sending.sent.acknowledged,
+      awaitsComposition: this.composition.awaited,
       rebase: this.sending.sent.rebase,
       rollback: (transactions) => {
         this.marks.dropPending();
