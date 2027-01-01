@@ -130,14 +130,14 @@ export class SheetStrokes extends Part<SheetEditing> {
 
   /// Takes @p frames, lines of one sheet, as one step.
   private readonly eraseStrokes = (frames: HTMLElement[]) => {
-    const layer = frames[0].parentNode as HTMLElement;
+    // a line anchored to a cell sits in a box of its own
     const taken = frames.map((frame): ErasedStroke => ({
       frame,
-      layer,
+      layer: frame.parentNode as HTMLElement,
       next: null,
     }));
     this.strokeStep(
-      layer.closest<HTMLElement>(".odr-sheet")!,
+      frames[0].closest<HTMLElement>(".odr-sheet")!,
       frames.map((frame) => ({ op: "removeElement", id: strokeId(frame) })),
       () => {
         taken.forEach((one) => {
@@ -185,7 +185,7 @@ export class SheetStrokes extends Part<SheetEditing> {
       return true;
     }
     const frame = this.context
-      .findAll(".odr-sheet-shapes > .odr-stroke[data-odr-id]")
+      .findAll(".odr-sheet-shapes .odr-stroke[data-odr-id]")
       .find((one) => strokeId(one) === op.id);
     if (frame === undefined) {
       return false;
