@@ -11,6 +11,19 @@ import type { Change, LinePosition } from "./ops.ts";
 
 type Direction = "backward" | "forward";
 
+// The deletes whose reach the browser decides.
+const rangeDeletes = [
+  "deleteContent",
+  "deleteByCut",
+  "deleteWordBackward",
+  "deleteWordForward",
+  "deleteSoftLineBackward",
+  "deleteSoftLineForward",
+  "deleteHardLineBackward",
+  "deleteHardLineForward",
+  "deleteEntireSoftLine",
+];
+
 export class TextEditor extends Installed {
   readonly textBody: HTMLElement;
   readonly lines: Lines;
@@ -138,21 +151,22 @@ export class TextEditor extends Installed {
         this.insertTextAction(event.data!);
       } else if (event.inputType === "insertReplacementText") {
         // a picked suggestion, over the word it replaces
-        const target = event.getTargetRanges()[0];
-        if (target !== undefined) {
-          const range = document.createRange();
-          range.setStart(target.startContainer, target.startOffset);
-          range.setEnd(target.endContainer, target.endOffset);
-          window.getSelection()!.removeAllRanges();
-          window.getSelection()!.addRange(range);
-        }
+        this.selectTarget(event);
         this.insertTextAction(this.parts.editing.insertedText(event));
-      } else if (event.inputType === "insertParagraph") {
+      } else if (
+        event.inputType === "insertParagraph" ||
+        event.inputType === "insertLineBreak"
+      ) {
         this.insertTextAction("\n");
       } else if (event.inputType === "deleteContentBackward") {
         this.removeTextAction("backward");
       } else if (event.inputType === "deleteContentForward") {
         this.removeTextAction("forward");
+      } else if (rangeDeletes.includes(event.inputType)) {
+        this.selectTarget(event);
+        if (!window.getSelection()!.isCollapsed) {
+          this.removeTextAction("backward");
+        }
       } else {
         // a closed list, as the document editor's is: what we cannot record
         // is refused rather than swallowed
@@ -179,6 +193,19 @@ export class TextEditor extends Installed {
     this.context.listen(this.textBody, "dragover", (event) => {
       event.preventDefault();
     });
+  }
+
+  /// Selects what @p event says it changes, if it says so.
+  private selectTarget(event: InputEvent) {
+    const target = event.getTargetRanges()[0];
+    if (target === undefined) {
+      return;
+    }
+    const range = document.createRange();
+    range.setStart(target.startContainer, target.startOffset);
+    range.setEnd(target.endContainer, target.endOffset);
+    window.getSelection()!.removeAllRanges();
+    window.getSelection()!.addRange(range);
   }
 
   placeCursorAt(position: LinePosition) {
