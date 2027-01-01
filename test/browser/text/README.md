@@ -96,6 +96,8 @@ Rules the checks follow:
 another's landed. `comes-back.html` checks that an undo, a redo and a refusal
 put everything back where it was. `slide-stream.html` takes another participant's slides and
 text boxes. `paginated-lists.html` counts lists whose elements a view projects.
+An uncancelable `beforeinput` stands for Chrome before 76 there and in
+`tests.html`: the check writes what the browser would, before the `input`.
 `check-composition.cjs` composes at a caret with a mark set, and wherever a
 caret can stand outside a run, plain and in `paginated-composition.html`; what
 it composed is then replayed on a fresh page.

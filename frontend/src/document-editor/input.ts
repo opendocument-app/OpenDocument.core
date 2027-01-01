@@ -56,17 +56,45 @@ export class Input extends Part<TextEditor> {
   };
 
   private readonly onBeforeInput = (event: InputEvent) => {
+    if (
+      this.api.editing.isEnabled() &&
+      this.owner.browserEdit.reshapes(event)
+    ) {
+      this.owner.composition.recordWritten();
+      this.owner.browserEdit.watch(
+        event.inputType,
+        this.owner.caret.rangeOf(event),
+      );
+      return;
+    }
     if (!event.cancelable || event.inputType.includes("Composition")) {
       this.beforeInput(event);
       return;
     }
+    this.edit(event);
+  };
+
+  private readonly onInput = (event: Event) => {
+    const edit = this.owner.browserEdit.takeBack();
+    if (edit === null) {
+      this.owner.composition.onInput(event);
+      return;
+    }
+    this.edit(
+      new InputEvent("beforeinput", { inputType: edit.type, cancelable: true }),
+      edit.at,
+    );
+  };
+
+  /// Does what @p event, which can be cancelled, asks for.
+  private edit(event: InputEvent, at?: Span | null) {
     this.model.withView(() => {
-      this.beforeInput(event);
+      this.beforeInput(event, at);
     });
     if (event.defaultPrevented) {
       this.revealCaret();
     }
-  };
+  }
 
   /// Scrolls as far as the caret needs: the browser does so only for text it
   /// writes itself. A selection may end far from what the reader looks at.
@@ -112,12 +140,13 @@ export class Input extends Part<TextEditor> {
     }
   }
 
-  private beforeInput(event: InputEvent) {
+  /// @p stated is the range where @p event does not state it.
+  private beforeInput(event: InputEvent, stated?: Span | null) {
     // what the browser wrote before this is a gesture of its own
     this.owner.composition.recordWritten();
     this.owner.state.gesture += 1;
     const type = event.inputType;
-    const at = this.owner.caret.rangeOf(event);
+    const at = stated === undefined ? this.owner.caret.rangeOf(event) : stated;
 
     if (!this.api.editing.isEnabled()) {
       this.model.refuse(event, "readOnly", at);
@@ -334,11 +363,7 @@ export class Input extends Part<TextEditor> {
       "compositionstart",
       this.owner.composition.onCompositionStart,
     );
-    this.context.listen(
-      this.model.root,
-      "input",
-      this.owner.composition.onInput,
-    );
+    this.context.listen(this.model.root, "input", this.onInput);
     this.context.listen(
       this.model.root,
       "compositionend",

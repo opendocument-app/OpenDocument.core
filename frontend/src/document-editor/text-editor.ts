@@ -4,6 +4,7 @@ import type { ShownSelection } from "../odr.ts";
 import type { EditGesture, EditSelection, FormatKey } from "../../page-api";
 import { paragraphKeys, properties } from "./format.ts";
 import { Installed } from "../lifecycle.ts";
+import { BrowserEdit } from "./browser-edit.ts";
 import { Caret } from "./caret.ts";
 import { Comments } from "./comments.ts";
 import { Composition } from "./composition.ts";
@@ -35,6 +36,7 @@ import { TableGestures } from "./table-gestures.ts";
 import { Tables } from "./tables.ts";
 
 export class TextEditor extends Installed {
+  readonly browserEdit = new BrowserEdit(this);
   readonly caret = new Caret(this);
   readonly comments = new Comments(this);
   readonly composition = new Composition(this);
