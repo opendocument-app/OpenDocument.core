@@ -1,5 +1,5 @@
 // An edit the browser writes although the editor does it: an old Chrome lets
-// no key be cancelled.
+// no key be cancelled, and WebKit does not ask before each.
 
 import type { Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";

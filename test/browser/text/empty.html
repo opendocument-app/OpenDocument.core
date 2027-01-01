@@ -80,6 +80,32 @@
       );
       odr.editing.undo();
       check("undo empties it again", paragraph.textContent === "" && ops().length === 0);
+
+      note("WebKit empties the page at Backspace, without a beforeinput");
+      input("insertParagraph");
+      var two = document.querySelectorAll("x-p");
+      window.getSelection().collapse(two[1].firstChild || two[1], 0);
+      document.body.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "Backspace", bubbles: true, cancelable: true })
+      );
+      var all = Array.from(document.body.childNodes);
+      all.forEach(function (node) {
+        node.remove();
+      });
+      document.body.dispatchEvent(
+        new InputEvent("input", { inputType: "deleteContentBackward", bubbles: true })
+      );
+      check(
+        "what it took is back",
+        all.every(function (node) {
+          return node.parentNode === document.body;
+        })
+      );
+      check(
+        "and the paragraphs are one",
+        document.querySelectorAll("x-p").length === 1 && paragraph.isConnected && ops().pop().op === "mergeParagraph",
+        [document.querySelectorAll("x-p").length, ops()]
+      );
     </script>
   </body>
 </html>
