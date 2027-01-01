@@ -33,7 +33,7 @@ import { isOrdered } from "./numbering.ts";
 import type { ListLevel } from "./numbering.ts";
 import type { Step, Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 function newBox(className: string, role: string) {
   const box = document.createElement("div");
@@ -79,7 +79,7 @@ function isNearerStart(node: Node) {
   return after !== null;
 }
 
-export class ListChanges extends Part<TextEditor> {
+export class ListChanges extends Part<DocumentEditor> {
   // the moves of the list change being made, each with how to take it back
   private listLog: Undo[] | null = null;
 

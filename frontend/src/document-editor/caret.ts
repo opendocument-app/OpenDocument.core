@@ -17,7 +17,7 @@ import {
   runsOf,
 } from "./model.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// A run and the paragraph it is in; without a run, the paragraph's edge.
 interface Edge {
@@ -49,10 +49,10 @@ export type Place = RunPlace | ParagraphPlace;
 export interface Span {
   start: Place;
   end: Place;
-  /// Set where it is a paragraph boundary alone. See `boundary`.
+  /// Set where it is a paragraph boundary alone. See `paragraphBoundary`.
   boundary?: true;
   /// The line break or picture it takes, and nothing else.
-  lineBreak?: HTMLElement;
+  object?: HTMLElement;
 }
 
 /// What states the ranges an event is about, none where it has no such.
@@ -324,7 +324,7 @@ export function boundaryBetween(from: HTMLElement, to: HTMLElement) {
   ) {
     return null;
   }
-  return boundary(
+  return paragraphBoundary(
     { run: last ?? null, paragraph: from },
     { run: first ?? null, paragraph: to },
   );
@@ -574,16 +574,16 @@ export function runAfter(run: HTMLElement): RunEdge | null {
   return after.length === 0 ? null : { run: after[0], paragraph: next };
 }
 
-/// @p place with the line break or picture @p lineBreak for a delete key to
+/// @p place with the line break or picture @p object for a delete key to
 /// take.
-export function takingBreak(place: Place, lineBreak: HTMLElement): Span {
-  return { start: place, end: place, lineBreak };
+export function takingObject(place: Place, object: HTMLElement): Span {
+  return { start: place, end: place, object };
 }
 
 /// The paragraph boundary between the last run @p from of one paragraph and
 /// the first run @p to of the next, which a delete key takes alone: what
 /// either paragraph holds beside it, a picture too, moves with the merge.
-export function boundary(from: Edge, to: Edge): Span {
+export function paragraphBoundary(from: Edge, to: Edge): Span {
   return {
     start: {
       run: from.run,
@@ -610,7 +610,7 @@ export function paragraphsAt(at: Span): HTMLElement[] | null {
   return between === null ? null : [first].concat(between, [last]);
 }
 
-export class Caret extends Part<TextEditor> {
+export class Caret extends Part<DocumentEditor> {
   // in the document, whose changes move it
   private last: Range | null = null;
 
@@ -630,10 +630,10 @@ export class Caret extends Part<TextEditor> {
 
   /// Where the host inserts: the selection, or the last one's end where a
   /// control of the host took the selection away.
-  insertRange(): Span | null {
+  insertSpan(): Span | null {
     const selection = this.context.selection();
     if (selection !== null && selection.rangeCount > 0) {
-      return this.rangeOf({});
+      return this.spanOf({});
     }
     const last = this.last;
     if (last === null || !this.owner.model.root.contains(last.startContainer)) {
@@ -668,7 +668,7 @@ export class Caret extends Part<TextEditor> {
 
   /// The range an event states, or the selection where it states none - which
   /// is what a browser lacking `getTargetRanges` leaves us.
-  rangeOf(event: RangeSource): Span | null {
+  spanOf(event: RangeSource): Span | null {
     const ranges =
       typeof event.getTargetRanges === "function"
         ? event.getTargetRanges()
@@ -698,7 +698,7 @@ export class Caret extends Part<TextEditor> {
     const lineBreak = lineBreakIn(range);
     if (lineBreak !== null) {
       const beside = start ?? end;
-      return beside === null ? null : takingBreak(beside, lineBreak);
+      return beside === null ? null : takingObject(beside, lineBreak);
     }
     if (start === null || end === null) {
       return null;
@@ -778,7 +778,7 @@ export class Caret extends Part<TextEditor> {
   /// run: alone in its paragraph it has none beside it.
   objectAt(at: Span | null) {
     return at === null ||
-      (at.lineBreak === undefined &&
+      (at.object === undefined &&
         at.boundary !== true &&
         at.start.run === null &&
         samePlace(at.start, at.end))

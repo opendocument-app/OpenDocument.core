@@ -5,7 +5,7 @@ import type { Refusal } from "../odr.ts";
 import type { Place } from "./caret.ts";
 import { paragraphOf, runsOf } from "./model.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// Where the caret goes once @p element, a block of a text, is gone: the
 /// start of the paragraph after it, else the end of the one before. Null
@@ -42,7 +42,7 @@ function placeBeside(element: Element): Place | null {
     : { run: last, offset: last.textContent.length, paragraph: before };
 }
 
-export class Gestures extends Part<TextEditor> {
+export class ObjectGestures extends Part<DocumentEditor> {
   /// Whether any of @p page is on screen.
   private inView(page: Element) {
     if (page.getClientRects().length === 0) {

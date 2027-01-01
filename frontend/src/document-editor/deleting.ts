@@ -2,14 +2,14 @@
 
 import {
   besideOf,
-  boundary,
+  paragraphBoundary,
   boundaryBetween,
   holdsField,
   isCollapsed,
   removableWhole,
   runAfter,
   showsNothing,
-  takingBreak,
+  takingObject,
 } from "./caret.ts";
 import type { Place, RunEdge, Span } from "./caret.ts";
 import { addressedIn } from "./edits.ts";
@@ -22,7 +22,7 @@ import {
   trailingBreakOf,
 } from "./model.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 // A delete whose range the browser did not state is one character, in the
 // direction the key names. The word and line deletes are not on this list:
@@ -75,12 +75,12 @@ function objectBeside(run: HTMLElement, direction: number) {
     : objects.find((object) => object.contains(nearest))!;
 }
 
-export class Deleting extends Part<TextEditor> {
+export class Deleting extends Part<DocumentEditor> {
   /// Grows a collapsed range by the one character a delete key takes, or by
   /// the line break or paragraph boundary it stands at - which takes no
   /// character. Null where there is nothing to take.
   extendForDelete(at: Span, direction: number): Span | null {
-    if (at.lineBreak !== undefined || !isCollapsed(at)) {
+    if (at.object !== undefined || !isCollapsed(at)) {
       return at;
     }
     const place = at.start;
@@ -112,7 +112,7 @@ export class Deleting extends Part<TextEditor> {
               offset: last.textContent.length,
               paragraph: place.paragraph,
             };
-      return takingBreak(end, trailing);
+      return takingObject(end, trailing);
     }
     const step = (run: Element, offset: number, by: number) =>
       this.parts.editing.characterOffset(run.textContent, offset, by);
@@ -129,7 +129,7 @@ export class Deleting extends Part<TextEditor> {
       }
       const lineBefore = objectBeside(place.run, -1);
       if (lineBefore !== null) {
-        return takingBreak(place, lineBefore);
+        return takingObject(place, lineBefore);
       }
       // a field takes no character, and the one beyond it is not the key's
       if (holdsField(besideOf(place.run, -1))) {
@@ -142,7 +142,9 @@ export class Deleting extends Part<TextEditor> {
       // at the start of a paragraph the boundary itself is what goes, so the
       // range takes no character with it
       if (before.paragraph !== place.paragraph) {
-        return before.paragraph.hidden ? null : boundary(before, place);
+        return before.paragraph.hidden
+          ? null
+          : paragraphBoundary(before, place);
       }
       return {
         start: {
@@ -165,7 +167,7 @@ export class Deleting extends Part<TextEditor> {
     }
     const lineAfter = objectBeside(place.run, 1);
     if (lineAfter !== null) {
-      return takingBreak(place, lineAfter);
+      return takingObject(place, lineAfter);
     }
     if (holdsField(besideOf(place.run, 1))) {
       return null;
@@ -175,7 +177,7 @@ export class Deleting extends Part<TextEditor> {
       return null;
     }
     if (after.paragraph !== place.paragraph) {
-      return boundary(place, after);
+      return paragraphBoundary(place, after);
     }
     return {
       start: place,

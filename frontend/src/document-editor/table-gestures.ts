@@ -10,7 +10,7 @@ import { listOf } from "./lists.ts";
 import { runsOf } from "./model.ts";
 import { deleteCellsAt, tableGrid } from "./tables.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// The cell @p at starts in and its table; null outside a table whose rows and
 /// columns can change, as on a slide.
@@ -25,7 +25,7 @@ export function cellAt(at: Span | null) {
     : { cell, table };
 }
 
-export class TableGestures extends Part<TextEditor> {
+export class TableGestures extends Part<DocumentEditor> {
   /// A table of @p request `{rows, columns}` (2 by 2) at the caret, as Word
   /// puts one: before the paragraph the caret opens, else before the half a
   /// split there leaves after it; the caret goes into its first cell. Only
@@ -34,14 +34,14 @@ export class TableGestures extends Part<TextEditor> {
     const rows = request.rows ?? 2;
     const columns = request.columns ?? 2;
     const detail = { rows, columns };
-    if (!this.owner.gestures.structureAllowed(detail, "table")) {
+    if (!this.owner.objectGestures.structureAllowed(detail, "table")) {
       return false;
     }
     const counts = [
       [rows, 1000],
       [columns, 63],
     ];
-    const at = this.owner.caret.insertRange();
+    const at = this.owner.caret.insertSpan();
     const paragraph = at === null ? null : at.start.paragraph;
     if (
       !counts.every(
@@ -99,10 +99,10 @@ export class TableGestures extends Part<TextEditor> {
       request ??= {};
       const count = request.count ?? 1;
       const detail = { rows, count };
-      if (!this.owner.gestures.structureAllowed(detail, "table")) {
+      if (!this.owner.objectGestures.structureAllowed(detail, "table")) {
         return false;
       }
-      const at = cellAt(this.owner.caret.rangeOf({}));
+      const at = cellAt(this.owner.caret.spanOf({}));
       const cell = at?.cell;
       const table = at?.table;
       let grid = table === undefined ? null : tableGrid(table);
@@ -175,7 +175,9 @@ export class TableGestures extends Part<TextEditor> {
       }
       const range = document.createRange();
       range.selectNode(table);
-      return this.owner.gestures.removeWhole(this.owner.caret.wholeIn(range)!);
+      return this.owner.objectGestures.removeWhole(
+        this.owner.caret.wholeIn(range)!,
+      );
     });
   };
 

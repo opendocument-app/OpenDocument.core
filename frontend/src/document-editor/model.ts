@@ -1,4 +1,4 @@
-// The text editor, which `start.ts` attaches to `odr.editing`. It owns the
+// The text editor, which `document-editor.ts` attaches to `odr.editing`. It owns the
 // edit: it cancels what the browser was about to do and splices the source
 // itself, so the markup stays what the renderer wrote. See
 // `docs/design/document-editing.md`.
@@ -13,7 +13,7 @@ import { placeOf, pointIn } from "./caret.ts";
 import type { Place, Span } from "./caret.ts";
 import { pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// A selection between places of the document's own elements.
 interface PlaceSelection {
@@ -247,7 +247,7 @@ export function indentOf(paragraph: Element) {
   return pixels(window.getComputedStyle(paragraph).marginLeft, 0);
 }
 
-export class Model extends Part<TextEditor> {
+export class Model extends Part<DocumentEditor> {
   readonly root = this.context.root;
 
   // gestures under way, and whether one changed the log: a host hears of a

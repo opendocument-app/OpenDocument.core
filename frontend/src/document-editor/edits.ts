@@ -24,7 +24,7 @@ import {
 import { styledLineOf } from "./removed.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// Whether @p place can end a range that reaches to @p other.
 function isEndOf(place: Place, other: Place) {
@@ -89,13 +89,13 @@ export function precedesField(place: Place) {
   );
 }
 
-export class Edits extends Part<TextEditor> {
+export class Edits extends Part<DocumentEditor> {
   private get history() {
     return this.owner.history;
   }
 
-  private get steps() {
-    return this.owner.steps;
+  private get runSteps() {
+    return this.owner.runSteps;
   }
 
   /// Replaces what @p at covers with @p text, and answers where the caret
@@ -105,8 +105,8 @@ export class Edits extends Part<TextEditor> {
     const start = at.start;
     const end = at.end;
 
-    if (at.lineBreak !== undefined) {
-      this.history.perform(this.owner.removed.removeElement(at.lineBreak));
+    if (at.object !== undefined) {
+      this.history.perform(this.owner.removed.removeElement(at.object));
       return text === ""
         ? start
         : this.replaceRange({ start, end: start }, text);
@@ -166,7 +166,7 @@ export class Edits extends Part<TextEditor> {
       }
       // a paragraph holding no run at all: the text opens one
       const opened = this.history.perform(
-        this.steps.appendRun(start.paragraph, text),
+        this.runSteps.appendRun(start.paragraph, text),
       );
       return {
         run: opened.run,
@@ -184,7 +184,7 @@ export class Edits extends Part<TextEditor> {
 
     if (start.run === end.run) {
       this.history.perform(
-        this.steps.setRunText(
+        this.runSteps.setRunText(
           start.run,
           head + text + end.run.textContent.slice(end.offset),
         ),
@@ -193,10 +193,10 @@ export class Edits extends Part<TextEditor> {
     }
 
     const tail = end.run!.textContent.slice(end.offset);
-    this.history.perform(this.steps.setRunText(start.run, head + text));
+    this.history.perform(this.runSteps.setRunText(start.run, head + text));
 
     this.removeRunsBetween(start.paragraph, start.run, end.run);
-    this.history.perform(this.steps.setRunText(end.run!, tail));
+    this.history.perform(this.runSteps.setRunText(end.run!, tail));
     return caret;
   }
 
@@ -210,13 +210,13 @@ export class Edits extends Part<TextEditor> {
   ): Place | null {
     if (start.run !== null) {
       const head = start.run.textContent.slice(0, start.offset);
-      this.history.perform(this.steps.setRunText(start.run, head + text));
+      this.history.perform(this.runSteps.setRunText(start.run, head + text));
       this.removeRunsBetween(start.paragraph, start.run, null);
     }
     if (end.run !== null) {
       const tail = end.run.textContent.slice(end.offset);
       this.removeRunsBetween(end.paragraph, null, end.run);
-      this.history.perform(this.steps.setRunText(end.run, tail));
+      this.history.perform(this.runSteps.setRunText(end.run, tail));
     }
 
     // one in a list empties and merges, which takes its item along
@@ -296,10 +296,10 @@ export class Edits extends Part<TextEditor> {
     } else {
       const whole = caret.run.textContent;
       this.history.perform(
-        this.steps.setRunText(caret.run, whole.slice(0, caret.offset)),
+        this.runSteps.setRunText(caret.run, whole.slice(0, caret.offset)),
       );
       this.history.perform(
-        this.steps.insertRun(caret.run, "after", whole.slice(caret.offset)),
+        this.runSteps.insertRun(caret.run, "after", whole.slice(caret.offset)),
       );
     }
 
@@ -343,10 +343,10 @@ export class Edits extends Part<TextEditor> {
     const text = run.textContent;
     if (caret.offset < text.length) {
       this.history.perform(
-        this.steps.setRunText(run, text.slice(0, caret.offset)),
+        this.runSteps.setRunText(run, text.slice(0, caret.offset)),
       );
       const tail = this.history.perform(
-        this.steps.insertRun(run, "after", text.slice(caret.offset)),
+        this.runSteps.insertRun(run, "after", text.slice(caret.offset)),
       );
       this.history.perform(make(run, "after"));
       return { run: tail.run, offset: 0, paragraph };
@@ -360,7 +360,7 @@ export class Edits extends Part<TextEditor> {
 
   /// Shift+Enter: a line break at the caret.
   breakLineAt(at: Span) {
-    return this.insertAt(at, this.steps.insertLineBreak);
+    return this.insertAt(at, this.runSteps.insertLineBreak);
   }
 
   /// Puts the caret where an edit left it: in a run, past a line break, or in

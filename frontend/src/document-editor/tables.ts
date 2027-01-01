@@ -6,7 +6,7 @@ import { idOf } from "./model.ts";
 import type { ElementStep, NodePlace, Step } from "./steps.ts";
 import { FIRST_LINE } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// What covers a slot of the grid: a cell, with where it starts.
 interface TableSlot {
@@ -155,7 +155,7 @@ export function deleteCellsAt(
   };
 }
 
-export class Tables extends Part<TextEditor> {
+export class Tables extends Part<DocumentEditor> {
   /// A table of @p rows by @p columns before @p paragraph, drawn as the
   /// renderer draws the one core writes: as wide as the text, in columns of
   /// one width, plain borders, an empty paragraph in each cell.

@@ -19,7 +19,7 @@ import { isOrdered } from "./numbering.ts";
 import { setParagraphStyle } from "./styles.ts";
 import { centimetres } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 // a marker that a space typed after it, at a paragraph's start, makes a list
 const listMarkers: Record<string, ListType> = {
@@ -29,7 +29,7 @@ const listMarkers: Record<string, ListType> = {
   "1)": "ordered",
 };
 
-export class ListGestures extends Part<TextEditor> {
+export class ListGestures extends Part<DocumentEditor> {
   /// Puts @p paragraph into @p list for a gesture. A new list stands where the
   /// paragraph or the list it was in stood; in a text document the paragraph
   /// loses its own indents, which would win over the level's.

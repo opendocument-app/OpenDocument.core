@@ -7,9 +7,9 @@ import { inverseOf, invertOp, redoOf } from "./inverse.ts";
 import { leaving } from "./removed.ts";
 import type { Step } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
-export class History extends Part<TextEditor> {
+export class History extends Part<DocumentEditor> {
   // a step holds the operations it puts on the wire and the two halves of
   // taking it back; `done` is what a save reads, `undone` what redo replays
   readonly done: Step[] = [];
@@ -67,7 +67,7 @@ export class History extends Part<TextEditor> {
     step.revert();
     made.forEach((each) => {
       if (each.element?.parentNode === null) {
-        this.owner.removed.removed.set(String(each.id), each.element);
+        this.owner.removed.elements.set(String(each.id), each.element);
       }
     });
   }
@@ -75,7 +75,7 @@ export class History extends Part<TextEditor> {
   private applyAgain(step: Step) {
     step.apply();
     this.madeBy(step).forEach((id) => {
-      this.owner.removed.removed.delete(String(id));
+      this.owner.removed.elements.delete(String(id));
     });
   }
 

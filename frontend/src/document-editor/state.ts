@@ -1,7 +1,7 @@
 import type { RunPlace } from "./caret.ts";
 import type { TextStyle } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// The mark for composed text, which starts at `start`.
 interface ComposedMark {
@@ -10,7 +10,7 @@ interface ComposedMark {
 }
 
 /// What more than one part of the text editor writes.
-export class State extends Part<TextEditor> {
+export class State extends Part<DocumentEditor> {
   /// A mark a toggle set on a collapsed caret, waiting for the next typed
   /// text, or null.
   pending: TextStyle | null = null;

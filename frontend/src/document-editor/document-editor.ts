@@ -4,7 +4,7 @@ import type { ShownSelection } from "../odr.ts";
 import type { EditGesture, EditSelection, FormatKey } from "../../page-api";
 import { paragraphKeys, properties } from "./format.ts";
 import { Installed } from "../lifecycle.ts";
-import { BrowserEdit } from "./browser-edit.ts";
+import { RevertedEdit } from "./reverted-edit.ts";
 import { Caret } from "./caret.ts";
 import { Comments } from "./comments.ts";
 import { Composition } from "./composition.ts";
@@ -12,7 +12,7 @@ import { Deleting } from "./deleting.ts";
 import { Edits } from "./edits.ts";
 import { Format } from "./format.ts";
 import { Frames } from "./frames.ts";
-import { Gestures } from "./gestures.ts";
+import { ObjectGestures } from "./object-gestures.ts";
 import { History } from "./history.ts";
 import { Input } from "./input.ts";
 import { Keys } from "./keys.ts";
@@ -29,14 +29,14 @@ import { Remote } from "./remote.ts";
 import { Removed } from "./removed.ts";
 import { Slides } from "./slides.ts";
 import { State } from "./state.ts";
-import { Steps } from "./steps.ts";
+import { RunSteps } from "./run-steps.ts";
 import { PenStrokes } from "./strokes.ts";
 import { Styles } from "./styles.ts";
 import { TableGestures } from "./table-gestures.ts";
 import { Tables } from "./tables.ts";
 
-export class TextEditor extends Installed {
-  readonly browserEdit = new BrowserEdit(this);
+export class DocumentEditor extends Installed {
+  readonly revertedEdit = new RevertedEdit(this);
   readonly caret = new Caret(this);
   readonly comments = new Comments(this);
   readonly composition = new Composition(this);
@@ -44,7 +44,7 @@ export class TextEditor extends Installed {
   readonly edits = new Edits(this);
   readonly format = new Format(this);
   readonly frames = new Frames(this);
-  readonly gestures = new Gestures(this);
+  readonly objectGestures = new ObjectGestures(this);
   readonly history = new History(this);
   readonly input = new Input(this);
   readonly keys = new Keys(this);
@@ -61,7 +61,7 @@ export class TextEditor extends Installed {
   readonly removed = new Removed(this);
   readonly slides = new Slides(this);
   readonly state = new State(this);
-  readonly steps = new Steps(this);
+  readonly runSteps = new RunSteps(this);
   readonly strokes = new PenStrokes(this);
   readonly styles = new Styles(this);
   readonly tableGestures = new TableGestures(this);
@@ -216,7 +216,7 @@ export class TextEditor extends Installed {
       moveSlide: (request) =>
         this.composition.apart(() => this.slides.moveSlide(request ?? {})),
       currentSlide: this.slides.currentSlide,
-      hasCaret: () => this.caret.insertRange() !== null,
+      hasCaret: () => this.caret.insertSpan() !== null,
       removeTable: this.tableGestures.removeTable,
       insertTable: (request) =>
         this.composition.apart(() =>
@@ -250,11 +250,11 @@ export class TextEditor extends Installed {
         ),
       format: (style) =>
         this.composition.apart(() =>
-          this.format.format(style, this.caret.rangeOf({})),
+          this.format.format(style, this.caret.spanOf({})),
         ),
       toggle: (property) =>
         this.composition.apart(() =>
-          this.format.toggle(property, this.caret.rangeOf({})),
+          this.format.toggle(property, this.caret.spanOf({})),
         ),
       canUndo: () => this.history.done.length > 0,
       canRedo: () => this.history.undone.length > 0,

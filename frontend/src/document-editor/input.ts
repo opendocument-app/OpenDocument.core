@@ -8,7 +8,7 @@ import { aligning, toggling } from "./format.ts";
 import { isBare, listOf } from "./lists.ts";
 import { runsOf } from "./model.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 function empty() {
   return "";
@@ -19,7 +19,7 @@ function past(from: number, to: number, start: number, end: number) {
   return from < start ? from - start : Math.max(0, to - end);
 }
 
-export class Input extends Part<TextEditor> {
+export class Input extends Part<DocumentEditor> {
   private get edits() {
     return this.owner.edits;
   }
@@ -59,12 +59,12 @@ export class Input extends Part<TextEditor> {
   private readonly onBeforeInput = (event: InputEvent) => {
     if (
       this.api.editing.isEnabled() &&
-      this.owner.browserEdit.reshapes(event)
+      this.owner.revertedEdit.reshapes(event)
     ) {
       this.owner.composition.recordWritten();
-      this.owner.browserEdit.watch(
+      this.owner.revertedEdit.watch(
         event.inputType,
-        this.owner.caret.rangeOf(event),
+        this.owner.caret.spanOf(event),
       );
       return;
     }
@@ -76,7 +76,7 @@ export class Input extends Part<TextEditor> {
   };
 
   private readonly onInput = (event: Event) => {
-    const edit = this.owner.browserEdit.takeBack();
+    const edit = this.owner.revertedEdit.takeBack();
     if (edit === null) {
       this.owner.composition.onInput(event);
       return;
@@ -132,7 +132,7 @@ export class Input extends Part<TextEditor> {
     this.owner.composition.recordWritten();
     this.owner.state.gesture += 1;
     const type = event.inputType;
-    const at = stated === undefined ? this.owner.caret.rangeOf(event) : stated;
+    const at = stated === undefined ? this.owner.caret.spanOf(event) : stated;
 
     if (!this.api.editing.isEnabled()) {
       this.model.refuse(event, "readOnly", at);
@@ -163,7 +163,7 @@ export class Input extends Part<TextEditor> {
       if (whole !== null) {
         event.preventDefault();
         if (type.startsWith("delete")) {
-          this.owner.gestures.removeWhole(whole);
+          this.owner.objectGestures.removeWhole(whole);
         }
         return;
       }

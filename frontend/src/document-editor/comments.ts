@@ -13,7 +13,7 @@ import {
 } from "./model.ts";
 import type { ElementStep, Where } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// What a comment holds.
 export interface Note {
@@ -47,10 +47,10 @@ function caretAfter(at: Span): Span {
   return { start: end, end };
 }
 
-export class Comments extends Part<TextEditor> {
+export class Comments extends Part<DocumentEditor> {
   /// A comment of @p note (`{author, date, text}`), placed as
   /// `insertLineBreak` places a line break; marked up as the render marks one.
-  insertAnnotation(
+  insertAnnotationStep(
     anchor: HTMLElement,
     where: Where,
     note: Note,
@@ -135,7 +135,7 @@ export class Comments extends Part<TextEditor> {
   /// selected, dated now; text pages only.
   insertComment(request: InsertCommentRequest) {
     const detail = {};
-    if (!this.owner.gestures.structureAllowed(detail, "comment")) {
+    if (!this.owner.objectGestures.structureAllowed(detail, "comment")) {
       return false;
     }
     let text = request.text ?? "";
@@ -150,7 +150,7 @@ export class Comments extends Part<TextEditor> {
     }
     // one run, as the page names it
     text = text.replace(/[\r\n\t]+/g, " ").trim();
-    const at = this.owner.caret.insertRange();
+    const at = this.owner.caret.insertSpan();
     if (at === null || this.owner.model.outOfScope(at)) {
       this.owner.model.refuse(null, at === null ? "range" : "outOfScope", at);
       return false;
@@ -162,7 +162,7 @@ export class Comments extends Part<TextEditor> {
     };
     this.owner.state.gesture += 1;
     const caret = this.owner.edits.insertAt(caretAfter(at), (anchor, where) =>
-      this.insertAnnotation(anchor, where, note),
+      this.insertAnnotationStep(anchor, where, note),
     );
     if (caret === null) {
       this.owner.model.refuse(null, "range", at);

@@ -7,7 +7,7 @@ import { idOf, indentOf } from "./model.ts";
 import type { Step } from "./steps.ts";
 import { centimetres, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 export type TextKey =
   | "bold"
@@ -153,7 +153,7 @@ export function setParagraphStyle(
   };
 }
 
-export class Styles extends Part<TextEditor> {
+export class Styles extends Part<DocumentEditor> {
   /// The style @p run shows, as the wire spells it; computed, so what a
   /// wrapper or the paragraph gives it counts.
   styleOf(run: Element): ShownTextStyle {

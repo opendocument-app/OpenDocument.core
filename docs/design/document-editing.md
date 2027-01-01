@@ -21,26 +21,27 @@ frames and comments are in [object editing](object-editing.md).
 | Part | Holds |
 |---|---|
 | `model`, `caret` | runs, paragraphs, pages and their ids; the caret and the selection as places in runs |
-| `steps` | what a step is, `{ops, apply, revert}`, and the steps on runs and their text |
+| `steps`, `run-steps` | what a step is, `{ops, apply, revert}`; the steps on runs, their text and line breaks |
 | `paragraphs`, `styles`, `tables`, `pictures`, `comments`, `slides`, `strokes`, `frames` | the steps on each; from `pictures` on also the gestures |
 | `lists`, `numbering` | what is in a list, its labels and numbers |
 | `list-changes`, `list-gestures` | the steps on lists; making one and moving in one |
 | `removed` | what the page took away, which a restore puts back |
 | `edits`, `deleting` | a range replaced, a split, an object at the caret; what a delete key takes |
-| `input`, `composition`, `browser-edit`, `keys` | typing; what the browser writes itself; what it writes and we take back; Escape and Tab |
+| `input`, `composition`, `reverted-edit`, `keys` | typing; what the browser writes itself; what it writes and we take back; Escape and Tab |
 | `pasting`, `clipboard-html`, `image-size` | a paste; reading the HTML of a clipboard, and how large a picture in it is |
 | `format`, `marks` | the style of the selection; marks on a range, and the one that waits at the caret |
-| `table-gestures`, `gestures` | inserting and removing tables, rows and columns; what such gestures share |
+| `table-gestures`, `object-gestures` | inserting and removing tables, rows and columns; what such gestures share |
 | `history`, `inverse`, `coalesce` | the log and undo; what takes an op back; what a save carries |
 | `remote`, `presence` | the edits of others; the selections of others and the page's own |
 | `values`, `frame-geometry` | CSS lengths and colours; the box of a dragged frame |
-| `start` | adds the listeners and attaches to `odr.editing` |
+| `document-editor` | owns the parts, adds the listeners and attaches to `odr.editing` |
 
 They import from one another, cycles among them included: nothing of another
 part is called while the modules load. What more than one part writes is in
-`state`. `numbering`, `inverse`, `coalesce`, `values` and `frame-geometry`
-touch no page, and `frontend/test` runs them on Node. `start` does nothing on
-a page that holds nothing to edit.
+`state`. In a part that has gestures too, what
+only builds a step is named `…Step`. `numbering`, `inverse`, `coalesce`,
+`values` and `frame-geometry` touch no page, and `frontend/test` runs them on
+Node. `index` makes no editor on a page that holds nothing to edit.
 
 ## Text
 

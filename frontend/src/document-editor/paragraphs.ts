@@ -17,7 +17,7 @@ import { leaving, putReturning } from "./removed.ts";
 import type { Removable, RemovedFrom } from "./removed.ts";
 import type { Step, Undo } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 interface ParagraphStep extends Step {
   paragraph: HTMLElement;
@@ -87,7 +87,7 @@ function splitOp(paragraph: Element, after: Element | null, id: ElementId) {
   return op;
 }
 
-export class Paragraphs extends Part<TextEditor> {
+export class Paragraphs extends Part<DocumentEditor> {
   /// Splits @p paragraph after @p after - one of its runs, or null to move
   /// everything. Every span and link on the way up is split too.
   splitParagraph(
@@ -146,7 +146,7 @@ export class Paragraphs extends Part<TextEditor> {
       from: RemovedFrom;
       now: RemovedFrom;
     }[] = [];
-    this.owner.removed.removed.forEach((element) => {
+    this.owner.removed.elements.forEach((element) => {
       const from = element.odrRemovedFrom!;
       const last = from.next === null || isLineBox(from.next);
       const first = from.parent === paragraph;
@@ -202,7 +202,7 @@ export class Paragraphs extends Part<TextEditor> {
         undoLog[i]();
       }
       undoLog = [];
-      this.owner.removed.removed.set(String(idOf(back)), back);
+      this.owner.removed.elements.set(String(idOf(back)), back);
       refreshLineBox(paragraph);
       this.owner.lists.renumber();
     };
@@ -259,9 +259,9 @@ export class Paragraphs extends Part<TextEditor> {
           });
         });
         from.rejoined!();
-        this.owner.removed.removed.delete(String(idOf(back)));
+        this.owner.removed.elements.delete(String(idOf(back)));
         // taken from the end of @p paragraph since the merge
-        this.owner.removed.removed.forEach((element) => {
+        this.owner.removed.elements.forEach((element) => {
           const left = element.odrRemovedFrom!;
           if (left.parent === paragraph && left.next === moved[0]) {
             left.next = null;
@@ -329,7 +329,7 @@ export class Paragraphs extends Part<TextEditor> {
         from.rejoined = this.rejoin(paragraph, next, from.moved);
         undoLog.push(from.rejoined);
         parent.removeChild(next);
-        this.owner.removed.removed.set(String(idOf(next)), next);
+        this.owner.removed.elements.set(String(idOf(next)), next);
         // as the core does: the item and the lists that leaves empty go
         let box: Element = parent;
         while (isListBox(box) && box.firstElementChild === null) {
@@ -350,7 +350,7 @@ export class Paragraphs extends Part<TextEditor> {
         }
       },
       revert: () => {
-        this.owner.removed.removed.delete(String(idOf(next!)));
+        this.owner.removed.elements.delete(String(idOf(next!)));
         for (let i = undoLog.length - 1; i >= 0; --i) {
           undoLog[i]();
         }

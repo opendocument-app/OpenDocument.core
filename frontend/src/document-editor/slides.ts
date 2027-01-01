@@ -16,7 +16,7 @@ import { leaving } from "./removed.ts";
 import type { Step } from "./steps.ts";
 import { FIXED_LENGTH } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// A clone of a template: the created ids by the attribute that lists them,
 /// and the elements by id.
@@ -57,9 +57,9 @@ function lowest(request: RemoveSlideRequest): number | null {
   return request.page == null ? null : (named(request.page)[0] ?? null);
 }
 
-export class Slides extends Part<TextEditor> {
-  private get gestures() {
-    return this.owner.gestures;
+export class Slides extends Part<DocumentEditor> {
+  private get objectGestures() {
+    return this.owner.objectGestures;
   }
 
   private get model() {
@@ -110,7 +110,7 @@ export class Slides extends Part<TextEditor> {
 
   /// The step that puts a slide of the @p layout -th template at @p index;
   /// @p given is the op of another participant's, for its ids.
-  slideInsertion(index: number, layout: number, given?: Op): SlideStep {
+  insertSlideStep(index: number, layout: number, given?: Op): SlideStep {
     const all = this.model.pages();
     const page = this.instantiate(
       this.slideTemplates()[layout],
@@ -155,7 +155,7 @@ export class Slides extends Part<TextEditor> {
     };
   }
 
-  slideRemoval(slide: HTMLElement): Step {
+  removeSlideStep(slide: HTMLElement): Step {
     const parent = slide.parentNode!;
     const next = slide.nextSibling;
     const id = pageIdOf(slide);
@@ -163,17 +163,17 @@ export class Slides extends Part<TextEditor> {
       ops: [{ op: "removeSlide", page: id }],
       apply: () => {
         leaving(slide);
-        this.owner.removed.removed.set(String(id), slide);
+        this.owner.removed.elements.set(String(id), slide);
         parent.removeChild(slide);
       },
       revert: () => {
-        this.owner.removed.removed.delete(String(id));
+        this.owner.removed.elements.delete(String(id));
         parent.insertBefore(slide, next);
       },
     };
   }
 
-  slideMove(slide: HTMLElement, index: number): Step {
+  moveSlideStep(slide: HTMLElement, index: number): Step {
     const parent = slide.parentNode!;
     const next = slide.nextSibling;
     const all = this.model.pages();
@@ -202,7 +202,7 @@ export class Slides extends Part<TextEditor> {
 
   /// The step that puts a text box at @p box on @p page; @p given is the op
   /// of another participant's, for its ids.
-  textBoxInsertion(page: HTMLElement, box: Box, given?: Op): FrameStep {
+  insertTextBoxStep(page: HTMLElement, box: Box, given?: Op): FrameStep {
     const made = this.instantiate(
       this.context.find<HTMLTemplateElement>("template.odr-text-box-template")!,
       ["data-odr-frame", "data-odr-paragraph"],
@@ -250,11 +250,11 @@ export class Slides extends Part<TextEditor> {
   readonly insertSlide = (request: InsertSlideRequest) => {
     const layout = request.layout ?? 0;
     const detail = { layout };
-    if (!this.gestures.structureAllowed(detail)) {
+    if (!this.objectGestures.structureAllowed(detail)) {
       return false;
     }
     const all = this.model.pages();
-    const selected = this.gestures.gesturePage();
+    const selected = this.objectGestures.gesturePage();
     const index =
       request.index ??
       (selected !== null ? all.indexOf(selected) + 1 : all.length);
@@ -273,14 +273,14 @@ export class Slides extends Part<TextEditor> {
 
     this.owner.state.gesture += 1;
     const slide = this.owner.history.perform(
-      this.slideInsertion(index, layout),
+      this.insertSlideStep(index, layout),
     ).slide;
     // under a single-page layout, the slide becomes the one shown
     if (this.parts.chunks !== undefined) {
       this.parts.chunks.show(slide);
     }
     this.context.port.reveal(slide, { block: "nearest" });
-    this.gestures.caretInto(slide);
+    this.objectGestures.caretInto(slide);
     return true;
   };
 
@@ -293,7 +293,7 @@ export class Slides extends Part<TextEditor> {
     }
     const page = request.page ?? null;
     if (page === null) {
-      const slide = this.gestures.gesturePage();
+      const slide = this.objectGestures.gesturePage();
       return slide === null ? [] : [slide];
     }
     const all = this.model.pages();
@@ -306,7 +306,7 @@ export class Slides extends Part<TextEditor> {
   /// Removes the @p page -th slide, or each of a list, else `gesturePage`.
   readonly removeSlide = (request: RemoveSlideRequest) => {
     const detail = { page: lowest(request) };
-    if (!this.gestures.structureAllowed(detail)) {
+    if (!this.objectGestures.structureAllowed(detail)) {
       return false;
     }
     const slides = this.slidesOf(request);
@@ -324,9 +324,9 @@ export class Slides extends Part<TextEditor> {
     this.owner.state.gesture += 1;
     const after = all.indexOf(slides[slides.length - 1]) + 1;
     slides.forEach((slide) => {
-      this.owner.history.perform(this.slideRemoval(slide));
+      this.owner.history.perform(this.removeSlideStep(slide));
     });
-    this.gestures.caretInto(all[after] ?? left[left.length - 1]);
+    this.objectGestures.caretInto(all[after] ?? left[left.length - 1]);
     return true;
   };
 
@@ -348,7 +348,7 @@ export class Slides extends Part<TextEditor> {
     if (by !== null) {
       detail.by = by;
     }
-    if (!this.gestures.structureAllowed(detail)) {
+    if (!this.objectGestures.structureAllowed(detail)) {
       return false;
     }
     const slides = this.slidesOf(request);
@@ -382,7 +382,7 @@ export class Slides extends Part<TextEditor> {
       const others = pages.filter((page) => page !== slide);
       const to = next === undefined ? others.length : others.indexOf(next);
       if (pages.indexOf(slide) !== to) {
-        this.owner.history.perform(this.slideMove(slide, to));
+        this.owner.history.perform(this.moveSlideStep(slide, to));
       }
     });
     const slide = slides[0];
@@ -393,7 +393,7 @@ export class Slides extends Part<TextEditor> {
     this.context.port.reveal(slide, { block: "nearest" });
     // the next gesture is the same slide's, also where it has no text
     window.getSelection()!.collapse(slide, 0);
-    this.gestures.caretInto(slide);
+    this.objectGestures.caretInto(slide);
     return true;
   };
 
@@ -402,12 +402,12 @@ export class Slides extends Part<TextEditor> {
   /// of the four, `defaultBox`.
   readonly insertTextBox = (request: InsertTextBoxRequest) => {
     const detail = { page: request.page ?? null };
-    if (!this.gestures.structureAllowed(detail)) {
+    if (!this.objectGestures.structureAllowed(detail)) {
       return false;
     }
     const page =
       detail.page === null
-        ? this.gestures.gesturePage()
+        ? this.objectGestures.gesturePage()
         : this.model.pages()[detail.page];
     const template = this.context.find("template.odr-text-box-template");
     const placed = (["x", "y", "width", "height"] as const).some(
@@ -430,8 +430,9 @@ export class Slides extends Part<TextEditor> {
     }
 
     this.owner.state.gesture += 1;
-    this.gestures.caretInto(
-      this.owner.history.perform(this.textBoxInsertion(page, box as Box)).frame,
+    this.objectGestures.caretInto(
+      this.owner.history.perform(this.insertTextBoxStep(page, box as Box))
+        .frame,
     );
     return true;
   };

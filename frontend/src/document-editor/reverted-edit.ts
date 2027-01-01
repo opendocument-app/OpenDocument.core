@@ -3,7 +3,7 @@
 
 import type { Span } from "./caret.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 interface Edit {
   type: string;
@@ -32,7 +32,7 @@ function revert(records: MutationRecord[]) {
   }
 }
 
-export class BrowserEdit extends Part<TextEditor> {
+export class RevertedEdit extends Part<DocumentEditor> {
   private finish: (() => Edit) | null = null;
   private stop = () => {};
 

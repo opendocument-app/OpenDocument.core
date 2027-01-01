@@ -26,7 +26,7 @@ import {
 import type { StepSelection } from "./model.ts";
 import type { NodePlace } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// A run the browser may write into, with where it sat and what it held.
 interface WatchedRun {
@@ -56,7 +56,7 @@ interface Held {
   style: string | null;
 }
 
-export class Composition extends Part<TextEditor> {
+export class Composition extends Part<DocumentEditor> {
   private get edits() {
     return this.owner.edits;
   }
@@ -113,7 +113,7 @@ export class Composition extends Part<TextEditor> {
       ? this.model.viewAdapter()?.caretBeside(selection.getRangeAt(0))
       : null;
     if (!beside) {
-      return this.owner.caret.rangeOf({});
+      return this.owner.caret.spanOf({});
     }
     const place = placeOf(beside.startContainer, beside.startOffset, "start");
     return place === null ? null : { start: place, end: place };
@@ -135,7 +135,7 @@ export class Composition extends Part<TextEditor> {
     this.compositionGesture ??= this.state.gesture + 1;
     this.state.gesture = this.compositionGesture;
     const append = () =>
-      this.owner.history.perform(this.owner.steps.appendRun(home, "")).run;
+      this.owner.history.perform(this.owner.runSteps.appendRun(home, "")).run;
     const split = opening !== null && !opening.last;
     // a log of that scope holds no paragraph operation
     const refused = split && this.api.editing.scope() === "paragraph";
@@ -158,7 +158,7 @@ export class Composition extends Part<TextEditor> {
   /// Gives the browser a run to write into where the caret stands in none: no
   /// operation can name text beside the runs.
   private openRun() {
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     if (at !== null && !isCollapsed(at)) {
       return;
     }
@@ -263,17 +263,17 @@ export class Composition extends Part<TextEditor> {
   /// writes beside the runs. Where that is refused the text goes to one end, as
   /// a composition cannot be cancelled.
   private narrowToRun() {
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     if (
       !at ||
-      (at.lineBreak === undefined &&
+      (at.object === undefined &&
         at.boundary !== true &&
         at.start.run === at.end.run &&
         at.start.paragraph === at.end.paragraph)
     ) {
       return;
     }
-    const run = at.lineBreak === undefined ? at.start.run : null;
+    const run = at.object === undefined ? at.start.run : null;
     const kept = run === null ? "" : run.textContent.slice(at.start.offset);
     this.state.gesture += 1;
     const outside = this.model.outOfScope(at);
@@ -332,9 +332,7 @@ export class Composition extends Part<TextEditor> {
     let caret = null as Place | null;
     if (!isCollapsed(at) || at.start.run === null) {
       const run =
-        at.lineBreak === undefined && at.boundary !== true
-          ? at.start.run
-          : null;
+        at.object === undefined && at.boundary !== true ? at.start.run : null;
       const from = at.start.offset;
       const until = run === at.end.run ? at.end.offset : undefined;
       const kept = run === null ? "" : run.textContent.slice(from, until);
@@ -463,7 +461,7 @@ export class Composition extends Part<TextEditor> {
   /// All runs of the paragraph: beside an empty run the browser writes into the
   /// next one that holds text.
   private watchSelection() {
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     if (at) {
       runsOf(at.start.paragraph).forEach(this.watch);
       runsOf(at.end.paragraph).forEach(this.watch);
@@ -582,7 +580,7 @@ export class Composition extends Part<TextEditor> {
       ops: changes.reduce<Op[]>(
         (ops, change) =>
           ops.concat(
-            this.owner.steps.textOps(
+            this.owner.runSteps.textOps(
               idOf(change.run),
               change.before,
               change.after,
@@ -612,7 +610,7 @@ export class Composition extends Part<TextEditor> {
     this.committing = null;
     this.state.composedMark = null;
     if (this.api.editing.isEnabled()) {
-      const mark = this.owner.marks.pendingApplies(this.owner.caret.rangeOf({}))
+      const mark = this.owner.marks.pendingApplies(this.owner.caret.spanOf({}))
         ? this.state.pending
         : null;
       if (!this.beginComposition()) {
@@ -621,7 +619,7 @@ export class Composition extends Part<TextEditor> {
       }
       this.composing = true;
       this.watchSelection();
-      const at = mark === null ? null : this.owner.caret.rangeOf({});
+      const at = mark === null ? null : this.owner.caret.spanOf({});
       if (at !== null && at.start.run !== null) {
         this.state.composedMark = { mark: mark!, start: at.start };
         this.owner.marks.dropPending();
@@ -678,7 +676,7 @@ export class Composition extends Part<TextEditor> {
   private markComposed() {
     const composed = this.state.composedMark;
     this.state.composedMark = null;
-    const at = composed === null ? null : this.owner.caret.rangeOf({});
+    const at = composed === null ? null : this.owner.caret.spanOf({});
     if (
       at === null ||
       !isCollapsed(at) ||

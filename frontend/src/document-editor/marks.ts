@@ -13,7 +13,7 @@ import { paragraphOf, runsOf } from "./model.ts";
 import { copyKey } from "./styles.ts";
 import type { ShownTextStyle, TextStyle } from "./styles.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 /// A collapsed range grown to the word the caret sits in, as Word does;
 /// null at a word boundary. A range that is not collapsed is itself.
@@ -48,7 +48,7 @@ export function wordAround(at: Span): Span | null {
   };
 }
 
-export class Marks extends Part<TextEditor> {
+export class Marks extends Part<DocumentEditor> {
   // Where `state.pending` was set: it is dropped when the caret moves away.
   private pendingAt: Place | null = null;
 
@@ -137,11 +137,11 @@ export class Marks extends Part<TextEditor> {
     if (startOffset > 0) {
       const whole = first.textContent;
       this.owner.history.perform(
-        this.owner.steps.setRunText(first, whole.slice(0, startOffset)),
+        this.owner.runSteps.setRunText(first, whole.slice(0, startOffset)),
       );
       const head = first;
       first = this.owner.history.perform(
-        this.owner.steps.insertRun(head, "after", whole.slice(startOffset)),
+        this.owner.runSteps.insertRun(head, "after", whole.slice(startOffset)),
       ).run;
       if (last === head) {
         last = first;
@@ -151,10 +151,10 @@ export class Marks extends Part<TextEditor> {
     if (endOffset < last.textContent.length) {
       const text = last.textContent;
       this.owner.history.perform(
-        this.owner.steps.setRunText(last, text.slice(0, endOffset)),
+        this.owner.runSteps.setRunText(last, text.slice(0, endOffset)),
       );
       this.owner.history.perform(
-        this.owner.steps.insertRun(last, "after", text.slice(endOffset)),
+        this.owner.runSteps.insertRun(last, "after", text.slice(endOffset)),
       );
     }
 

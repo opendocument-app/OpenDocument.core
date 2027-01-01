@@ -13,7 +13,7 @@ import type {
 import { placeOf } from "./caret.ts";
 import { idOf, pageIdOf, runsOf } from "./model.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 function collapsedAt(point: Boundary) {
   const range = document.createRange();
@@ -21,7 +21,7 @@ function collapsedAt(point: Boundary) {
   return range;
 }
 
-export class Presence extends Part<TextEditor> {
+export class Presence extends Part<DocumentEditor> {
   /// The DOM point (@p container, @p offset) as a selection travels:
   /// `{element, offset}`, a run and an offset into its text, or a paragraph
   /// that holds none. Null outside both.

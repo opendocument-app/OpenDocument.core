@@ -3,9 +3,9 @@
 import { paragraphsAt } from "./caret.ts";
 import { listOf } from "./lists.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
-export class Keys extends Part<TextEditor> {
+export class Keys extends Part<DocumentEditor> {
   // Escape in a text box on a slide selects the box, so Delete takes it
   readonly onEscape = (event: KeyboardEvent) => {
     if (
@@ -37,7 +37,7 @@ export class Keys extends Part<TextEditor> {
     ) {
       return;
     }
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     const paragraphs = at === null ? null : paragraphsAt(at);
     // a control the host put on the page keeps its Tab
     const target = event.target;

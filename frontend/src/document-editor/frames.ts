@@ -8,7 +8,7 @@ import { idOf } from "./model.ts";
 import type { Step } from "./steps.ts";
 import { centimetres, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 type BoxKey = "x" | "y" | "width" | "height";
 
@@ -66,7 +66,7 @@ function drawHandles(frame: HTMLElement, whole: boolean) {
 /// How far a finger strays in a tap, in pixels on screen.
 const tapSlop = 8;
 
-export class Frames extends Part<TextEditor> {
+export class Frames extends Part<DocumentEditor> {
   private get state() {
     return this.owner.state;
   }
@@ -79,7 +79,7 @@ export class Frames extends Part<TextEditor> {
   private activePage: HTMLElement | null = null;
 
   /// States @p box, lengths by `setFrameBox` key, on @p frame.
-  setFrameBox(frame: HTMLElement, box: Partial<Box>): Step {
+  setFrameBoxStep(frame: HTMLElement, box: Partial<Box>): Step {
     const before: Partial<Box> = {};
     const from: Partial<Box> = {};
     const shown = this.owner.model.shownOf(frame)!;
@@ -253,7 +253,7 @@ export class Frames extends Part<TextEditor> {
         }
         this.owner.model.withView(() => {
           this.owner.history.perform(
-            this.setFrameBox(this.owner.model.modelOf(frame)!, box!),
+            this.setFrameBoxStep(this.owner.model.modelOf(frame)!, box!),
           );
         });
         return;

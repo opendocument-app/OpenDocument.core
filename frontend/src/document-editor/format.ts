@@ -20,7 +20,7 @@ import { alignments, alignOf, copyKey, setParagraphStyle } from "./styles.ts";
 import type { ParagraphStyle, TextKey, TextStyle } from "./styles.ts";
 import { centimetres, FIXED_LENGTH, pixels } from "./values.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
 // the properties `setTextStyle` carries (`docs/design/document-editing.md`)
 export const properties: TextKey[] = [
@@ -139,7 +139,7 @@ const INDENT_STEP = 48;
 // 22in, the most Word takes
 const MAX_INDENT = 2112;
 
-export class Format extends Part<TextEditor> {
+export class Format extends Part<DocumentEditor> {
   private get model() {
     return this.owner.model;
   }
@@ -452,7 +452,7 @@ export class Format extends Part<TextEditor> {
     this.owner.composition.finishComposition();
     return this.model.withView(() => {
       this.owner.composition.recordWritten();
-      const at = this.owner.caret.rangeOf({});
+      const at = this.owner.caret.spanOf({});
       if (!this.api.editing.isEnabled()) {
         this.model.refuse(null, "readOnly", at);
         return false;
@@ -524,7 +524,7 @@ export class Format extends Part<TextEditor> {
     if (!this.api.editing.isEnabled()) {
       return;
     }
-    const at = this.owner.caret.rangeOf({});
+    const at = this.owner.caret.spanOf({});
     if (
       this.owner.state.pending !== null &&
       !this.owner.marks.pendingApplies(at)

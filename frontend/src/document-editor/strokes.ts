@@ -5,9 +5,9 @@ import type { ElementId } from "../../page-api";
 import { idOf, MARKER, pageIdOf, takesNoRoom } from "./model.ts";
 import type { ElementStep } from "./steps.ts";
 import { Part } from "../lifecycle.ts";
-import type { TextEditor } from "./text-editor.ts";
+import type { DocumentEditor } from "./document-editor.ts";
 
-export class PenStrokes extends Part<TextEditor> {
+export class PenStrokes extends Part<DocumentEditor> {
   private get model() {
     return this.owner.model;
   }
@@ -18,7 +18,7 @@ export class PenStrokes extends Part<TextEditor> {
       this.model.offers("data-odr-inserts", "stroke") &&
       (this.model.pages().length > 0 || this.textRoot() !== null),
     ready: (detail) => {
-      if (!this.owner.gestures.structureAllowed(detail, "stroke")) {
+      if (!this.owner.objectGestures.structureAllowed(detail, "stroke")) {
         return false;
       }
       if (this.model.pages().length === 0 && this.textRoot() === null) {
@@ -52,7 +52,7 @@ export class PenStrokes extends Part<TextEditor> {
         return;
       }
       this.owner.state.gesture += 1;
-      this.owner.history.perform(this.insertStroke(model, stroke));
+      this.owner.history.perform(this.insertStrokeStep(model, stroke));
     },
     erase: (frames) => {
       this.owner.state.gesture += 1;
@@ -68,7 +68,7 @@ export class PenStrokes extends Part<TextEditor> {
 
   /// @p stroke, as `strokeFrame` takes it, on @p layer: a page, or a paragraph,
   /// ahead of whose text it then stands as in the file.
-  insertStroke(
+  insertStrokeStep(
     layer: HTMLElement,
     stroke: Stroke,
     given?: ElementId,
