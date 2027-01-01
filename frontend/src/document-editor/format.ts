@@ -403,7 +403,7 @@ export class Format extends Part<DocumentEditor> {
   /// @p out: a list by a level, any other by `INDENT_STEP`.
   readonly shiftIndent = (out?: boolean) =>
     this.owner.composition.apart(() => {
-      const at = this.owner.caret.spanOf({});
+      const at = this.owner.composition.selected();
       if (!this.api.editing.isEnabled()) {
         this.model.refuse("readOnly", at);
         return false;
@@ -474,14 +474,14 @@ export class Format extends Part<DocumentEditor> {
     if (!this.api.editing.isEnabled()) {
       return;
     }
-    const at = this.owner.caret.spanOf({});
+    const at = this.owner.composition.selected();
     if (
       this.owner.marks.pending !== null &&
       !this.owner.marks.pendingApplies(at)
     ) {
       this.owner.marks.dropPending();
     }
-    this.owner.caret.keep(at);
+    this.owner.caret.keep(this.owner.caret.spanOf({}));
     const summary = this.shownAt(at);
     const key = JSON.stringify(summary);
     if (key === this.lastReported && !force) {

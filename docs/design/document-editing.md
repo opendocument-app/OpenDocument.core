@@ -66,7 +66,8 @@ word under the caret. One undo takes all of it back.
 
 The browser needs a run to write into. A caret that stands in none gets one:
 last in the paragraph, or between two objects by a `splitParagraph` there, an
-`insertRun` and a `mergeParagraph`. What stands beside that run is read-only
+`insertRun` and a `mergeParagraph`. A `setTextStyle` makes it look like the run
+before it, for typed text too. What stands beside that run is read-only
 and a link around it loses its `href` while composing, because at an edge the
 browser writes beside the run.
 

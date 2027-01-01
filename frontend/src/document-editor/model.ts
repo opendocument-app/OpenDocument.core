@@ -32,8 +32,9 @@ export interface RunPlace extends RunEdge {
 interface ParagraphPlace extends Edge {
   run: null;
   offset: number;
-  /// What an edit put in, right after which the caret goes.
-  after?: HTMLElement;
+  /// What the place is right after, null for the paragraph's start. Not stated
+  /// for the end of its text.
+  after?: HTMLElement | null;
 }
 
 export type Place = RunPlace | ParagraphPlace;

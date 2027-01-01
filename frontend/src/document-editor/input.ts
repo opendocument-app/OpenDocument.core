@@ -202,11 +202,7 @@ export class Input extends Part<DocumentEditor> {
       return null;
     }
     if (at === null) {
-      const place =
-        type === "insertText" ? this.owner.composition.runAtCaret() : null;
-      return place === null
-        ? "range"
-        : this.replace(type, this.replacing[type](event), caretSpan(place));
+      return this.answerBesideRuns(event);
     }
     if (type === "insertParagraph") {
       return this.insertParagraph(at);
@@ -244,6 +240,29 @@ export class Input extends Part<DocumentEditor> {
     return text === undefined
       ? "unsupportedEdit"
       : this.replace(type, text(event), at);
+  }
+
+  /// `answer` where no run takes the caret.
+  private answerBesideRuns(event: InputEvent): EditRefusedReason | null {
+    const type = event.inputType;
+    const at = this.owner.composition.selected();
+    // an event may state another range than the selection
+    if (at === null || at.start.run !== null) {
+      return "range";
+    }
+    if (type === "insertText") {
+      const place = this.owner.composition.runAtCaret();
+      return place === null
+        ? "range"
+        : this.replace(type, this.replacing[type](event), caretSpan(place));
+    }
+    return type === "insertParagraph" ||
+      type === "insertLineBreak" ||
+      type === "insertFromPaste" ||
+      toggling[type] !== undefined ||
+      aligning[type] !== undefined
+      ? this.answer(event, at)
+      : "range";
   }
 
   /// Puts the caret where an edit left it, null where the range refused it.

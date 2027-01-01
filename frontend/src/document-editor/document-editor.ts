@@ -220,7 +220,7 @@ export class DocumentEditor extends Installed {
       moveSlide: (request) =>
         this.composition.apart(() => this.slides.moveSlide(request ?? {})),
       currentSlide: this.slides.currentSlide,
-      hasCaret: () => this.caret.insertSpan() !== null,
+      hasCaret: () => this.composition.insertSpan() !== null,
       removeTable: this.tableGestures.removeTable,
       insertTable: (request) =>
         this.composition.apart(() =>
@@ -254,11 +254,11 @@ export class DocumentEditor extends Installed {
         ),
       format: (style) =>
         this.composition.apart(() =>
-          this.format.format(style, this.caret.spanOf({})),
+          this.format.format(style, this.composition.selected()),
         ),
       toggle: (property) =>
         this.composition.apart(() =>
-          this.format.toggle(property, this.caret.spanOf({})),
+          this.format.toggle(property, this.composition.selected()),
         ),
       canUndo: () => this.history.done.length > 0,
       canRedo: () => this.history.undone.length > 0,

@@ -27,7 +27,7 @@ export class TableGestures extends Part<DocumentEditor> {
     if (!this.owner.objectGestures.structureAllowed(detail, "table")) {
       return false;
     }
-    const at = this.owner.caret.insertSpan();
+    const at = this.owner.composition.insertSpan();
     const paragraph = at === null ? null : at.start.paragraph;
     if (
       !isCount(rows, 1, MOST.row) ||
@@ -44,7 +44,8 @@ export class TableGestures extends Part<DocumentEditor> {
     const opens =
       isCollapsed(at!) &&
       (at!.start.run === null
-        ? leadsNothing(paragraph)
+        ? at!.start.after === null ||
+          (at!.start.after === undefined && leadsNothing(paragraph))
         : at!.start.run === runs[0] && at!.start.offset === 0);
     let before = opens ? paragraph : null;
     if (before === null) {

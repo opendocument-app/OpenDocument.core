@@ -11,6 +11,7 @@ import {
   besideRuns,
   caretSpan,
   holdsContent,
+  leadsOn,
   pointIn,
   showsNothing,
 } from "./caret.ts";
@@ -36,7 +37,9 @@ import type { DocumentEditor } from "./document-editor.ts";
 /// Whether the paragraph of @p caret holds something on that side of it.
 function holdsBeside(caret: Place, side: "before" | "after") {
   if (caret.run === null) {
-    return side === "before" && !showsNothing(caret.paragraph);
+    return side === "after"
+      ? leadsOn(caret)
+      : caret.after !== null && !showsNothing(caret.paragraph);
   }
   const range = document.createRange();
   range.selectNodeContents(caret.paragraph);
@@ -91,7 +94,7 @@ export class Pasting extends Part<DocumentEditor> {
   readonly pasteRequest = (request: PasteRequest) =>
     this.owner.composition.apart(() => {
       this.owner.history.beginGesture();
-      const at = this.owner.caret.insertSpan();
+      const at = this.owner.composition.insertSpan();
       let refused: EditRefusedReason | null;
       if (!this.api.editing.isEnabled()) {
         refused = "readOnly";

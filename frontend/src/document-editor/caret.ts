@@ -16,6 +16,7 @@ import {
   paragraphOf,
   runOf,
   runsOf,
+  trailingBreakOf,
 } from "./model.ts";
 import type { Edge, Place, RunEdge, RunPlace, Span } from "./model.ts";
 import { Part } from "../lifecycle.ts";
@@ -53,6 +54,39 @@ export function endOf(run: HTMLElement): RunPlace {
 /// The place in @p paragraph that is in none of its runs.
 export function besideRuns(paragraph: HTMLElement): Place {
   return { run: null, offset: 0, paragraph };
+}
+
+/// The run whose look text at @p place takes: the one before it in its
+/// paragraph, else the first after it. One in a link gives none.
+export function lookAt(place: Place): HTMLElement | null {
+  if (place.run !== null) {
+    return place.run;
+  }
+  const runs = runsOf(place.paragraph).filter(
+    (run) => run.closest("a") === null,
+  );
+  const after = place.after;
+  const before = runs.filter(
+    (run) =>
+      after === undefined ||
+      (after !== null &&
+        (run.compareDocumentPosition(after) &
+          Node.DOCUMENT_POSITION_PRECEDING) ===
+          0),
+  );
+  return before.pop() ?? runs[0] ?? null;
+}
+
+/// Whether @p place, which is in no run, has something that shows after it.
+export function leadsOn(place: Place) {
+  return (
+    place.run === null &&
+    place.after !== undefined &&
+    // spares the range, for the reason `trailingBreakOf` has
+    (place.after === null ||
+      place.after !== trailingBreakOf(place.paragraph)) &&
+    shows(gapOf(place.paragraph, place.after, null))
+  );
 }
 
 /// The end of the last run of @p paragraph, else the place beside its runs.
@@ -594,13 +628,8 @@ export class Caret extends Part<DocumentEditor> {
     );
   }
 
-  /// Where the host inserts: the selection, or the last one's end where a
-  /// control of the host took the selection away.
-  insertSpan(): Span | null {
-    const selection = this.context.selection();
-    if (selection !== null && selection.rangeCount > 0) {
-      return this.spanOf({});
-    }
+  /// The end of the last selection, null where it is gone.
+  lastSpan(): Span | null {
     const last = this.last;
     if (last === null || !this.owner.model.root.contains(last.startContainer)) {
       return null;

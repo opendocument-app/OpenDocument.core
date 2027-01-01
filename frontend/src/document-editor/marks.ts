@@ -5,6 +5,7 @@ import {
   coversOnlyText,
   endOf,
   isCollapsed,
+  lookAt,
   paragraphsBetween,
   samePlace,
   startOf,
@@ -196,8 +197,12 @@ export class Marks extends Part<DocumentEditor> {
 
   /// The runs @p at reaches, for what a toggle or a host's buttons read.
   coveredRuns(at: Span | null) {
-    if (at === null || isCollapsed(at)) {
-      return at === null || at.start.run === null ? [] : [at.start.run];
+    if (at === null) {
+      return [];
+    }
+    if (isCollapsed(at)) {
+      const look = lookAt(at.start);
+      return look === null ? [] : [look];
     }
     const start = this.runFrom(at.start, 1);
     const end = this.runFrom(at.end, -1);
@@ -217,7 +222,8 @@ export class Marks extends Part<DocumentEditor> {
       this.pending !== null &&
       at !== null &&
       isCollapsed(at) &&
-      samePlace(this.pendingAt, at.start)
+      samePlace(this.pendingAt, at.start) &&
+      this.pendingAt!.after === at.start.after
     );
   }
 
