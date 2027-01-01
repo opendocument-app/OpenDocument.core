@@ -79,7 +79,8 @@ workbook(const std::string &sheet_data, const std::string &sheet_extra = "",
 /// One sheet `s` with `drawing1.xml`, `comments1.xml` and `vmlDrawing1.vml`.
 inline std::shared_ptr<internal::abstract::File>
 workbook_with_parts(const std::string &sheet_data, const std::string &drawing,
-                    const std::string &comments, const std::string &notes) {
+                    const std::string &comments, const std::string &notes,
+                    const std::string &columns = "") {
   internal::zip::ZipArchive zip;
   insert(
       zip, "[Content_Types].xml",
@@ -107,9 +108,8 @@ workbook_with_parts(const std::string &sheet_data, const std::string &drawing,
   insert(
       zip, "xl/worksheets/sheet1.xml",
       R"(<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" )"
-      R"(xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">)"
-      R"(<sheetData>)" +
-          sheet_data +
+      R"(xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">)" +
+          columns + R"(<sheetData>)" + sheet_data +
           R"(</sheetData><drawing r:id="rId1"/><legacyDrawing r:id="rId3"/>)"
           R"(</worksheet>)");
   insert(

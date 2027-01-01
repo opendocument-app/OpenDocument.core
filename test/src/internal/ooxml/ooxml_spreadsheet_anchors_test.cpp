@@ -104,6 +104,23 @@ TEST(OoxmlSpreadsheetAnchors,
   }
 }
 
+TEST(OoxmlSpreadsheetAnchors, a_level_line_keeps_its_height_of_zero) {
+  const Document document = with_drawing(two_cells(
+      R"(<a:xfrm><a:off x="1" y="1"/><a:ext cx="1828800" cy="0"/></a:xfrm>)"));
+  const Frame frame = first_frame(document);
+  EXPECT_DOUBLE_EQ(frame.width()->magnitude_in(KnownUnit::inch), 2);
+  EXPECT_DOUBLE_EQ(frame.height()->magnitude_in(KnownUnit::inch), 0);
+}
+
+TEST(OoxmlSpreadsheetAnchors, a_hidden_row_or_column_takes_no_room) {
+  const Document document = decode(workbook_with_parts(
+      R"(<row r="1" ht="30"/><row r="2" ht="15" hidden="1"/>)", two_cells(""),
+      "", "", R"(<cols><col min="3" max="3" width="20" hidden="1"/></cols>)"));
+  const Frame frame = first_frame(document);
+  EXPECT_NEAR(frame.width()->magnitude_in(KnownUnit::pixel), 72, 1e-6);
+  EXPECT_NEAR(frame.height()->magnitude_in(KnownUnit::pixel), 36, 1e-6);
+}
+
 TEST(OoxmlSpreadsheetAnchors, the_anchor_moves_with_its_cell) {
   const Document document = with_drawing(picture);
   first_sheet(document).insert_rows(1, 2);

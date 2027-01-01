@@ -2530,21 +2530,22 @@ private:
     if (const pugi::xml_node extent = anchor.child("xdr:ext")) {
       return read_emus_attribute(extent.attribute(name));
     }
-    const pugi::xml_attribute stated =
-        get_frame_xfrm(element_id).child("a:ext").attribute(name);
-    if (const pugi::xml_node to = anchor.child("xdr:to");
-        to && stated.as_llong() <= 0) {
+    const pugi::xml_node stated = get_frame_xfrm(element_id).child("a:ext");
+    // a level or an upright line states one of the two as 0
+    const bool sized = stated.attribute("cx").as_llong() > 0 ||
+                       stated.attribute("cy").as_llong() > 0;
+    if (const pugi::xml_node to = anchor.child("xdr:to"); to && !sized) {
       const ElementIdentifier sheet = element_parent(element_id);
       const double size = corner_emus(sheet, to, axis) -
                           corner_emus(sheet, anchor.child("xdr:from"), axis);
       return Measure(std::max(0.0, size) / emus_per_point, DynamicUnit("pt"));
     }
-    return read_emus_attribute(stated);
+    return read_emus_attribute(stated.attribute(name));
   }
 
   /// How far the anchor corner @p corner is from A1 at the sizes of Excel, for
   /// 11pt Calibri: 7px for a character, and 64px and 15pt for a column and a
-  /// row where the sheet states no default.
+  /// row where the sheet states no default. Hidden ones take no room.
   [[nodiscard]] double corner_emus(const ElementIdentifier sheet_id,
                                    const pugi::xml_node corner,
                                    const formula::Axis axis) const {
@@ -2552,6 +2553,12 @@ private:
     const ElementRegistry::Sheet &sheet =
         m_registry->sheet_element_at(sheet_id);
     const pugi::xml_node format = get_node(sheet_id).child("sheetFormatPr");
+    const auto size = [](const pugi::xml_node node, const char *name,
+                         const double usual) {
+      return node.attribute("hidden").as_bool()
+                 ? 0
+                 : node.attribute(name).as_double(usual);
+    };
 
     if (axis == formula::Axis::row) {
       const std::uint32_t end =
@@ -2560,7 +2567,7 @@ private:
       double points = usual * end;
       for (const auto &[row, entry] : sheet.rows) {
         if (row < end) {
-          points += entry.node.attribute("ht").as_double(usual) - usual;
+          points += size(entry.node, "ht", usual) - usual;
         }
       }
       return points * emus_per_point +
@@ -2574,7 +2581,7 @@ private:
     double characters = usual * end;
     for (const auto &[last, entry] : sheet.columns) {
       if (entry.min < end) {
-        characters += (entry.node.attribute("width").as_double(usual) - usual) *
+        characters += (size(entry.node, "width", usual) - usual) *
                       (std::min(last + 1, end) - entry.min);
       }
     }
