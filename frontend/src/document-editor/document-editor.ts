@@ -158,6 +158,7 @@ export class DocumentEditor extends Installed {
       awaitsComposition: this.composition.awaited,
       rebase: this.sending.sent.rebase,
       drop: (transaction) => this.sending.sent.drop(transaction),
+      needsOrder: this.sending.needsOrder,
       reorder: () =>
         this.remote.remaking(() =>
           this.rewinding(() => this.sending.sent.reorder()),

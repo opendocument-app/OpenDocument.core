@@ -58,6 +58,18 @@ export class Sending extends Part<DocumentEditor> {
     });
   }
 
+  /// A restore does not say where it puts the element, which depends on what
+  /// was split, joined, moved or put in there before.
+  readonly needsOrder = (remote: Op[]) => {
+    const own = this.sent.unanswered();
+    const crosses = (ops: Op[], others: Op[]) =>
+      ops.some((op) => op.op === "restoreElement") &&
+      others.some((op) =>
+        /^(insert(?!Text)|split|merge|move|remove|restore)/.test(op.op),
+      );
+    return crosses(remote, own) || crosses(own, remote);
+  };
+
   /// Sends @p ops at once where the page is connected; @p takeBack runs where
   /// the session refuses them.
   send(ops: Op[], takeBack: () => void) {

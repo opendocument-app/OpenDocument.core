@@ -746,7 +746,8 @@ export class Composition extends Part<DocumentEditor> {
     this.committing = null;
   };
 
-  /// Whether @p ops would take the run being composed in elsewhere. If so
+  /// Whether @p ops would take the run being composed in elsewhere, or have
+  /// the page make what it put in again, which may be that run. If so
   /// @p then runs once the composition ended.
   readonly awaited = (ops: Op[], then: () => void) => {
     const run = runOf(this.caretPoint()?.startContainer);
@@ -757,14 +758,17 @@ export class Composition extends Part<DocumentEditor> {
     const holds = (name: string, id?: ElementId) =>
       id !== undefined &&
       this.context.find(`[${name}="${String(id)}"]`)?.contains(run) === true;
-    const moves = ops.some(
-      (op) =>
-        (!keepsRuns(op) &&
-          [op.id, op.paragraph, op.next].some((id) =>
-            holds("data-odr-id", id),
-          )) ||
-        (/^(move|remove)Slide$/.test(op.op) && holds("data-odr-page", op.page)),
-    );
+    const moves =
+      this.owner.sending.needsOrder(ops) ||
+      ops.some(
+        (op) =>
+          (!keepsRuns(op) &&
+            [op.id, op.paragraph, op.next].some((id) =>
+              holds("data-odr-id", id),
+            )) ||
+          (/^(move|remove)Slide$/.test(op.op) &&
+            holds("data-odr-page", op.page)),
+      );
     if (moves) {
       this.waiting = then;
       this.waitOn();

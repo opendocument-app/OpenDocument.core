@@ -16,8 +16,7 @@
     <script>
       // `?seed=N` plays one run, `?seed=N&runs=M` as many from there on
       var asked = new URLSearchParams(location.search);
-      // 18 shows a gap: see "Open work" in `collaborative-editing.md`
-      var FIRST = Number(asked.get("seed")) || 19;
+      var FIRST = Number(asked.get("seed")) || 18;
       var RUNS = Number(asked.get("runs")) || (asked.has("seed") ? 1 : 60);
       var GESTURES = 40;
       // as often, of a transaction

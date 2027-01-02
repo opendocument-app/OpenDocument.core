@@ -71,6 +71,20 @@
         .then(function () {
           check("a slide goes", order() === "2,2:1", order());
           check("another may still type in it", receive([{ op: "insertRun", parent: "2:8", id: "2:11", text: "late" }]) && odr.editing.isConnected());
+
+          note("a slide that comes back where the page moved one");
+          odr.editing.disconnect();
+          odr.editing.committed();
+          odr.editing.connect({ client: 1, revision: revision, submit: function () {} });
+          return odrFrontend.home.parts.editing.module();
+        })
+        .then(wait)
+        .then(function () {
+          odr.editing.moveSlide({ page: 1, index: 0 });
+          return wait(0);
+        })
+        .then(function () {
+          check("is where the session has it", receive([{ op: "restoreElement", id: 7 }]) && order() === "2:1,2,7", order());
         });
     </script>
   </body>

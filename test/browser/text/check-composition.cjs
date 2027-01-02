@@ -328,6 +328,53 @@ async function checkWaiting(page, cdp, comes) {
   console.log(`PASS another's Enter waits ${name}`);
 }
 
+/// Another participant brings text back while a composition is in a paragraph
+/// the session has not answered yet, which the page then makes again.
+async function checkRestoreWaits(page, cdp) {
+  await page.goto("http://127.0.0.1:8734/composition.html");
+  await page.evaluate(async () => {
+    flow.innerHTML =
+      '<x-p style="display:block" data-odr-id="20"><x-s data-odr-id="21">ab</x-s><wbr></x-p><x-p style="display:block" data-odr-id="30"><x-s data-odr-id="31">cd</x-s><wbr></x-p>';
+    odr.editing.committed();
+    odr.editing.enable();
+    odr.editing.connect({ client: 1, revision: 0, submit() {} });
+    await odrFrontend.home.parts.editing.module();
+    odr.editing.receive({
+      type: "transaction",
+      client: 2,
+      revision: 1,
+      ops: [{ op: "removeElement", id: 31 }],
+    });
+    document.body.focus();
+    window.getSelection().collapse(byId(21).firstChild, 2);
+  });
+  const shown = () =>
+    page.evaluate(() =>
+      Array.from(flow.querySelectorAll("x-p"), (each) => each.textContent),
+    );
+  await page.keyboard.press("Enter");
+  await cdp.send("Input.imeSetComposition", {
+    text: "ni",
+    selectionStart: 2,
+    selectionEnd: 2,
+  });
+  await page.evaluate(() =>
+    odr.editing.receive({
+      type: "transaction",
+      client: 2,
+      revision: 2,
+      ops: [{ op: "restoreElement", id: 31 }],
+    }),
+  );
+  assert.deepEqual(await shown(), ["ab", "ni", ""], "it waits");
+  await cdp.send("Input.insertText", { text: "你" });
+  await page.waitForFunction(() => byId(31) !== null);
+  await page.keyboard.type("x");
+  assert.deepEqual(await shown(), ["ab", "你x", "cd"]);
+  assert.equal(await page.evaluate(() => odr.editing.isConnected()), true);
+  console.log("PASS text another brings back waits");
+}
+
 /// Another participant moves the slide while a composition is in it.
 async function checkSlideWaits(page, cdp) {
   await page.goto("http://127.0.0.1:8734/composition.html");
@@ -508,6 +555,7 @@ run(
     await checkWaiting(page, cdp, true);
     await checkWaiting(page, cdp, false);
     await checkSlideWaits(page, cdp);
+    await checkRestoreWaits(page, cdp);
   },
   { chromiumOnly: true },
 );
