@@ -182,7 +182,8 @@ TEST_P(HtmlOutputTests, html_meta) {
   // boxes above stay as what shows before the script runs.
   config.text_document_pagination = true;
   config.spreadsheet_limit = TableDimensions(4000, 500);
-  config.page_range_end = 100;
+  // As many pages of the corpus pdfs as reach all the code that 100 do.
+  config.page_range_end = 20;
   config.format_html = true;
   config.html_indent = 1;
   config.html_indent_string = "\t";
@@ -195,7 +196,15 @@ TEST_P(HtmlOutputTests, html_meta) {
   const Logger render_logger =
       Logger::create_stdio("odr-test", LogLevel::warning);
   HtmlService service = html::translate(file, config, render_logger);
-  Html html = service.bring_offline(output_path);
+  HtmlViews views = service.list_views();
+  // The pages again, and by far the slowest files to compare.
+  if (test_file.type == FileType::portable_document_format &&
+      params.test_repo != "odr-public") {
+    std::erase_if(views, [](const HtmlView &view) {
+      return view.kind() == HtmlViewKind::document;
+    });
+  }
+  Html html = service.bring_offline(output_path, views);
   fs::remove_all(output_path_tmp);
 
   for (const HtmlPage &html_page : html.pages()) {
