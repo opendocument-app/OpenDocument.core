@@ -812,10 +812,10 @@ void html::translate_paragraph(const Element &element,
 
 namespace {
 
-/// Takes the lines off @p style that a run in @p element states not to have:
-/// css draws them through every descendant. An engine whose runs state that has
-/// the others state theirs.
-void drop_denied_lines(const Element &element, TextStyle &style) {
+/// @p style without the lines that a run in @p element states not to have: css
+/// draws them through every descendant. An engine whose runs state that has the
+/// others state theirs.
+TextStyle without_denied_lines(const Element &element, TextStyle style) {
   for (const Element child : element.children()) {
     if (const Text text = child.as_text()) {
       const TextStyle own = text.style();
@@ -826,17 +826,17 @@ void drop_denied_lines(const Element &element, TextStyle &style) {
         style.font_line_through.reset();
       }
     } else if (child.as_span() || child.as_link()) {
-      drop_denied_lines(child, style);
+      style = without_denied_lines(child, std::move(style));
     }
   }
+  return style;
 }
 
 } // namespace
 
 void html::translate_span(const Element &element, const WritingState &state) {
   const Span span = element.as_span();
-  TextStyle style = span.style();
-  drop_denied_lines(element, style);
+  const TextStyle style = without_denied_lines(element, span.style());
 
   state.out().write_element_begin(
       "x-s", HtmlElementOptions().set_inline(true).set_style(
