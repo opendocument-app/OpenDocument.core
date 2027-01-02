@@ -381,6 +381,10 @@
         }),
         "a justified line ends at the margin where the paragraph goes on",
       );
+      var box = parts[0].appendChild(d.createElement("div"));
+      box.className = "odr-text-frame";
+      check(w.getComputedStyle(box).textAlignLast === "auto", "but not the last one of a box in it");
+      box.remove();
       check(
         paragraph.isConnected &&
           w.odrFrontend.home.parts.fragments.source.hidden &&

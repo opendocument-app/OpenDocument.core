@@ -67,12 +67,13 @@ export class Fill extends Part<Pagination> {
   }
 
   /// Whether the line of @p item before @p end, where a page ends, is one of a
-  /// justified paragraph that goes on.
+  /// justified paragraph that goes on. WebKit leaves the break that ends a line
+  /// to the next page.
   private fillsLastLine(item: Item, end: number) {
     return (
       getComputedStyle(item.node).textAlign === "justify" &&
       this.owner.view
-        .range(item.map, end - 1, end)
+        .range(item.map, end - 1, end + 1)
         .cloneContents()
         .querySelector("br") === null
     );

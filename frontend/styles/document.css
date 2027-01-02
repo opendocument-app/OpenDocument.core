@@ -357,6 +357,11 @@
     flex: 1;
     min-height: 0;
   }
+  /* the last line of a page is justified where its paragraph goes on, those of
+   a box in it are not */
+  .odr-pagination-body .odr-text-frame {
+    text-align-last: auto;
+  }
   .odr-pagination-header,
   .odr-pagination-footer {
     display: flow-root;
