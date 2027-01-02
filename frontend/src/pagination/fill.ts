@@ -66,8 +66,23 @@ export class Fill extends Part<Pagination> {
     return this.flow.current;
   }
 
+  /// Whether the line of @p item before @p end, where a page ends, is one of a
+  /// justified paragraph that goes on.
+  private fillsLastLine(item: Item, end: number) {
+    return (
+      getComputedStyle(item.node).textAlign === "justify" &&
+      this.owner.view
+        .range(item.map, end - 1, end)
+        .cloneContents()
+        .querySelector("br") === null
+    );
+  }
+
   accept(item: Item, clone: HTMLElement, end: number) {
     item.views.push(clone);
+    if (end < item.map.length && this.fillsLastLine(item, end)) {
+      clone.style.textAlignLast = "justify";
+    }
     if (end === item.map.length) {
       this.owner.tails.dropTail(item);
     } else if (item.tail) {

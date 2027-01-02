@@ -322,7 +322,7 @@
       var paragraph = d.createElement("x-p");
       paragraph.setAttribute("data-odr-id", "3001");
       paragraph.style.cssText =
-        "height:auto;font:16px/20px sans-serif;margin:8px 0;text-indent:12px";
+        "height:auto;font:16px/20px sans-serif;margin:8px 0;text-indent:12px;text-align:justify";
       var bold = d.createElement("x-s");
       bold.setAttribute("data-odr-id", "3002");
       bold.style.fontWeight = "bold";
@@ -368,6 +368,18 @@
           return p.parentNode.scrollHeight <= p.parentNode.clientHeight + 1;
         }),
         "split paragraphs fit without clipping",
+      );
+      check(
+        parts.every(function (p, i) {
+          var range = d.createRange();
+          range.selectNodeContents(p);
+          var lines = Array.from(range.getClientRects());
+          var short =
+            p.getBoundingClientRect().right -
+            Math.max.apply(null, lines.slice(-1).map(function (r) { return r.right; }));
+          return i === parts.length - 1 || Math.abs(short) < 2;
+        }),
+        "a justified line ends at the margin where the paragraph goes on",
       );
       check(
         paragraph.isConnected &&
