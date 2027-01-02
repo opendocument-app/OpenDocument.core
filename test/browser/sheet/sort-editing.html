@@ -97,6 +97,29 @@
       odr.editing.undo();
       check("and undo takes as many", shownRows() === "1 a 0|4 d 1|2 b 2|5 e 3|3 c 4", shownRows());
 
+      note("the sorted column taken out");
+      function arrows() {
+        return Array.from(document.querySelectorAll(".odr-sheet-sort"), function (control) {
+          return /-(asc|desc)/.test(control.className) ? control.className.slice(-4).replace("-", "") : "";
+        }).join();
+      }
+      function dropSorted() {
+        odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
+        odr.editing.deleteColumns();
+      }
+      dropSorted();
+      odr.editing.undo();
+      check("comes back with its arrow", arrows() === ",asc", arrows());
+      sort(1);
+      check("which a click turns", arrows() === ",desc" && shownRows().indexOf("3 c 4") === 0, [arrows(), shownRows()]);
+      dropSorted();
+      sort(0);
+      odr.editing.undo();
+      check("unless another is sorted by since", arrows() === "asc,", arrows());
+      sort(0);
+      sort(0);
+      sort(1);
+
       note("what the others are told");
       var told = null;
       odr.editing.connect({

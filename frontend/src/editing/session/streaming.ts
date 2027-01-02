@@ -143,6 +143,7 @@ export class Streaming extends Part<Editing> {
     ) {
       return false;
     }
+    this.disconnect();
     this.outbox.session = {
       submit:
         typeof host.submit === "function"

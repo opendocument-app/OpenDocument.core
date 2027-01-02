@@ -9,7 +9,6 @@ import { columnName } from "./notation.ts";
 import type { RaisedCell } from "./raised.ts";
 import type { CellSelection } from "./selection.ts";
 import { addSortControl } from "./sorting.ts";
-import type { SheetSorting } from "./sorting.ts";
 
 export class ColumnEdits {
   private readonly markup: SheetMarkup;
@@ -18,7 +17,6 @@ export class ColumnEdits {
   private readonly raised: RaisedCell;
   private readonly grid: SheetGrid;
   private readonly selection: CellSelection;
-  private readonly sorting: SheetSorting;
 
   constructor(
     markup: SheetMarkup,
@@ -27,7 +25,6 @@ export class ColumnEdits {
     raised: RaisedCell,
     grid: SheetGrid,
     selection: CellSelection,
-    sorting: SheetSorting,
   ) {
     this.markup = markup;
     this.cells = cells;
@@ -35,13 +32,11 @@ export class ColumnEdits {
     this.raised = raised;
     this.grid = grid;
     this.selection = selection;
-    this.sorting = sorting;
   }
 
-  // States every column's letters again, and moves what a sort and the pin
-  // hold by the place of a header, after @p count columns from @p column on
-  // went in or out.
-  private columnsChanged(column: number, count: number, inserted: boolean) {
+  // States every column's letters again, and moves what the pin holds by the
+  // place of a header, after columns went in or out.
+  private columnsChanged() {
     this.cells.invalidate();
     this.grid.refresh();
     this.markup.columnHeaders().forEach((header, at) => {
@@ -58,7 +53,6 @@ export class ColumnEdits {
         control.setAttribute("title", `sort by column ${columnName(at)}`);
       }
     });
-    this.sorting.columnsChanged(column, count, inserted);
     this.selection.columnsChanged();
   }
 
@@ -104,7 +98,7 @@ export class ColumnEdits {
         entry.tr.insertBefore(td, places[i]);
       });
     });
-    this.columnsChanged(column, slice.headers.length, true);
+    this.columnsChanged();
   }
 
   // @p count empty columns from @p column on, the columns right of it moved
@@ -218,7 +212,7 @@ export class ColumnEdits {
         td.remove();
       });
     });
-    this.columnsChanged(column, end - column, false);
+    this.columnsChanged();
     return slice;
   }
 }

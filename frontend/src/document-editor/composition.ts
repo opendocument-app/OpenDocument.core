@@ -642,9 +642,7 @@ export class Composition extends Part<DocumentEditor> {
     this.owner.history.gesture = this.compositionGesture;
     this.owner.history.record({
       selectionBefore: before,
-      selectionAfter: this.model.viewAdapter()
-        ? this.parts.fragments!.capture()
-        : null,
+      selectionAfter: this.owner.stepSelections.view().capture(),
       ops: changes.reduce<Op[]>(
         (ops, change) =>
           ops.concat(

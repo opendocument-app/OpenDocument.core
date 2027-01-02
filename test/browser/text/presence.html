@@ -249,6 +249,12 @@
         })
         .then(function () {
           check("a disconnect forgets everyone", odr.editing.peers().length === 0 && caretOf(7) === null);
+          odr.editing.committed();
+          odr.editing.connect({ client: 4, revision: 6, submit: function () {} });
+          odr.editing.receive(presence(7, 1, 6, span(21, 0, 1)));
+          var known = odr.editing.peers().length;
+          check("so does another connect", odr.editing.connect({ client: 5, revision: 6, submit: function () {} }) && known === 1 && odr.editing.peers().length === 0, known);
+          odr.editing.disconnect();
 
           note("bridge");
           var bridged = [];
