@@ -330,7 +330,19 @@ jobs:
       - name: test
         if: runner.os != 'Windows'
         working-directory: build/test
-        run: ./odr_test
+        run: |
+          shards=$(nproc)
+          pids=()
+          for ((i = 0; i < shards; i++)); do
+            GTEST_TOTAL_SHARDS=$shards GTEST_SHARD_INDEX=$i ./odr_test > "shard-$i.log" 2>&1 &
+            pids+=($!)
+          done
+          failed=0
+          for i in "${!pids[@]}"; do
+            wait "${pids[$i]}" || failed=1
+            cat "shard-$i.log"
+          done
+          exit $failed
 
       - name: windows fix artifact permissions
         if: runner.os == 'Windows'
@@ -373,7 +385,6 @@ jobs:
           compare-html \
             --driver firefox \
             --max-workers 2 \
-            --timeout 1200 \
             test/data/reference-output/odr-private/output \
             build/test/output/odr-private/output
 
