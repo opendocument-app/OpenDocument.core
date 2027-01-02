@@ -67,13 +67,12 @@ export class Fill extends Part<Pagination> {
   }
 
   /// Whether the line of @p item before @p end, where a page ends, is one of a
-  /// justified paragraph that goes on. WebKit leaves the break that ends a line
-  /// to the next page.
+  /// justified paragraph that goes on.
   private fillsLastLine(item: Item, end: number) {
     return (
       getComputedStyle(item.node).textAlign === "justify" &&
       this.owner.view
-        .range(item.map, end - 1, end + 1)
+        .range(item.map, end - 1, end)
         .cloneContents()
         .querySelector("br") === null
     );
@@ -103,16 +102,30 @@ export class Fill extends Part<Pagination> {
     return this.current.body.scrollHeight <= this.current.body.clientHeight + 1;
   }
 
+  /// The box of the text in @p map from @p start to @p end. A range that ends
+  /// behind a break ends where the next line starts, and WebKit counts that
+  /// line.
+  private boxOf(map: TextMap, start: number, end: number) {
+    const range = this.owner.view.range(map, start, end);
+    const last = map.entries.find((entry) => entry.end === end)?.node;
+    if (last?.nodeName === "BR") {
+      range.setEndAfter(last);
+    }
+    return range.getBoundingClientRect();
+  }
+
   /// The first offset in @p map whose glyph ends below @p limit.
   private firstAfter(map: TextMap, limit: number): number {
     let low = 0;
     let high = map.length;
     while (low < high) {
       const middle = (low + high) >> 1;
-      const rect = this.owner.view
-        .range(map, 0, middle + 1)
-        .getBoundingClientRect();
-      if (rect.bottom <= limit + 0.1) {
+      // the box of more than a break leaves out the breaks, which have no width
+      const bottom = Math.max(
+        this.boxOf(map, 0, middle + 1).bottom,
+        this.boxOf(map, middle, middle + 1).bottom,
+      );
+      if (bottom <= limit + 0.1) {
         low = middle + 1;
       } else {
         high = middle;
@@ -145,16 +158,12 @@ export class Fill extends Part<Pagination> {
       );
       if (cut < map.length) {
         // Different fonts can have different glyph bottoms on the same line.
-        const overflowing = this.owner.view
-          .range(map, cut, cut + 1)
-          .getBoundingClientRect();
+        const overflowing = this.boxOf(map, cut, cut + 1);
         cut = this.firstAfter(map, overflowing.top);
       }
       // A glyph can fit while its line box does not. Retain only whole lines.
       while (cut > 0) {
-        const last = this.owner.view
-          .range(map, cut - 1, cut)
-          .getBoundingClientRect();
+        const last = this.boxOf(map, cut - 1, cut);
         const candidate = this.owner.source.fragment(item, start, start + cut);
         shown.replaceWith(candidate);
         if (this.fits()) {
