@@ -30,6 +30,32 @@ function overlay(page: HTMLElement, multiply: boolean): SVGSVGElement {
   return svg;
 }
 
+function pathOf(annotation: PendingMark | SavedInk): SVGPathElement {
+  const node = document.createElementNS(SVG, "path");
+  if (annotation.type === "ink") {
+    node.setAttribute("d", inkPath(annotation.strokes));
+    node.setAttribute("fill", "none");
+    node.setAttribute("stroke", css(annotation.color));
+    node.setAttribute("stroke-width", String(annotation.width));
+    node.setAttribute("stroke-linecap", "round");
+    node.setAttribute("stroke-linejoin", "round");
+  } else {
+    node.setAttribute(
+      "d",
+      annotation.boxes.map(barPath(annotation.type)).join(" "),
+    );
+    if (annotation.type === "squiggly") {
+      node.setAttribute("fill", "none");
+      node.setAttribute("stroke", css(annotation.color));
+      node.setAttribute("stroke-width", "1");
+    } else {
+      node.setAttribute("fill", css(annotation.color));
+    }
+  }
+  node.setAttribute("data-odr-annotation", String(annotation.id));
+  return node;
+}
+
 export class Overlay extends Part<Annotations> {
   /// Draws all there is anew.
   readonly redraw = () => {
@@ -42,7 +68,17 @@ export class Overlay extends Part<Annotations> {
           svg.textContent = "";
         });
     });
-    this.owner.history.pending.filter(isMark).forEach(this.draw);
+    // finding an overlay measures its page, so once for all of its marks
+    const overlays = new Map<string, SVGSVGElement | null>();
+    this.owner.history.pending.filter(isMark).forEach((mark) => {
+      const key = `${mark.page} ${mark.type === "highlight"}`;
+      let svg = overlays.get(key);
+      if (svg === undefined) {
+        svg = this.overlayOf(mark);
+        overlays.set(key, svg);
+      }
+      svg?.appendChild(pathOf(mark));
+    });
     // this throws away the node a gesture draws into
     const gesture = this.owner.gesture;
     gesture.node = gesture.held?.node() ?? null;
@@ -50,39 +86,13 @@ export class Overlay extends Part<Annotations> {
     this.owner.handles.drawHandles();
   };
 
-  readonly draw = (
-    annotation: PendingMark | SavedInk,
-  ): SVGPathElement | null => {
+  private overlayOf(annotation: PendingMark | SavedInk): SVGSVGElement | null {
     const page = this.owner.pageBoxes.pageOf(annotation.page);
-    if (!page) {
-      return null;
-    }
-    const svg = overlay(page, annotation.type === "highlight");
-    const node = document.createElementNS(SVG, "path");
-    if (annotation.type === "ink") {
-      node.setAttribute("d", inkPath(annotation.strokes));
-      node.setAttribute("fill", "none");
-      node.setAttribute("stroke", css(annotation.color));
-      node.setAttribute("stroke-width", String(annotation.width));
-      node.setAttribute("stroke-linecap", "round");
-      node.setAttribute("stroke-linejoin", "round");
-    } else {
-      node.setAttribute(
-        "d",
-        annotation.boxes.map(barPath(annotation.type)).join(" "),
-      );
-      if (annotation.type === "squiggly") {
-        node.setAttribute("fill", "none");
-        node.setAttribute("stroke", css(annotation.color));
-        node.setAttribute("stroke-width", "1");
-      } else {
-        node.setAttribute("fill", css(annotation.color));
-      }
-    }
-    node.setAttribute("data-odr-annotation", String(annotation.id));
-    svg.appendChild(node);
-    return node;
-  };
+    return page && overlay(page, annotation.type === "highlight");
+  }
+
+  readonly draw = (annotation: PendingMark | SavedInk): SVGPathElement | null =>
+    this.overlayOf(annotation)?.appendChild(pathOf(annotation)) ?? null;
 
   nodeOf(annotation: { id: number | string }): SVGPathElement | null {
     return this.context.find<SVGPathElement>(
