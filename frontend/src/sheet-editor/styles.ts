@@ -41,6 +41,23 @@ function holdersOf(cell: HTMLElement): HTMLElement[] {
   return blocks.length > 0 ? Array.from(blocks) : [cell];
 }
 
+/// The alignment a `text-align` of @p value shows, null for one the op has no
+/// word for.
+function alignOf(value: string): CellStyle["align"] {
+  switch (value) {
+    case "center":
+      return "center";
+    case "right":
+    case "end":
+      return "right";
+    case "left":
+    case "start":
+      return "left";
+    default:
+      return null;
+  }
+}
+
 /// The style the cell shows, as the wire spells it; computed, so what the
 /// hoisted classes give it counts.
 export function styleOf(cell: HTMLElement): CellStyle {
@@ -65,7 +82,6 @@ export function styleOf(cell: HTMLElement): CellStyle {
   // colour it stands for
   const cellStyle = getComputedStyle(cell);
   const stated = cellStyle.getPropertyValue("--odr-fill").trim();
-  const align = getComputedStyle(holdersOf(cell)[0]).textAlign;
   return {
     bold: isBold(computed),
     italic: isItalic(computed),
@@ -79,21 +95,16 @@ export function styleOf(cell: HTMLElement): CellStyle {
         : /^#[0-9a-f]{6}$/i.test(stated)
           ? stated.toLowerCase()
           : null,
-    align:
-      align === "center"
-        ? "center"
-        : align === "right" || align === "end"
-          ? "right"
-          : align === "left" || align === "start"
-            ? "left"
-            : null,
+    align: alignOf(getComputedStyle(holdersOf(cell)[0]).textAlign),
   };
 }
 
-/// The colour each interned cell style states, by its class, which
-/// `StyleRegistry` writes as `.odr-document .c0.c0.c0`.
-export function internedColors(styles: HTMLStyleElement[]) {
-  const colors = new Map<string, string>();
+/// What each interned cell style states, by its class, which `StyleRegistry`
+/// writes as `.odr-document .c0.c0.c0`.
+export type InternedStyles = Map<string, CSSStyleDeclaration>;
+
+export function internedStyles(styles: HTMLStyleElement[]): InternedStyles {
+  const interned: InternedStyles = new Map();
   styles.forEach((element) => {
     // old WebViews give some elements no sheet
     if (element.sheet === null) {
@@ -103,33 +114,46 @@ export function internedColors(styles: HTMLStyleElement[]) {
       const name = /^\.odr-document[\w-]* \.([\w-]+)\.\1\.\1$/.exec(
         rule.selectorText || "",
       );
-      if (name !== null && rule.style.color !== "") {
-        colors.set(name[1], rule.style.color);
+      if (name !== null) {
+        interned.set(name[1], rule.style);
       }
     });
   });
-  return colors;
+  return interned;
+}
+
+/// What the closest of @p node and the elements around it in @p cell states of
+/// @p property, "" for none.
+function statedOf(
+  node: HTMLElement,
+  cell: HTMLElement,
+  property: "color" | "textAlign",
+  interned: InternedStyles,
+) {
+  for (; ; node = node.parentElement!) {
+    let value = node.style[property];
+    for (let i = 0; i < node.classList.length && value === ""; ++i) {
+      value = interned.get(node.classList[i])?.[property] ?? "";
+    }
+    if ((value !== "" && value !== "inherit") || node === cell) {
+      return value;
+    }
+  }
 }
 
 /// The colour the text of @p cell states, null for automatic or none; the
 /// computed one is also what a fill or the dark sheet makes of it.
-export function statedColor(cell: HTMLElement, interned: Map<string, string>) {
-  let node =
+export function statedColor(cell: HTMLElement, interned: InternedStyles) {
+  const text =
     cell.querySelector<HTMLElement>("x-s") ??
     cell.querySelector<HTMLElement>("x-p") ??
     cell;
-  for (; ; node = node.parentElement!) {
-    let color = node.style.color;
-    for (let i = 0; i < node.classList.length && color === ""; ++i) {
-      color = interned.get(node.classList[i]) || "";
-    }
-    if (color !== "") {
-      return hexOf(color);
-    }
-    if (node === cell) {
-      return null;
-    }
-  }
+  return hexOf(statedOf(text, cell, "color", interned));
+}
+
+/// The alignment @p cell states, null where it follows the type of its value.
+export function statedAlign(cell: HTMLElement, interned: InternedStyles) {
+  return alignOf(statedOf(holdersOf(cell)[0], cell, "textAlign", interned));
 }
 
 /// The `style` attribute of the cell and of each element in it, which is

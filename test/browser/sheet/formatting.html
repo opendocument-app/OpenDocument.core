@@ -347,13 +347,13 @@
       odr.editing.undo();
 
       note("an edit names the colour the cell stated");
-      function from(column, row) {
+      function from(column, row, style) {
         odr.editing.committed();
         odrFrontend.home.parts.sheets.current().pin({ column: column, row: row });
-        odr.editing.format({ color: "#00ff00" });
-        var color = ops()[0].from.color;
+        odr.editing.format(style || { color: "#00ff00" });
+        var before = ops()[0].from;
         odr.editing.undo();
-        return color;
+        return style ? before.align : before.color;
       }
       check("null where it states none", from(0, 2) === null);
       cell(0, 2).style.cssText =
@@ -381,6 +381,21 @@
       check("a column takes its first cell's",
         ops()[0].op === "setColumnStyle" && ops()[0].from.color === null, ops());
       odr.editing.undo();
+
+      note("and the alignment it stated");
+      var centred = { align: "center" };
+      [cell(1, 0), cell(1, 0).querySelector("x-p")].forEach(function (node) {
+        node.style.textAlign = "";
+      });
+      stated.textContent = ".odr-document .c9.c9.c9{text-align:right}";
+      check("null for a text that states none", from(1, 0, centred) === null);
+      check("and for a number", from(0, 2, centred) === null);
+      cell(1, 0).classList.add("c9");
+      check("the one of an interned style", from(1, 0, centred) === "right");
+      cell(1, 0).classList.remove("c9");
+      cell(1, 0).style.textAlign = "left";
+      check("and the cell's own", from(1, 0, centred) === "left");
+      cell(1, 0).style.textAlign = "";
       stated.remove();
 
       odr.editing.committed();
