@@ -319,6 +319,36 @@
       frame.style.width = "800px";
       check(true, "a width resize lays the pages out again");
       api.setOptions({ enabled: false });
+      var broken = d.createElement("x-p");
+      broken.setAttribute("data-odr-id", "3000");
+      broken.style.cssText = "height:auto;font:16px/20px sans-serif;text-align:justify";
+      for (var line = 0; line < 40; ++line) {
+        broken.append("line " + line, d.createElement("br"));
+      }
+      broken.append("end");
+      fill(broken);
+      api.setOptions({ enabled: true });
+      await until(function () {
+        w.scrollTo(0, 100000);
+        w.dispatchEvent(new Event("scroll"));
+        return api.getState().complete;
+      });
+      var filled = Array.from(d.querySelectorAll(".odr-pagination-body"), function (body) {
+        return body.firstElementChild;
+      });
+      check(
+        filled.length === 3 &&
+          filled.slice(0, 2).every(function (each) {
+            return each.querySelectorAll("br").length === 15 && /<br>$/.test(each.innerHTML);
+          }),
+        "a page is filled with lines, the break of the last one on it too",
+        filled.map(function (each) { return each.innerHTML; }),
+      );
+      check(
+        filled.every(function (each) { return each.style.textAlignLast === ""; }),
+        "and a line before a break is not stretched",
+      );
+      api.setOptions({ enabled: false });
       var paragraph = d.createElement("x-p");
       paragraph.setAttribute("data-odr-id", "3001");
       paragraph.style.cssText =
