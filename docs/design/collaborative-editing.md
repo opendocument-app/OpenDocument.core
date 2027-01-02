@@ -82,9 +82,9 @@ both ways      {type: "presence", ...}                         // see Presence
   ones is ordered before them: the page transforms both ways and shows the
   result. What a formula reads after two edits of rows or columns depends on
   which came first, as does where a `restoreElement` puts the element next to a
-  split or a merge, and some edits cannot run after the page's own. There the
-  page takes its own back, applies the pushed transaction and then its own
-  again; one that no longer applies is gone, as the session refuses it too.
+  split, a merge or a move, and some edits cannot run after the page's own.
+  There the page takes its own back, applies the pushed transaction and then its
+  own again; one that no longer applies is gone, as the session refuses it too.
 - A refusal takes the page back to where it was ahead of the transaction, by
   the exact undo of each step since, another's too. The page then applies again
   what the others did since. Every edit can be taken back like this, also one
