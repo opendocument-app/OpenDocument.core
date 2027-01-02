@@ -49,6 +49,7 @@ typedef NS_ENUM(NSInteger, ODRHorizontalAlign) {
   ODRHorizontalAlignCenter,
   ODRHorizontalAlignRight,
   ODRHorizontalAlignGeneral,
+  ODRHorizontalAlignJustify,
 } NS_SWIFT_NAME(HorizontalAlign);
 
 typedef NS_ENUM(NSInteger, ODRLineCap) {

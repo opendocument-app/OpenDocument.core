@@ -12,7 +12,7 @@ export interface CellStyle extends Record<SheetToggle, boolean> {
   color: string | null;
   size: string | null;
   fill: string | null;
-  align: "left" | "center" | "right" | null;
+  align: "left" | "center" | "right" | "justify" | null;
 }
 
 /// The `style` attribute of an element at one time.
@@ -46,7 +46,8 @@ function holdersOf(cell: HTMLElement): HTMLElement[] {
 function alignOf(value: string): CellStyle["align"] {
   switch (value) {
     case "center":
-      return "center";
+    case "justify":
+      return value;
     case "right":
     case "end":
       return "right";
@@ -263,7 +264,8 @@ export function valid(style: FormatStyle) {
         value === null ||
         value === "left" ||
         value === "center" ||
-        value === "right"
+        value === "right" ||
+        value === "justify"
       );
     }
     return false;

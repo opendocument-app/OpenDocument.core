@@ -35,6 +35,7 @@ ODR_SAME_ENUM(ODRHorizontalAlignLeft, odr::HorizontalAlign::left);
 ODR_SAME_ENUM(ODRHorizontalAlignCenter, odr::HorizontalAlign::center);
 ODR_SAME_ENUM(ODRHorizontalAlignRight, odr::HorizontalAlign::right);
 ODR_SAME_ENUM(ODRHorizontalAlignGeneral, odr::HorizontalAlign::general);
+ODR_SAME_ENUM(ODRHorizontalAlignJustify, odr::HorizontalAlign::justify);
 ODR_SAME_ENUM(ODRLineCapButt, odr::LineCap::butt);
 ODR_SAME_ENUM(ODRLineCapRound, odr::LineCap::round);
 ODR_SAME_ENUM(ODRLineCapSquare, odr::LineCap::square);

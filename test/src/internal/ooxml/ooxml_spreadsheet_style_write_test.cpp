@@ -249,6 +249,22 @@ TEST(OoxmlSpreadsheetStyleWrite, the_op_carries_the_fill_and_the_text_keys) {
   EXPECT_EQ(sheet.cell_style(0, 0).horizontal_align, HorizontalAlign::center);
 }
 
+TEST(OoxmlSpreadsheetStyleWrite, a_justified_cell_is_justified_again) {
+  const Document document = decode(workbook(one_string));
+
+  document.edit(
+      R"({"version": 3, "ops": [)"
+      R"({"op": "setCellStyle", "sheet": 0, "column": 0, "row": 0,)"
+      R"( "from": {"align": "justify"}, "style": {"align": "left"}},)"
+      R"({"op": "setCellStyle", "sheet": 0, "column": 0, "row": 0,)"
+      R"( "from": {"align": "left"}, "style": {"align": "justify"}}]})");
+
+  EXPECT_EQ(
+      first_sheet(saved_document(document)).cell_style(0, 0).horizontal_align,
+      HorizontalAlign::justify);
+  EXPECT_EQ(count(styles_of(document), R"(horizontal="justify")"), 1);
+}
+
 TEST(OoxmlSpreadsheetStyleWrite, align_null_is_general_again) {
   const Document document = decode(workbook(one_string));
 

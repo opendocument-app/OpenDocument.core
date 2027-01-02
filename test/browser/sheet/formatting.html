@@ -382,6 +382,14 @@
         ops()[0].op === "setColumnStyle" && ops()[0].from.color === null, ops());
       odr.editing.undo();
 
+      note("justified");
+      click(cell(1, 0));
+      check("a host may justify a cell", odr.editing.format({ align: "justify" }) === true);
+      check("which shows it", computed(cell(1, 0)).textAlign === "justify");
+      check("and sends it", ops()[0].style.align === "justify", ops());
+      check("and reports it", last().align === "justify");
+      odr.editing.undo();
+
       note("and the alignment it stated");
       var centred = { align: "center" };
       [cell(1, 0), cell(1, 0).querySelector("x-p")].forEach(function (node) {
@@ -395,6 +403,8 @@
       cell(1, 0).classList.remove("c9");
       cell(1, 0).style.textAlign = "left";
       check("and the cell's own", from(1, 0, centred) === "left");
+      cell(1, 0).style.textAlign = "justify";
+      check("also where it is justified", from(1, 0, centred) === "justify", from(1, 0, centred));
       cell(1, 0).style.textAlign = "";
       stated.remove();
 

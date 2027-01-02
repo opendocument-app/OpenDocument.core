@@ -55,6 +55,9 @@ read_horizontal(const pugi::xml_attribute attribute) {
   if (value == "right") {
     return HorizontalAlign::right;
   }
+  if (value == "justify") {
+    return HorizontalAlign::justify;
+  }
   return {};
 }
 
@@ -469,6 +472,8 @@ std::uint32_t StyleRegistry::create_cell_format(
       horizontal = "right";
     } else if (*cell_style.horizontal_align == HorizontalAlign::general) {
       horizontal = "general";
+    } else if (*cell_style.horizontal_align == HorizontalAlign::justify) {
+      horizontal = "justify";
     }
     xml::set_attribute(alignment, "horizontal", horizontal);
     xml::set_attribute(xf, "applyAlignment", "1");

@@ -230,6 +230,8 @@ html::translate_horizontal_align(const HorizontalAlign horizontal_align) {
     return "center";
   case HorizontalAlign::right:
     return "right";
+  case HorizontalAlign::justify:
+    return "justify";
   default:
     return ""; // TODO log
   }

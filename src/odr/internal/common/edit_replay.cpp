@@ -1371,6 +1371,8 @@ internal::parse_cell_style(const nlohmann::json &json) {
         cell_style.horizontal_align = HorizontalAlign::center;
       } else if (align == "right") {
         cell_style.horizontal_align = HorizontalAlign::right;
+      } else if (align == "justify") {
+        cell_style.horizontal_align = HorizontalAlign::justify;
       } else {
         throw std::invalid_argument("unknown alignment " + align);
       }
