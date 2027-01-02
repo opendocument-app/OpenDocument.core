@@ -402,6 +402,8 @@ jobs:
     # `conan.lock`, so its dependency set differs from the `build` job's.
     env:
       CACHE_FLAVOR: downstream
+      # conan builds odrcore in a folder with a new name each time
+      CCACHE_BASEDIR: ${{ github.workspace }}
     strategy:
       fail-fast: false
       matrix:

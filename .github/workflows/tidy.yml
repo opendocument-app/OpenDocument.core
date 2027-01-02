@@ -50,13 +50,15 @@ jobs:
       - name: install python dependencies
         run: pip install --upgrade pip conan
 
-      - name: cache conan
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      # `build-test-downstream` resolves the same lockfile for the same profile
+      # and saves what it built, so this job keeps no copy of its own.
+      - name: restore conan
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
           path: ${{ env.CONAN_HOME }}
-          key: conan-${{ matrix.host_profile }}-${{ env.CONAN_KEY_SUFFIX }}
+          key: conan-downstream-${{ matrix.host_profile }}-${{ env.CONAN_KEY_SUFFIX }}-${{ hashFiles('conanfile.py', 'conan.lock', '.github/config/conan/**') }}
           restore-keys: |
-            conan-${{ matrix.host_profile }}-
+            conan-downstream-${{ matrix.host_profile }}-${{ env.CONAN_KEY_SUFFIX }}-
 
       - name: conan config
         run: conan config install .github/config/conan

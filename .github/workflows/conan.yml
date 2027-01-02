@@ -52,6 +52,7 @@ jobs:
           key: conan-${{ matrix.host_profile }}-${{ env.CONAN_KEY_SUFFIX }}
           restore-keys: |
             conan-${{ matrix.host_profile }}-
+            conan-downstream-${{ matrix.host_profile }}-${{ env.CONAN_KEY_SUFFIX }}-
 
       - name: conan config
         run: conan config install .github/config/conan
