@@ -180,11 +180,14 @@
           // what a refused merge parts again lies next to what the other put in
           seeds = [1051, 1280, 1389, 1618, 9901, 9924].concat(seeds);
         }
+        // a slow seed is not the end of the page
+        window.waiting += 1;
         for (var seed of seeds) {
-          var wrong = await play(seed);
+          var wrong = await play(seed).catch(String);
           check("seed " + seed + " ends the same on both pages", wrong === null, wrong);
           document.getElementById("pages").textContent = "";
         }
+        window.waiting -= 1;
       })();
     </script>
   </body>
