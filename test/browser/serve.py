@@ -17,7 +17,6 @@ import http.server
 import os
 import pathlib
 import re
-import socketserver
 import subprocess
 
 SHARED = pathlib.Path(__file__).resolve().parent
@@ -92,8 +91,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 def serve(port: int, directory: pathlib.Path, pages: tuple[str, ...]) -> None:
     _bundle()
     handler = functools.partial(Handler, directory=str(directory))
-    socketserver.TCPServer.allow_reuse_address = True
-    with socketserver.TCPServer(("127.0.0.1", port), handler) as server:
+    # threads, as WebKit opens connections it sends nothing on
+    with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
         for page in pages:
             print(f"http://localhost:{port}/{page}")
         server.serve_forever()

@@ -617,14 +617,14 @@
       select(run, splitOffset - 4, splitOffset + 4);
       var transfer = new w.DataTransfer();
       transfer.setData("text/plain", "one\ntwo");
-      d.body.dispatchEvent(
-        new w.InputEvent("beforeinput", {
-          bubbles: true,
-          cancelable: true,
-          inputType: "insertFromPaste",
-          dataTransfer: transfer,
-        }),
-      );
+      var pasted = new w.InputEvent("beforeinput", {
+        bubbles: true,
+        cancelable: true,
+        inputType: "insertFromPaste",
+      });
+      // WebKit leaves it out of an event a script creates
+      Object.defineProperty(pasted, "dataTransfer", { value: transfer });
+      d.body.dispatchEvent(pasted);
       check(
         source.querySelectorAll("x-p").length === 2 &&
           source.textContent ===

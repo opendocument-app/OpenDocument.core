@@ -75,7 +75,7 @@
             check("connects", api.editing.connect({ client: 1, submit: function () {} }));
             api.editing.receive({ type: "presence", client: 2, seq: 1, base: 0, name: "Two", color: "#ff0000",
               selection: { ranges: [] } });
-            await wait(60);
+            await until(function () { return document.querySelector(".odr-highlight-caret") !== null; });
             check("shows a peer", document.querySelector(".odr-highlight-caret") !== null);
           },
         });

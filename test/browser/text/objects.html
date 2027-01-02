@@ -988,7 +988,7 @@
       select(byId(23).firstChild, 0, byId(23).firstChild, 1);
       var clipboard = new DataTransfer();
       clipboard.setData("text/plain", "\nx");
-      document.body.dispatchEvent(new InputEvent("beforeinput", { inputType: "insertFromPaste", dataTransfer: clipboard, bubbles: true, cancelable: true }));
+      document.body.dispatchEvent(carrying(new InputEvent("beforeinput", { inputType: "insertFromPaste", bubbles: true, cancelable: true }), clipboard));
       check("a refused paste deletes nothing", texts() === "a7bc" && ops().length === 0 && refusals.join() === "range", [texts(), refusals]);
 
       show('<table data-odr-id="30"><tr><td>' + paragraph(31, run(32, "a")) + "</td><td></td><td>" + paragraph(33, run(34, "b")) + "</td></tr></table>");
@@ -1014,7 +1014,7 @@
       check("a picture alone in its paragraph goes too", byId(23) === null && removed(23), ops());
 
       show(paragraph(20, run(21, "hello")));
-      select(byId(21).firstChild, 3);
+      select(byId(21).firstChild, 3, byId(21).firstChild, 3);
       input("insertText", "x");
       odr.editing.undo();
       input("insertText", "y");
@@ -1029,7 +1029,7 @@
       check("and one it reads is not", odr.editing.format({ color: "#ff0000" }) !== false && ops().length === 1, ops());
 
       show(paragraph(20, run(21, "hello")));
-      select(byId(21).firstChild, 2);
+      select(byId(21).firstChild, 2, byId(21).firstChild, 2);
       input("insertParagraph");
       odr.editing.undo();
       odr.editing.committed();
@@ -1038,7 +1038,7 @@
       odr.editing.disconnect();
 
       show(paragraph(20, '<x-s data-odr-id="21">a</x-s>' + picture(22) + "<wbr>") + paragraph(23, run(24, "b")));
-      select(byId(20), 2);
+      select(byId(20), 2, byId(20), 2);
       odr.editing.insertTable({ rows: 1, columns: 1 });
       check("a table after a picture that ends its paragraph follows it",
         flow.querySelector("table") !== null &&
@@ -1046,7 +1046,7 @@
         names());
 
       show(paragraph(20, picture(22) + "<wbr>") + paragraph(23, run(24, "b")));
-      select(byId(20), 0);
+      select(byId(20), 0, byId(20), 0);
       odr.editing.insertTable({ rows: 1, columns: 1 });
       check("and one before a picture that opens it goes ahead",
         (byId(20).compareDocumentPosition(flow.querySelector("table")) & Node.DOCUMENT_POSITION_PRECEDING) !== 0,

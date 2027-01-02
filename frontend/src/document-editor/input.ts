@@ -235,6 +235,7 @@ export class Input extends Part<DocumentEditor> {
     if (caret === null) {
       return "range";
     }
+    this.owner.lists.writeDue();
     this.edits.restore(caret);
     return null;
   }

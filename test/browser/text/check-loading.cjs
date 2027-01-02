@@ -15,7 +15,8 @@ run(async ({ page }) => {
   await page.goto("http://127.0.0.1:8734/composition.html", {
     waitUntil: "commit",
   });
-  await page.waitForFunction(() => window.odr?.editing);
+  // WebKit draws no frame to poll on while a script is held
+  await page.waitForFunction(() => window.odr?.editing, null, { polling: 50 });
   await page.evaluate(() => {
     odr.editing.enable();
     window.getSelection().selectAllChildren(document.querySelector("x-p"));

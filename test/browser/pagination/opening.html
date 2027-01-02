@@ -50,7 +50,15 @@
     try {
       var frames = {};
       for (var fault in faults) frames[fault] = open(fault);
-      await delay(1000);
+      // before the stylesheet's fallback
+      for (var tries = 0; tries < 40; ++tries) {
+        await delay(100);
+        if (["none", "start", "step"].every(function (fault) {
+          return frames[fault].contentWindow.odr?.pagination &&
+            frames[fault].contentDocument.querySelector("[data-odr-pagination]") &&
+            agrees(frames[fault]) && visible(frames[fault]);
+        })) break;
+      }
       check(
         !frames.none.contentWindow.thrown &&
           visible(frames.none) &&

@@ -94,6 +94,13 @@
     );
   };
 
+  /// @p event with @p data as what it carries: WebKit leaves `dataTransfer` out
+  /// of an input event a script creates.
+  window.carrying = function (event, data) {
+    Object.defineProperty(event, "dataTransfer", { value: data });
+    return event;
+  };
+
   // `run.cjs` reads it: a page that waits is not done.
   window.waiting = 0;
   function waited(promise) {

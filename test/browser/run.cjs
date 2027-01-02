@@ -7,9 +7,7 @@ const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { chromium, firefox } = require(
-  process.env.PLAYWRIGHT_MODULE || "playwright",
-);
+const { engine } = require("./pagination/browser.cjs");
 
 /// A page is done once it waits for nothing and its count stands still this
 /// long.
@@ -63,6 +61,8 @@ async function check(browser, url) {
       () => document.getElementById("results") !== null,
     );
     if (own) {
+      // WebKit draws no frame in an iframe out of view
+      await page.setViewportSize({ width: 1280, height: 4000 });
       await page.waitForSelector("body[data-test-result]", {
         state: "attached",
         timeout: TIMEOUT,
@@ -130,7 +130,6 @@ async function main() {
             fs.existsSync(path.join(__dirname, name, "serve")),
         )
   ).map((name) => path.join(__dirname, name));
-  const engine = process.env.BROWSER === "firefox" ? firefox : chromium;
   const browser = await engine.launch({
     executablePath: process.env.BROWSER_EXECUTABLE || undefined,
   });

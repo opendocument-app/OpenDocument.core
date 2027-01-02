@@ -62,13 +62,16 @@
       odr.onReadAloud = function () {};
       odr.readAloud.start("start");
 
-      setTimeout(function () {
+      until(function () {
+        return document.querySelector(".odr-highlight-box") !== null &&
+          document.querySelector(".odr-read-box") !== null;
+      }).then(function () {
         painted("another's caret", '[data-odr-highlight="near"]');
         painted("their name", '[data-odr-highlight="near"] .odr-highlight-label');
         painted("a box they fill", ".odr-highlight-box");
         painted("the marker to one out of view", '[data-odr-highlight-marker="far"]');
         painted("the block read aloud", ".odr-read-box");
-      }, 200);
+      });
     </script>
   </body>
 </html>

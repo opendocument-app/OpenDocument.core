@@ -66,5 +66,5 @@ documentation build runs it.
   against `wait`, or the checks after it go missing unseen.
 - `run.cjs` and the script-driven checks (`check*.cjs`) use Playwright.
   `PLAYWRIGHT_MODULE` points at `playwright` or `playwright-core` when Node
-  cannot find it, `BROWSER=firefox` switches the engine (Chromium is the
-  default), and `BROWSER_EXECUTABLE` picks a browser binary.
+  cannot find it, `BROWSER=firefox` or `BROWSER=webkit` switches the engine (Chromium is
+  the default, CI runs Chromium and WebKit), and `BROWSER_EXECUTABLE` picks a browser binary.

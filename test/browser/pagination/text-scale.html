@@ -205,12 +205,14 @@
         firstPage() < pagesBefore,
         "a page holds less text: " + pagesBefore + " → " + firstPage(),
       );
-      // the text read is where the line at 80px is crossed
+      // the text read is the line at the top
       var shown = lineOf("p8");
-      w.scrollTo(0, shown.getBoundingClientRect().top + w.scrollY - 79);
+      // the place the scale before held is the reader's to end
+      w.dispatchEvent(new w.WheelEvent("wheel"));
+      w.scrollTo(0, shown.getBoundingClientRect().top + w.scrollY);
       await delay(100);
       var view = w.odrFrontend.home.parts.fragments;
-      var at = d.caretRangeFromPoint(w.innerWidth / 2, 80);
+      var at = d.caretRangeFromPoint(w.innerWidth / 2, 5);
       var point = view.sourcePoint(at.startContainer, at.startOffset);
       function readTop() {
         var boundary = view.viewPoint(point);

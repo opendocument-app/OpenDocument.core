@@ -285,8 +285,12 @@ jobs:
   # page module.
   browser:
     needs: build
-    # playwright has no chromium for 26.04 yet
+    # playwright has no browsers for 26.04 yet
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     steps:
       - name: checkout
         uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
@@ -306,11 +310,12 @@ jobs:
       - name: install playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/playwright" playwright@1.56.1
-          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
 
       - name: run the checks
         env:
           ODR_PAGE_WASM: ${{ github.workspace }}/page/odr-page.js
+          BROWSER: ${{ matrix.browser }}
         run: PLAYWRIGHT_MODULE="$RUNNER_TEMP/playwright/node_modules/playwright" node test/browser/run.cjs
 
   # npm trusted publishing (OIDC), as `python.yml` does with PyPI: the package
