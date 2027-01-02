@@ -3876,3 +3876,49 @@ TEST(html, a_picture_stands_in_the_middle_of_the_screen) {
   EXPECT_NE(page.str().find("@media screen{.odr-document{display:flex;"),
             std::string::npos);
 }
+
+TEST(html, a_span_draws_no_line_that_a_run_in_it_goes_without) {
+  const std::string fodt =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document)"
+      R"( xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0")"
+      R"( xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0")"
+      R"( xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0")"
+      R"( office:version="1.3")"
+      R"( office:mimetype="application/vnd.oasis.opendocument.text">)"
+      R"(<office:automatic-styles>)"
+      R"(<style:style style:name="U" style:family="text"><style:text-properties)"
+      R"( style:text-underline-style="solid")"
+      R"( style:text-line-through-style="solid"/></style:style>)"
+      R"(<style:style style:name="N" style:family="text"><style:text-properties)"
+      R"( style:text-underline-style="none"/></style:style>)"
+      R"(</office:automatic-styles><office:body><office:text>)"
+      R"(<text:p><text:span text:style-name="U">a)"
+      R"(<text:span text:style-name="N">b</text:span></text:span></text:p>)"
+      R"(<text:p><text:span text:style-name="U">c</text:span></text:p>)"
+      R"(<text:p><text:span text:style-name="U"><text:ruby><text:ruby-base>)"
+      R"(<text:span text:style-name="N">d</text:span>)"
+      R"(</text:ruby-base></text:ruby></text:span></text:p>)"
+      R"(</office:text></office:body></office:document>)";
+  std::ostringstream out;
+  html::translate(open(File::from_memory(fodt),
+                       DecodeOptions::as(FileType::opendocument_text)),
+                  HtmlConfig())
+      .list_views()
+      .at(0)
+      .write_html(out);
+  const std::string page = std::move(out).str();
+  const std::string both =
+      R"(<x-s style="text-decoration:underline line-through;">)";
+  const std::string through = R"(<x-s style="text-decoration:line-through;">)";
+  EXPECT_NE(page.find(through + both + "a</x-s>" + through + through +
+                      "b</x-s></x-s></x-s>"),
+            std::string::npos);
+  EXPECT_NE(page.find(both + both + "c</x-s></x-s>"), std::string::npos);
+  EXPECT_NE(page.find(through + through + through + "d</x-s></x-s></x-s>"),
+            std::string::npos);
+
+  // its runs state nothing: the span alone draws the line
+  EXPECT_NE(render_markdown("~~a~~").find(through + "<x-s>a</x-s></x-s>"),
+            std::string::npos);
+}

@@ -810,12 +810,43 @@ void html::translate_paragraph(const Element &element,
   state.out().write_element_end("x-p");
 }
 
+namespace {
+
+/// @p style without the lines that a run in @p element states not to have: css
+/// draws them through every descendant. An engine whose runs state that has the
+/// others state theirs.
+TextStyle without_denied_lines(const Element &element, TextStyle style) {
+  for (const Element child : element.children()) {
+    if (!style.font_underline.value_or(false) &&
+        !style.font_line_through.value_or(false)) {
+      break;
+    }
+    if (const Text text = child.as_text()) {
+      const TextStyle own = text.style();
+      if (!own.font_underline.value_or(true)) {
+        style.font_underline.reset();
+      }
+      if (!own.font_line_through.value_or(true)) {
+        style.font_line_through.reset();
+      }
+    } else if (const ElementType type = child.type();
+               type == ElementType::span || type == ElementType::link ||
+               type == ElementType::group) {
+      style = without_denied_lines(child, std::move(style));
+    }
+  }
+  return style;
+}
+
+} // namespace
+
 void html::translate_span(const Element &element, const WritingState &state) {
   const Span span = element.as_span();
+  const TextStyle style = without_denied_lines(element, span.style());
 
   state.out().write_element_begin(
       "x-s", HtmlElementOptions().set_inline(true).set_style(
-                 translate_text_style(span.style()), state.styles()));
+                 translate_text_style(style), state.styles()));
   translate_children(span.children(), state);
   state.out().write_element_end("x-s");
 }
