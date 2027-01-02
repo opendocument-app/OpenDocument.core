@@ -149,6 +149,7 @@ export class Restore extends Part<DocumentEditor> {
         if (from.moved === undefined) {
           throw new Error("no merge took that paragraph");
         }
+        undoLog.push(this.removed.keepPlaces());
         let stays: Node | null = after;
         let level =
           after === null ? paragraph : (after.parentNode as HTMLElement);
@@ -187,15 +188,15 @@ export class Restore extends Part<DocumentEditor> {
             paragraph.insertBefore(each, box);
           });
         });
-        from.rejoined!();
-        this.removed.returned(idOf(back));
         // taken from the end of @p paragraph since the merge
         this.removed.elements.forEach((element) => {
           const left = element.odrRemovedFrom!;
           if (left.parent === paragraph && left.next === moved[0]) {
-            left.next = null;
+            element.odrRemovedFrom = { ...left, next: null };
           }
         });
+        from.rejoined!();
+        this.removed.returned(idOf(back));
         refreshLineBox(paragraph);
         refreshLineBox(back);
         this.owner.lists.renumber();

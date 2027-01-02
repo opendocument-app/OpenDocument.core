@@ -78,6 +78,19 @@ export class Removed extends Part<DocumentEditor> {
     this.elements.delete(String(id));
   }
 
+  /// Answers what puts the places of all that is taken away now back.
+  keepPlaces(): Undo {
+    const places = Array.from(this.elements.values(), (element) => ({
+      element,
+      from: element.odrRemovedFrom!,
+    }));
+    return () => {
+      places.forEach((place) => {
+        place.element.odrRemovedFrom = place.from;
+      });
+    };
+  }
+
   /// Moves the places of what was taken from the end of @p paragraph and of
   /// @p next as a merge joins them, @p moved what goes over. Answers what takes
   /// that back.

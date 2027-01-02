@@ -114,7 +114,7 @@ export class Presence extends Part<DocumentEditor> {
   }
 
   /// Where @p position shows: in the pages a view projects, or the model.
-  private shownPoint(position: Point) {
+  shownPoint(position: Point) {
     const point = this.pointOf(position);
     const view = this.owner.model.viewAdapter();
     if (point === null || !view) {

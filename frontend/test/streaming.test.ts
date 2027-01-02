@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import "./base.ts";
 import { caretAfter, moved } from "../src/editing/session/selection.ts";
 import type { MovePosition } from "../src/editing/session/selection.ts";
 import { sentLog } from "../src/editing/session/sent-log.ts";
+import { Streaming } from "../src/editing/session/streaming.ts";
 import { touches } from "../src/editing/strokes.ts";
 import type { Op } from "../src/odr.ts";
 
@@ -265,4 +267,38 @@ test("the eraser reaches a line on its way, not past its ends", () => {
   assert.ok(!touches([{ x: 50, y: 9 }], from, to));
   assert.ok(!touches([{ x: 109, y: 0 }], from, to));
   assert.ok(touches([{ x: 5, y: 5 }], from, from));
+});
+
+test("a host may end the connection where it hears of a lost edit", () => {
+  const sent = { id: 2, ops: [{ op: "setText" }] };
+  const outbox = {
+    session: {
+      transform: () => ({ ops: [{ op: "setText" }] }),
+      inFlight: { id: 1, ops: [{ op: "setText" }] } as object | null,
+      queue: [sent],
+      refused: [] as number[],
+    } as object | null,
+    flush() {},
+    unanswered: () => [{ id: 1, ops: [{ op: "setText" }] }, sent],
+    send: () => assert.ok(outbox.session !== null),
+  };
+  const heard: unknown[] = [];
+  const streaming = new Streaming({
+    outbox,
+    editor: {
+      drop: () => [{ op: "setText" }],
+      applyRemote: () => false,
+      reorder: () => ({ taken: true, lost: 2 }),
+    },
+    presence: { movePeers() {} },
+    callbacks: {
+      refuse(reason: string) {
+        heard.push(reason);
+        outbox.session = null;
+      },
+    },
+    changed() {},
+  } as unknown as ConstructorParameters<typeof Streaming>[0]);
+  assert.equal(streaming.receive({ type: "refuse", id: 1 }), true);
+  assert.deepEqual(heard, ["EditConflict"]);
 });

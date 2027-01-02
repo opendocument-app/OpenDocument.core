@@ -1,7 +1,7 @@
 // The edits of the other participants.
 
 import type { Boundary, Op, Stroke } from "../../odr.ts";
-import type { ElementId } from "../../../page-api";
+import type { ElementId, TextSelection } from "../../../page-api";
 import { selectUnfocused } from "../caret.ts";
 import type { Note } from "../comments.ts";
 import type { Box } from "../frames.ts";
@@ -268,6 +268,27 @@ export class Remote extends Part<DocumentEditor> {
         boundaryIn(focus, focusOffset!),
       );
     }
+  }
+
+  /// Runs @p change, which makes again what the page put in, and puts the
+  /// selection back into it.
+  remaking<T>(change: () => T) {
+    const selection = this.context.selection();
+    const nodes = [selection?.anchorNode, selection?.focusNode];
+    const at = this.owner.presence.presence() as Partial<TextSelection> | null;
+    const range = at?.ranges?.[0];
+    const result = change();
+    if (
+      range !== undefined &&
+      nodes.some((node) => node?.isConnected === false)
+    ) {
+      const anchor = this.owner.presence.shownPoint(range.anchor);
+      const focus = this.owner.presence.shownPoint(range.focus);
+      if (anchor !== null && focus !== null) {
+        selectUnfocused(anchor, focus);
+      }
+    }
+    return result;
   }
 
   /// Applies another participant's transaction to the page, whole or not at

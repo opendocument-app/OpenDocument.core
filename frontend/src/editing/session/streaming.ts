@@ -305,6 +305,10 @@ export class Streaming extends Part<Editing> {
     ) {
       return this.fail("unnameableEdit");
     }
+    // the host may end the connection where it hears of a lost transaction
+    if (this.outbox.session === null) {
+      return true;
+    }
     this.owner.presence.movePeers(remote.ops);
     this.outbox.send();
     this.owner.callbacks.refuse("unsupportedEdit", {
