@@ -230,19 +230,32 @@ export interface RebaseEvent {
   transaction: number;
   /// The ops of the transaction, rewritten to run after the other's edit.
   ops: Op[];
+  /// The other's edit, rewritten to run where the transaction did.
+  remote: Op[];
+}
+
+/// How a page came into the session's order.
+export interface Reordered {
+  /// Whether it could take what the others did.
+  taken: boolean;
+  /// The first of its own transactions that does not go after that, which is
+  /// gone with all after it; null for none.
+  lost: number | null;
 }
 
 export interface SentLog {
   clear(): void;
   remember(transaction: number | null, ops: Op[], takeBack: () => void): void;
+  applied(takeBack: () => void): void;
   /// The ops the session has not answered yet, as rewritten.
   unanswered(): Op[];
   inserted(id: string | null): boolean;
   acknowledged(transaction: number): void;
   rebase(event: RebaseEvent): void;
-  inverses(transactions: number[]): Op[] | null;
+  inverses(first: number): Op[] | null;
   drop(transaction: number): Op[] | null;
-  rollback(transactions: number[]): boolean;
+  rollback(first: number): boolean;
+  reorder(): Reordered;
 }
 
 export interface TextDifference {
@@ -295,7 +308,14 @@ export interface Editor extends Gestures {
   awaitsComposition?(ops: Op[], then: () => void): boolean;
   applyRemote?(ops: Op[]): boolean;
   rebase?(event: RebaseEvent): void;
-  rollback?(transactions: number[]): boolean;
+  /// Whether @p remote has to run ahead of what is unanswered, as the session
+  /// ordered it: rewritten to run after that, it may come to something else.
+  needsOrder?(remote: Op[]): boolean;
+  /// Puts what `rebase` was told of ahead of what is unanswered; @p moved is
+  /// the last of it rewritten to run after that.
+  reorder?(moved: Op[]): Reordered;
+  /// Takes back the unanswered transactions from @p first on.
+  rollback?(first: number): boolean;
   drop?(transaction: number): Op[] | null;
   presence?(): EditSelection | null;
   precedes?(points: [Point, Point]): boolean;

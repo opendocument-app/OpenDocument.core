@@ -348,6 +348,33 @@
             }),
             where
           );
+
+          note("a paragraph that comes back");
+          var own = page(0);
+          var paragraph = own.run(11).closest("x-p");
+          var text = own.run(11).textContent;
+          // a link whose text is gone
+          var link = paragraph.insertBefore(own.document.createElement("a"), own.run(11).nextSibling);
+          ["9:1", "9:2"].forEach(function (id) {
+            receive([{ op: "splitParagraph", paragraph: 10, after: 11, id: id }]);
+            if (id === "9:2") {
+              receive([{ op: "insertRun", parent: id, text: "q", id: "9:3" }, { op: "removeElement", id: "9:3" }]);
+            }
+            receive([{ op: "mergeParagraph", paragraph: 10, next: id }]);
+          });
+          receive([
+            { op: "splitParagraph", paragraph: 10, after: 11, id: "9:1" },
+            { op: "mergeParagraph", paragraph: 10, next: "9:1" },
+            { op: "splitParagraph", paragraph: 10, after: 11, id: "9:2" },
+            { op: "restoreElement", id: "9:3" },
+          ]);
+          check("takes back what was removed from it", own.texts().indexOf(text + "|q|") === 0, [text, own.texts()]);
+          receive([{ op: "removeElement", id: "9:3" }, { op: "mergeParagraph", paragraph: 10, next: "9:2" }]);
+          link.remove();
+          function receive(ops) {
+            accepted.push(ops);
+            own.odr.editing.receive({ type: "transaction", revision: accepted.length, ops: ops });
+          }
         });
     </script>
   </body>

@@ -78,6 +78,19 @@ export class Removed extends Part<DocumentEditor> {
     this.elements.delete(String(id));
   }
 
+  /// Answers what puts the places of all that is taken away now back.
+  keepPlaces(): Undo {
+    const places = Array.from(this.elements.values(), (element) => ({
+      element,
+      from: element.odrRemovedFrom!,
+    }));
+    return () => {
+      places.forEach((place) => {
+        place.element.odrRemovedFrom = place.from;
+      });
+    };
+  }
+
   /// Moves the places of what was taken from the end of @p paragraph and of
   /// @p next as a merge joins them, @p moved what goes over. Answers what takes
   /// that back.
@@ -153,13 +166,16 @@ export class Removed extends Part<DocumentEditor> {
   }
 
   removeElement(element: HTMLElement): Step {
-    const parent = element.parentNode!;
+    // noted as it goes: a redo of a list change before makes other boxes
+    let parent: Node;
+    let at: Node | null;
     const styled = styledLineOf(element);
-    const at = styled === null ? element.nextSibling : styled.nextSibling;
     const paragraph = element.nodeName === "BR" ? paragraphOf(element) : null;
     return {
       ops: [{ op: "removeElement", id: idOf(element) }],
       apply: () => {
+        parent = element.parentNode!;
+        at = (styled ?? element).nextSibling;
         leaving(element);
         this.took(idOf(element), element);
         parent.removeChild(element);

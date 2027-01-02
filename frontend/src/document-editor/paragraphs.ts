@@ -179,16 +179,20 @@ export class Paragraphs extends Part<DocumentEditor> {
         while (node !== null) {
           const following = node.nextSibling;
           if (!isLineBox(node) && !(node as Element).matches?.(MARKER)) {
-            const moved = node;
-            const home = next;
-            undoLog.push(() => {
-              home.insertBefore(moved, following);
-            });
             paragraph.insertBefore(node, paragraph.lastChild);
             from.moved.push(node);
           }
           node = following;
         }
+        const home = next;
+        const moved = from.moved;
+        undoLog.push(() => {
+          // another by now, where an undone split put the texts back
+          const box = lineBoxOf(home);
+          for (const child of moved) {
+            home.insertBefore(child, box);
+          }
+        });
         from.rejoined = this.owner.removed.rejoin(paragraph, next, from.moved);
         undoLog.push(from.rejoined);
         parent.removeChild(next);

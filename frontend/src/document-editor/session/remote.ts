@@ -1,7 +1,7 @@
 // The edits of the other participants.
 
 import type { Boundary, Op, Stroke } from "../../odr.ts";
-import type { ElementId } from "../../../page-api";
+import type { ElementId, TextSelection } from "../../../page-api";
 import { selectUnfocused } from "../caret.ts";
 import type { Note } from "../comments.ts";
 import type { Box } from "../frames.ts";
@@ -124,6 +124,11 @@ export class Remote extends Part<DocumentEditor> {
         const paragraph = this.removed.byId(op.paragraph);
         const after =
           op.after === undefined ? null : this.removed.byId(op.after);
+        if (after !== null && !paragraph.contains(after)) {
+          throw new Error(
+            `paragraph ${op.paragraph} does not hold ${op.after}`,
+          );
+        }
         const back = this.removed.elements.get(String(op.id));
         return back === undefined
           ? this.owner.paragraphs.splitParagraph(paragraph, after, op.id)
@@ -265,6 +270,27 @@ export class Remote extends Part<DocumentEditor> {
     }
   }
 
+  /// Runs @p change, which makes again what the page put in, and puts the
+  /// selection back into it.
+  remaking<T>(change: () => T) {
+    const selection = this.context.selection();
+    const nodes = [selection?.anchorNode, selection?.focusNode];
+    const at = this.owner.presence.presence() as Partial<TextSelection> | null;
+    const range = at?.ranges?.[0];
+    const result = change();
+    if (
+      range !== undefined &&
+      nodes.some((node) => node?.isConnected === false)
+    ) {
+      const anchor = this.owner.presence.shownPoint(range.anchor);
+      const focus = this.owner.presence.shownPoint(range.focus);
+      if (anchor !== null && focus !== null) {
+        selectUnfocused(anchor, focus);
+      }
+    }
+    return result;
+  }
+
   /// Applies another participant's transaction to the page, whole or not at
   /// all. The page's own undo history ends there.
   readonly applyRemote = (ops: Op[]): boolean => {
@@ -273,6 +299,11 @@ export class Remote extends Part<DocumentEditor> {
     this.owner.composition.composedMark = null;
     return this.owner.history.withView(() => {
       const applied: Step[] = [];
+      const takeBack = () => {
+        for (const step of applied.reverse()) {
+          this.keepingSelection(step.revert.bind(step));
+        }
+      };
       try {
         for (const op of ops) {
           this.owner.sending.follow(op);
@@ -283,11 +314,10 @@ export class Remote extends Part<DocumentEditor> {
           }
         }
       } catch {
-        for (let j = applied.length - 1; j >= 0; --j) {
-          applied[j].revert();
-        }
+        takeBack();
         return false;
       }
+      this.owner.sending.sent.applied(takeBack);
       this.owner.history.done.length = 0;
       this.owner.history.undone.length = 0;
       this.owner.emptyFrames.mark();

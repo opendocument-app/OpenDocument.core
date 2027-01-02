@@ -103,6 +103,14 @@ export class DocumentEditor extends Installed {
     this.input.listenToInput();
   }
 
+  /// Runs @p change, which takes edits back and others again.
+  private rewinding<T>(change: () => T) {
+    this.marks.dropPending();
+    const result = this.history.withView(change);
+    this.emptyFrames.mark();
+    return result;
+  }
+
   start() {
     this.context.own(() => this.emptyFrames.unmark());
     this.context.own(() => this.composition.release());
@@ -150,14 +158,12 @@ export class DocumentEditor extends Installed {
       awaitsComposition: this.composition.awaited,
       rebase: this.sending.sent.rebase,
       drop: (transaction) => this.sending.sent.drop(transaction),
-      rollback: (transactions) => {
-        this.marks.dropPending();
-        const taken = this.history.withView(() =>
-          this.sending.sent.rollback(transactions),
-        );
-        this.emptyFrames.mark();
-        return taken;
-      },
+      reorder: () =>
+        this.remote.remaking(() =>
+          this.rewinding(() => this.sending.sent.reorder()),
+        ),
+      rollback: (first) =>
+        this.rewinding(() => this.sending.sent.rollback(first)),
       formats: () =>
         (properties as FormatKey[])
           .concat(paragraphKeys)

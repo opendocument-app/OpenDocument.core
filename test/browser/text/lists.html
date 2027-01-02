@@ -106,6 +106,23 @@
       odr.editing.redo();
       check("and redo brings it back", outline(flow) === "before (1.{a (a){x})} 2.{b} 3.{} 4.{c}) after", outline(flow));
 
+      // redoing the list change makes other boxes than the removal after it saw
+      reset();
+      select(run(14).firstChild, 1);
+      input("insertParagraph");
+      odr.editing.format({ list: null });
+      var apart = outline(flow);
+      select(run(14).firstChild, 1, run(19).firstChild, 0);
+      input("deleteContentBackward");
+      check("a paragraph between two lists goes", ops().some(function (op) {
+        return op.op === "removeElement";
+      }) && outline(flow) !== apart, [ops(), outline(flow)]);
+      ["undo", "undo", "redo", "redo", "undo"].forEach(function (step) {
+        odr.editing[step]();
+      });
+      check("and comes back in its place after a redo", outline(flow) === apart, outline(flow));
+      odr.editing.undo();
+
       // Enter at the start of an item with a nested list: the nested list
       // follows the text into the new item
       reset();

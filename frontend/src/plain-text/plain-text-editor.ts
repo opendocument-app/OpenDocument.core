@@ -94,8 +94,9 @@ export class PlainTextEditor extends Installed {
         this.shownSelection(selection),
       rebase: this.sent.rebase,
       drop: (transaction) => this.sent.drop(transaction),
-      rollback: (transactions) => {
-        const taken = this.sent.rollback(transactions);
+      reorder: () => this.sent.reorder(),
+      rollback: (first) => {
+        const taken = this.sent.rollback(first);
         this.parts.editing.changed();
         return taken;
       },
@@ -598,6 +599,11 @@ export class PlainTextEditor extends Installed {
       applied.push(change);
       caret = shiftedBy(op, caret);
     }
+    this.sent.applied(() => {
+      applied.reverse().forEach((change) => {
+        this.takeBack(invertChange(change));
+      });
+    });
     this.past = [];
     this.future = [];
     this.moveCaret(caret);
