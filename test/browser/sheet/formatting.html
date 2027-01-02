@@ -395,6 +395,8 @@
       cell(1, 0).classList.remove("c9");
       cell(1, 0).style.textAlign = "left";
       check("and the cell's own", from(1, 0, centred) === "left");
+      cell(1, 0).style.textAlign = "justify";
+      check("also where it is justified", from(1, 0, centred) === "justify", from(1, 0, centred));
       cell(1, 0).style.textAlign = "";
       stated.remove();
 

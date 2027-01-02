@@ -322,6 +322,7 @@ TEST(EnumOrdinals, horizontal_align) {
   EXPECT_EQ(ordinal(HorizontalAlign::center), 1);
   EXPECT_EQ(ordinal(HorizontalAlign::right), 2);
   EXPECT_EQ(ordinal(HorizontalAlign::general), 3);
+  EXPECT_EQ(ordinal(HorizontalAlign::justify), 4);
 }
 
 TEST(EnumOrdinals, vertical_align) {

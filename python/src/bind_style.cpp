@@ -59,7 +59,8 @@ void odr_python::bind_style(py::module_ &m) {
       .value("left", odr::HorizontalAlign::left)
       .value("center", odr::HorizontalAlign::center)
       .value("right", odr::HorizontalAlign::right)
-      .value("general", odr::HorizontalAlign::general);
+      .value("general", odr::HorizontalAlign::general)
+      .value("justify", odr::HorizontalAlign::justify);
 
   py::enum_<odr::LineCap>(m, "LineCap")
       .value("butt", odr::LineCap::butt)

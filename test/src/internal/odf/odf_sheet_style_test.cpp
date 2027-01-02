@@ -341,6 +341,18 @@ TEST(OdfSheetStyle, a_covered_cell_or_a_property_no_engine_writes_refuses) {
   EXPECT_THROW(sheet.set_cell_style(0, 0, {}, highlight), UnsupportedOperation);
 }
 
+TEST(OdfSheetStyle, a_justified_cell_is_justified_again) {
+  const Document document = document_of(flat_sheet(string_cell("a")));
+
+  document.edit(R"({"version": 3, "ops": [{"op": "setCellStyle", "sheet": 0,)"
+                R"( "column": 0, "row": 0, "from": {"align": "left"},)"
+                R"( "style": {"align": "justify"}}]})");
+
+  const std::string file = saved(document);
+  EXPECT_NE(file.find(R"(fo:text-align="justify")"), std::string::npos);
+  EXPECT_NE(file.find(R"(style:text-align-source="fix")"), std::string::npos);
+}
+
 TEST(OdfSheetStyle, the_op_carries_the_fill_and_the_text_keys) {
   const Document document = document_of(flat_sheet(string_cell("a")));
 

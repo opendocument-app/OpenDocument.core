@@ -1189,6 +1189,8 @@ const char *text_align_value(const HorizontalAlign align) {
     return "center";
   case HorizontalAlign::right:
     return "right";
+  case HorizontalAlign::justify:
+    return "justify";
   case HorizontalAlign::general:
     break;
   }

@@ -136,6 +136,8 @@ TEST(OoxmlSpreadsheetStyle, alignment_reads_every_side) {
   EXPECT_EQ(align("horizontal", "right").horizontal_align,
             HorizontalAlign::right);
   EXPECT_EQ(align("horizontal", "general").horizontal_align, std::nullopt);
+  EXPECT_EQ(align("horizontal", "justify").horizontal_align,
+            HorizontalAlign::justify);
   EXPECT_EQ(align("vertical", "top").vertical_align, VerticalAlign::top);
   EXPECT_EQ(align("vertical", "bottom").vertical_align, VerticalAlign::bottom);
 }

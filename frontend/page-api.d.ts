@@ -804,8 +804,8 @@ export interface FormatStyle {
   /** The name of one font family. */
   font?: string;
   position?: TextPlacement;
-  /** Also in a sheet, which takes no `justify`, but null to align by the type
-   * of the value. */
+  /** Also in a sheet, which takes null too, to align by the type of the value.
+   */
   align?: Alignment | null;
   /** The left margin of a paragraph outside a list, a length up to `22in`. */
   indent?: string;
