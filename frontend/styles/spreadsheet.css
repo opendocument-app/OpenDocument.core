@@ -97,15 +97,16 @@
     white-space: nowrap;
     user-select: none;
   }
-  /* Each sticky header costs on every scroll, in WebKit a second for 33,000
-   rows. A chunk that is not near shows none. */
-  .odr-sheet .odr-chunk:not(.odr-chunk-near) th {
-    position: static;
-  }
-  /* without the script no chunk is ever near */
-  @media (scripting: none) {
+  /* A chunk that is not near is not drawn, but WebKit still goes through each
+   sticky header on a scroll, and paints the chunk unless it is transparent.
+   `visibility` would keep its text out of a copy. Without the script no chunk
+   is ever near. */
+  @media screen and (scripting: enabled) {
+    .odr-sheet .odr-chunk:not(.odr-chunk-near) {
+      opacity: 0;
+    }
     .odr-sheet .odr-chunk:not(.odr-chunk-near) th {
-      position: sticky;
+      position: static;
     }
   }
   .odr-sheet thead th {
