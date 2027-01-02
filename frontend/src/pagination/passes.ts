@@ -439,9 +439,11 @@ export class Passes extends Part<Pagination> {
       return false;
     }
     const port = this.context.port;
+    const page = this.owner.place.viewportRect(this.flow.current.node);
+    // a page counts for no more than a viewport, as one of more than three
+    // would stay empty
     return (
-      this.owner.place.viewportRect(this.flow.current.node).bottom <
-      port.top + port.height * 3
+      Math.min(page.bottom, page.top + port.height) < port.top + port.height * 3
     );
   }
 
