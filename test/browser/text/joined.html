@@ -1,0 +1,69 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>text editing checks: joined paragraphs</title>
+    <link rel="stylesheet" href="document.css" />
+  </head>
+  <body class="odr-body" data-odr-editable="true" data-odr-keyboard="navigation shortcuts">
+    <!-- What joined text looks like: the named style of the paragraph it joins,
+         and what it states itself. -->
+    <div class="odr-text-flow" id="flow">
+      <x-p style="display:block" data-odr-id="1"><x-s data-odr-id="2">plain</x-s><wbr></x-p>
+      <x-p style="display:block" data-odr-id="3" data-odr-text-style="0"><x-s style="font-size:20pt;font-weight:bold" data-odr-id="4">head</x-s><x-s style="font-size:20pt;font-weight:bold;color:#ff0000" data-odr-id="5">red</x-s><wbr></x-p>
+      <x-p style="display:block" data-odr-id="6" data-odr-text-style="1"><x-s style="font-style:italic" data-odr-id="7">quote</x-s><wbr></x-p>
+    </div>
+    <template class="odr-text-styles"><x-s style="font-size:20pt;font-weight:bold;"></x-s><x-s style="font-style:italic;"></x-s></template>
+
+    <div id="out" contenteditable="false"><div id="report"></div></div>
+    <script src="error-codes.js"></script>
+    <script src="base.js"></script>
+    <script src="editing.js"></script>
+    <script src="fonts.js"></script>
+    <script src="document-editor.js"></script>
+    <script src="checks.js"></script>
+    <script src="text-helpers.js"></script>
+    <script>
+      var flow = document.getElementById("flow");
+      var source = flow.innerHTML;
+
+      /// What a run shows, `b` for bold, `i` for italic, with size and colour.
+      function look(id) {
+        var css = getComputedStyle(run(id));
+        return (css.fontWeight >= 600 ? "b" : "") + (css.fontStyle === "italic" ? "i" : "") +
+          " " + Math.round(parseFloat(css.fontSize) * 0.75) + " " + css.color;
+      }
+      function looks() {
+        return [2, 4, 5, 7].map(look).join("|");
+      }
+      function joinAt(id) {
+        select(run(id).firstChild, 0);
+        input("deleteContentBackward");
+      }
+      var BLACK = " rgb(0, 0, 0)";
+      var RED = " rgb(255, 0, 0)";
+
+      odr.editing.enable();
+      var start = looks();
+      check("the fixture", start === " 12" + BLACK + "|b 20" + BLACK + "|b 20" + RED + "|i 12" + BLACK, start);
+
+      joinAt(4);
+      check("joined text takes the style of the paragraph, not the colour", looks() === " 12" + BLACK + "| 12" + BLACK + "| 12" + RED + "|i 12" + BLACK, looks());
+      odr.editing.undo();
+      check("undo gives the look back", looks() === start && flow.innerHTML === source, flow.innerHTML);
+
+      joinAt(7);
+      check("and that of a heading", look(7) === "b 20" + BLACK, look(7));
+      odr.editing.undo();
+
+      select(run(4).firstChild, 0, run(4).firstChild, 4);
+      odr.editing.toggle("bold");
+      odr.editing.toggle("bold");
+      joinAt(4);
+      check("what was set by hand stays", look(4) === "b 12" + BLACK && look(5) === " 12" + RED, looks());
+      select(run(5).firstChild, 0);
+      input("insertParagraph");
+      check("a split keeps it too", look(4) === "b 12" + BLACK, looks());
+    </script>
+  </body>
+</html>

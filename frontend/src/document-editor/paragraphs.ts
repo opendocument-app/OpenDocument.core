@@ -193,6 +193,9 @@ export class Paragraphs extends Part<DocumentEditor> {
             home.insertBefore(child, box);
           }
         });
+        undoLog.push(
+          this.owner.styles.takeSharedStyle(from.moved, next, paragraph),
+        );
         from.rejoined = this.owner.removed.rejoin(paragraph, next, from.moved);
         undoLog.push(from.rejoined);
         parent.removeChild(next);

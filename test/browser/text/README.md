@@ -100,7 +100,8 @@ Rules the checks follow:
 
 `refusals.html` is a connected page whose edits the session refuses after
 another's landed. `comes-back.html` checks that an undo, a redo and a refusal
-put everything back where it was. `slide-stream.html` takes another participant's slides and
+put everything back where it was. `joined.html` checks the look of joined
+paragraphs. `slide-stream.html` takes another participant's slides and
 text boxes. `paginated-lists.html` counts lists whose elements a view projects.
 An uncancelable `beforeinput` stands for Chrome before 76 there and in
 `tests.html`: the check writes what the browser would, before the `input`.

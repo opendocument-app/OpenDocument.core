@@ -462,6 +462,17 @@ void write_body_end(const Document &document, const WritingState &state) {
     out.write_element_end("div");
   }
 
+  if (!state.text_styles().empty()) {
+    out.write_element_begin("template",
+                            HtmlElementOptions().set_class("odr-text-styles"));
+    for (const std::string &style : state.text_styles()) {
+      out.write_element_begin(
+          "x-s", HtmlElementOptions().set_inline(true).set_style(style));
+      out.write_element_end("x-s");
+    }
+    out.write_element_end("template");
+  }
+
   write_base_script(state);
   write_search_script(state);
   write_read_aloud_script(state);

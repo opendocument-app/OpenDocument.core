@@ -35,6 +35,7 @@ serve(
         "composition.html",
         "refusals.html",
         "comes-back.html",
+        "joined.html",
         "slide-stream.html",
         "paginated-lists.html",
     ),

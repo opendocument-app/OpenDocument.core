@@ -2679,9 +2679,63 @@ public:
         element_type(next_id) != ElementType::paragraph) {
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
+    const auto by_text = [](const std::pair<const char *, std::string> &each) {
+      return std::pair<std::string_view, std::string_view>(each);
+    };
+    // as in LibreOffice, each part keeps what its paragraph states itself
+    if (!std::ranges::equal(own_text_formatting_(element_id),
+                            own_text_formatting_(next_id), {}, by_text,
+                            by_text)) {
+      text_formatting_to_content_(element_id);
+      text_formatting_to_content_(next_id);
+    }
     editor.merge(element_id, next_id);
     keep_spaces(element_id);
     m_document->renumber_lists();
+  }
+
+  [[nodiscard]] std::vector<std::pair<const char *, std::string>>
+  own_text_formatting_(const ElementIdentifier element_id) const {
+    return m_document->style_registry().own_text_formatting(
+        get_node(element_id).attribute("text:style-name").value());
+  }
+
+  /// Moves the text formatting the paragraph @p element_id states itself to a
+  /// span around all it holds.
+  void text_formatting_to_content_(const ElementIdentifier element_id) {
+    const std::vector<std::pair<const char *, std::string>> formatting =
+        own_text_formatting_(element_id);
+    if (formatting.empty()) {
+      return;
+    }
+    StyleRegistry &styles = m_document->style_registry();
+    pugi::xml_node node = get_node(element_id);
+    const pugi::xml_node automatic_styles = automatic_styles_of(node);
+    if (m_registry->holds_any(element_id)) {
+      const TreeEditor editor(*m_registry);
+      const ElementIdentifier span_id =
+          editor.append_new(element_id, "text:span", ElementType::span);
+      pugi::xml_node span = get_node(span_id);
+      span.append_attribute("text:style-name")
+          .set_value(styles
+                         .create_fixed_style(automatic_styles, "odrText",
+                                             "text", "style:text-properties",
+                                             formatting)
+                         .c_str());
+      // nodes no element stands for come along
+      while (node.first_child() != span) {
+        span.append_move(node.first_child());
+      }
+      m_registry->unlink_child(span_id);
+      m_registry->move_children(element_id, span_id);
+      m_registry->append_child(element_id, span_id);
+    }
+    node.attribute("text:style-name")
+        .set_value(
+            styles
+                .create_textless_style(
+                    automatic_styles, node.attribute("text:style-name").value())
+                .c_str());
   }
 
   void paragraph_unmerge(const ElementIdentifier element_id,
@@ -2843,6 +2897,16 @@ public:
   [[nodiscard]] TextStyle
   paragraph_text_style(const ElementIdentifier element_id) const override {
     return get_intermediate_style(element_id).text_style;
+  }
+  [[nodiscard]] TextStyle paragraph_shared_text_style(
+      const ElementIdentifier element_id) const override {
+    const ElementIdentifier parent_id = element_parent(element_id);
+    TextStyle result = parent_id == null_element_id
+                           ? TextStyle()
+                           : get_intermediate_style(parent_id).text_style;
+    result.override(m_document->style_registry().shared_text_style(
+        get_node(element_id).attribute("text:style-name").value()));
+    return result;
   }
   [[nodiscard]] std::string
   paragraph_marker(const ElementIdentifier element_id) const override {

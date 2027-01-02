@@ -10,6 +10,7 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <ranges>
 #include <stdexcept>
 #include <tuple>
 #include <unordered_map>
@@ -200,6 +201,29 @@ public:
       result.push_back(child_id);
     }
     return result;
+  }
+
+  /// Moves the children of @p from_id to the end of @p to_id, and with them the
+  /// places of those parked.
+  void move_children(this auto &self, const ElementIdentifier from_id,
+                     const ElementIdentifier to_id) {
+    for (const ElementIdentifier child_id : self.children_of(from_id)) {
+      self.unlink_child(child_id);
+      self.append_child(to_id, child_id);
+    }
+    for (Parked &parked : self.m_parked | std::views::values) {
+      if (parked.parent_id == self.resolve_id(from_id)) {
+        parked.parent_id = static_cast<Id>(self.resolve_id(to_id));
+      }
+    }
+  }
+
+  /// Whether @p id has children or a parked element goes back into it.
+  [[nodiscard]] bool holds_any(this const auto &self,
+                               const ElementIdentifier id) {
+    return self.element_at(id).first_child_id != null_element_id ||
+           std::ranges::contains(self.m_parked | std::views::values,
+                                 self.resolve_id(id), &Parked::parent_id);
   }
 
   /// Notes the children a merge took out of the parked @p id, and into what.

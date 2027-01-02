@@ -1354,6 +1354,57 @@ StyleRegistry::create_unindented_style(pugi::xml_node automatic_styles,
   return name;
 }
 
+TextStyle StyleRegistry::shared_text_style(const std::string &name) const {
+  const Style *shared = style(name.c_str());
+  if (const auto it = m_index_style.find(name);
+      it != std::end(m_index_style) &&
+      std::strcmp(it->second.parent().name(), "office:automatic-styles") == 0) {
+    shared = style(it->second.attribute("style:parent-style-name").value());
+    if (const auto fallback = m_default_styles.find("paragraph");
+        shared == nullptr && fallback != std::end(m_default_styles)) {
+      shared = fallback->second.get();
+    }
+  }
+  return shared != nullptr ? shared->resolved().text_style : TextStyle();
+}
+
+std::vector<std::pair<const char *, std::string>>
+StyleRegistry::own_text_formatting(const std::string &name) const {
+  std::vector<std::pair<const char *, std::string>> result;
+  const auto it = m_index_style.find(name);
+  if (it == std::end(m_index_style) ||
+      std::strcmp(it->second.parent().name(), "office:automatic-styles") != 0) {
+    return result;
+  }
+  for (const pugi::xml_attribute attribute :
+       it->second.child("style:text-properties").attributes()) {
+    // LibreOffice's revision ids are no formatting
+    if (!std::string_view(attribute.name()).starts_with("officeooo:")) {
+      result.emplace_back(attribute.name(), attribute.value());
+    }
+  }
+  return result;
+}
+
+std::string
+StyleRegistry::create_textless_style(pugi::xml_node automatic_styles,
+                                     const std::string &base_name) {
+  const std::string key = base_name + "|textless";
+  if (const auto it = m_created_paragraph_styles.find(key);
+      it != std::end(m_created_paragraph_styles)) {
+    return it->second;
+  }
+  pugi::xml_node node = create_style_(automatic_styles, base_name, "paragraph",
+                                      "P", m_next_paragraph_style);
+  const std::string name = node.attribute("style:name").value();
+  node.remove_child("style:text-properties");
+
+  m_index_style[name] = node;
+  generate_style_(name, node);
+  m_created_paragraph_styles.emplace(key, name);
+  return name;
+}
+
 pugi::xml_node StyleRegistry::create_style_(pugi::xml_node automatic_styles,
                                             const std::string &base_name,
                                             const char *family,
