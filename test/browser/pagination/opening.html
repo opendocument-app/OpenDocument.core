@@ -15,9 +15,9 @@
       step:
         "var i=Node.prototype.insertBefore;Node.prototype.insertBefore=function(a,b){if(a&&a.classList&&a.classList.contains('odr-pagination-page'))throw new Error('injected');return i.call(this,a,b)};",
     };
-    function open(fault) {
+    function open(fault, height = 300) {
       var frame = document.createElement("iframe");
-      frame.style.cssText = "width:400px;height:300px;border:0";
+      frame.style.cssText = "width:400px;border:0;height:" + height + "px";
       document.body.appendChild(frame);
       var paragraphs = "";
       for (var n = 0; n < 40; ++n) paragraphs += "<p>Paragraph " + n + "</p>";
@@ -50,6 +50,7 @@
     try {
       var frames = {};
       for (var fault in faults) frames[fault] = open(fault);
+      var low = open("none", 60);
       // before the stylesheet's fallback
       for (var tries = 0; tries < 40; ++tries) {
         await delay(100);
@@ -83,6 +84,15 @@
       check(
         agrees(frames.start) && agrees(frames.step),
         "the state of one that throws is shown and not busy",
+      );
+      // a page of 200px is taller than three viewports
+      function text() {
+        return low.contentDocument.querySelector(".odr-pagination-body")?.textContent ?? "";
+      }
+      for (var tries = 0; tries < 40 && !text(); ++tries) await delay(100);
+      check(
+        text().includes("Paragraph 0"),
+        "a page much taller than the viewport has its text",
       );
     } catch (error) {
       check(false, error.stack);
