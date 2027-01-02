@@ -4654,6 +4654,58 @@ TEST(DocumentEdit, docx_a_section_stays_with_its_last_paragraph) {
   EXPECT_EQ(sections(), "|a||Sb|c");
 }
 
+// What LibreOffice keeps of each part, by its `.uno:Delete`.
+TEST(DocumentEdit, odt_joined_text_keeps_what_its_paragraph_states_itself) {
+  const std::string styles =
+      R"(<style:style style:name="D" style:family="paragraph">)"
+      R"(<style:text-properties fo:font-weight="bold")"
+      R"( style:text-underline-style="solid"/></style:style>)"
+      R"(<style:style style:name="N" style:family="text">)"
+      R"(<style:text-properties style:text-underline-style="none"/>)"
+      R"(</style:style>)";
+  const auto looks = [](const Document &document) {
+    std::string result;
+    for (std::uint32_t i = 0; i < 3; ++i) {
+      const TextStyle style = nth_run(document, i).as_text().style();
+      result += style.font_weight == FontWeight::bold ? 'b' : '-';
+      result += style.font_underline.value_or(false) ? 'u' : '-';
+    }
+    return result;
+  };
+  for (const auto &[body, expected] :
+       std::vector<std::pair<std::string, std::string>>{
+           {R"(<text:p>a</text:p><text:p text:style-name="D">b)"
+            R"(<text:span text:style-name="N">c</text:span></text:p>)",
+            "--bub-"},
+           {R"(<text:p text:style-name="D">a<text:span text:style-name="N">b)"
+            R"(</text:span></text:p><text:p>c</text:p>)",
+            "bub---"},
+           {R"(<text:p text:style-name="D">a</text:p>)"
+            R"(<text:p text:style-name="D"><text:span text:style-name="N">b)"
+            R"(</text:span>c</text:p>)",
+            "bub-bu"}}) {
+    SCOPED_TRACE(body);
+    const Document document = flat_text(styles, body);
+    ASSERT_EQ(looks(document), expected);
+    const Paragraph first = nth_paragraph(document, 0).as_paragraph();
+    const ElementIdentifier next = nth_paragraph(document, 1).identifier();
+    Element last;
+    for (const Element child : first.children()) {
+      last = child;
+    }
+    document.merge_paragraph_with_next(first);
+    EXPECT_EQ(looks(document), expected);
+    EXPECT_EQ(looks(reopened(document)), expected);
+
+    static_cast<void>(document.unmerge_paragraph(first, last, next));
+    EXPECT_EQ(outline(document.root_element()).find(" | "),
+              outline(flat_text(styles, body).root_element()).find(" | "));
+    EXPECT_EQ(looks(document), expected);
+    document.merge_paragraph_with_next(first);
+    EXPECT_EQ(looks(document), expected);
+  }
+}
+
 TEST(DocumentEdit, docx_text_in_an_inline_wrapper_shows_and_edits) {
   const auto run = [](const std::string &of) {
     return "<w:r><w:t>" + of + "</w:t></w:r>";

@@ -166,6 +166,17 @@ public:
                                       const std::string &base_name, bool left,
                                       bool first_line);
 
+  /// The text style of the paragraph style @p name without what it states
+  /// itself where it is automatic.
+  [[nodiscard]] TextStyle shared_text_style(const std::string &name) const;
+  /// The text formatting the automatic style @p name states itself, by
+  /// attribute.
+  [[nodiscard]] std::vector<std::pair<const char *, std::string>>
+  own_text_formatting(const std::string &name) const;
+  /// The automatic paragraph style @p base_name without its text formatting.
+  std::string create_textless_style(pugi::xml_node automatic_styles,
+                                    const std::string &base_name);
+
   /// A graphic style under @p automatic_styles for a text box: no stroke, no
   /// fill, growing with its text. Made once per @p automatic_styles.
   std::string create_text_box_style(pugi::xml_node automatic_styles);

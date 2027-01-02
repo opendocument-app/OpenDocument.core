@@ -217,7 +217,103 @@ function pushLinesDown(run: HTMLElement) {
   };
 }
 
+/// What a paragraph's style gives its text, by its place in the template
+/// `odr-text-styles`.
+const SHARED = "data-odr-text-style";
+/// The css properties a run was given itself: they stay its own, also where
+/// they say the same as its paragraph's style.
+const STATED = "data-odr-stated";
+
+const cssNames: Record<TextKey, string> = {
+  font: "font-family",
+  position: "vertical-align",
+  bold: "font-weight",
+  italic: "font-style",
+  underline: "text-decoration-line",
+  strikethrough: "text-decoration-line",
+  highlight: "background-color",
+  color: "color",
+  size: "font-size",
+};
+
+function statedOn(run: Element) {
+  return (run.getAttribute(STATED) ?? "").split(" ").filter((name) => name);
+}
+
 export class Styles extends Part<DocumentEditor> {
+  /// Gives the text in @p nodes, which moved from @p from to @p to, the look of
+  /// the style of @p to where it had that of @p from. Answers what undoes it.
+  takeSharedStyle(nodes: Node[], from: Element, to: Element) {
+    const listed = this.context.find<HTMLTemplateElement>(
+      "template.odr-text-styles",
+    );
+    const styles = [from, to].map((each) => {
+      const index = each.getAttribute(SHARED);
+      return index === null || listed === null
+        ? ""
+        : (listed.content.children[Number(index)]?.getAttribute("style") ?? "");
+    });
+    const before: [HTMLElement, string | null][] = [];
+    const undo = () => {
+      before.forEach((each) => {
+        restoreStyle(each[0], each[1]);
+      });
+    };
+    if (styles[0] === styles[1]) {
+      return undo;
+    }
+    const probes = styles.map((style) => {
+      const probe = document.createElement("x-s");
+      probe.setAttribute("style", style);
+      to.appendChild(probe);
+      return probe;
+    });
+    const names = new Set(
+      probes.reduce<string[]>(
+        (all, probe) => all.concat(Array.from(probe.style)),
+        [],
+      ),
+    );
+    const shown = (element: Element, name: string) =>
+      getComputedStyle(element).getPropertyValue(name);
+    const runs = nodes.reduce<HTMLElement[]>((all, node) => {
+      if (node.nodeType !== 1) {
+        return all;
+      }
+      const element = node as HTMLElement;
+      return all.concat(
+        element.matches("x-s") ? element : [],
+        Array.from(element.querySelectorAll<HTMLElement>("x-s")),
+      );
+    }, []);
+    // read before any is written: a run may take a value from the span around it
+    const swaps = runs.map((run) =>
+      Array.from(names).filter(
+        (name) =>
+          !statedOn(run).includes(name) &&
+          shown(run, name) === shown(probes[0], name) &&
+          shown(run, name) !== shown(probes[1], name),
+      ),
+    );
+    runs.forEach((run, i) => {
+      if (swaps[i].length === 0) {
+        return;
+      }
+      before.push([run, run.getAttribute("style")]);
+      for (const name of swaps[i]) {
+        run.style.removeProperty(name);
+        const stated = probes[1].style.getPropertyValue(name);
+        if (stated !== "" || shown(run, name) !== shown(probes[1], name)) {
+          run.style.setProperty(name, stated || shown(probes[1], name));
+        }
+      }
+    });
+    probes.forEach((probe) => {
+      to.removeChild(probe);
+    });
+    return undo;
+  }
+
   /// The style @p run shows, as the wire spells it; computed, so what a
   /// wrapper or the paragraph gives it counts.
   styleOf(run: Element): ShownTextStyle {
@@ -298,6 +394,7 @@ export class Styles extends Part<DocumentEditor> {
   /// attribute back as it was.
   setRunStyle(run: HTMLElement, style: TextStyle): Step {
     const before = run.getAttribute("style");
+    const statedBefore = run.getAttribute(STATED);
     const shown = this.statedStyle(run);
     const from: Partial<ShownTextStyle> = {};
     for (const key of Object.keys(style)) {
@@ -318,9 +415,18 @@ export class Styles extends Part<DocumentEditor> {
           pullLinesUp = pushLinesDown(run);
         }
         this.paint(run, style);
+        const names = statedOn(run).concat(
+          Object.keys(style).map((key) => cssNames[key as TextKey]),
+        );
+        run.setAttribute(STATED, Array.from(new Set(names)).join(" "));
       },
       revert() {
         restoreStyle(run, before);
+        if (statedBefore === null) {
+          run.removeAttribute(STATED);
+        } else {
+          run.setAttribute(STATED, statedBefore);
+        }
         pullLinesUp();
       },
     };

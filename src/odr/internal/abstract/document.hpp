@@ -537,6 +537,12 @@ public:
   paragraph_style(ElementIdentifier element_id) const = 0;
   [[nodiscard]] virtual TextStyle
   paragraph_text_style(ElementIdentifier element_id) const = 0;
+  /// What of `paragraph_text_style` another paragraph's text takes on when it
+  /// joins this one.
+  [[nodiscard]] virtual TextStyle
+  paragraph_shared_text_style(const ElementIdentifier element_id) const {
+    return paragraph_text_style(element_id);
+  }
   /// The first-line indent the paragraph states itself where
   /// `paragraph_style` leaves it out; none where it states none.
   [[nodiscard]] virtual std::optional<Measure> paragraph_unshown_first_line(

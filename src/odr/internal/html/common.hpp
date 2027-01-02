@@ -113,6 +113,12 @@ struct WritingState {
     return *m_page_backgrounds;
   }
 
+  /// The text styles `data-odr-text-style` counts, which the end of the body
+  /// lists. The copies of a state share them.
+  [[nodiscard]] std::vector<std::string> &text_styles() const {
+    return *m_text_styles;
+  }
+
   /// The document rendered, for what its public handles do not tell; null
   /// where there is none.
   [[nodiscard]] const abstract::Document *document() const {
@@ -162,6 +168,8 @@ private:
   std::shared_ptr<std::unordered_map<std::string, std::string>>
       m_page_backgrounds{
           std::make_shared<std::unordered_map<std::string, std::string>>()};
+  std::shared_ptr<std::vector<std::string>> m_text_styles{
+      std::make_shared<std::vector<std::string>>()};
 };
 
 /// Writes viewport metadata: explicit content, then mode override, then config.

@@ -194,6 +194,14 @@ it for the ops alone, so that taking a list change back restores it. On a slide
 `setParagraphList` writes the indents itself, so it conflicts with a change of
 them.
 
+**Joined text:** as in LibreOffice, text that joins another paragraph takes the
+look of that one's named style and keeps what its own paragraph states itself.
+An odt paragraph states that in its automatic style, so a merge of two that
+differ first moves it to a span around the text of each. The page tells the two
+parts apart by `data-odr-text-style`, an index into `template.odr-text-styles`,
+and swaps that part. Text of the file that states the same value as its named
+style loses it on the page until the file is opened again.
+
 ### 12. Core and page build one shape
 
 - one paragraph per item; an item of level n+1 sits in a list at the end of

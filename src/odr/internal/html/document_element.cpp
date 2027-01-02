@@ -299,6 +299,32 @@ void write_unshown_first_line(const Element &element,
   }
 }
 
+/// What the page swaps on text that joins another paragraph.
+void write_shared_text_style(const Element &element,
+                             const html::WritingState &state,
+                             const html::HtmlAttributeWriterCallback &clb) {
+  if (state.document() == nullptr ||
+      !html::writes_edit_markup(element, state)) {
+    return;
+  }
+  const abstract::ParagraphView *view =
+      state.document()->element_view()->paragraph_view(element.identifier());
+  if (view == nullptr) {
+    return;
+  }
+  if (const std::string style = html::translate_text_style(
+          view->paragraph_shared_text_style(element.identifier()));
+      !style.empty()) {
+    std::vector<std::string> &styles = state.text_styles();
+    const auto it = std::ranges::find(styles, style);
+    const auto index = std::distance(std::begin(styles), it);
+    if (it == std::end(styles)) {
+      styles.push_back(style);
+    }
+    clb("data-odr-text-style", std::to_string(index));
+  }
+}
+
 /// The builds a slide show plays on @p element.
 void write_animations(const Element &element, const html::WritingState &state,
                       const html::HtmlAttributeWriterCallback &clb) {
@@ -769,6 +795,7 @@ void html::translate_paragraph(const Element &element,
           .set_attributes([&](const HtmlAttributeWriterCallback &clb) {
             write_edit_address(element, state, clb);
             write_unshown_first_line(element, state, clb);
+            write_shared_text_style(element, state, clb);
             write_animations(element, state, clb);
             // as in LibreOffice and Word, it takes no line
             if (const Shown shown = shown_of(paragraph.children());

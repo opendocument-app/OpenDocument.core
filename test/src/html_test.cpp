@@ -3863,6 +3863,50 @@ TEST(html, a_text_chunk_that_loads_states_its_length) {
             std::string::npos);
 }
 
+TEST(html, an_editable_page_lists_the_looks_joined_text_swaps) {
+  const std::string fodt =
+      R"(<?xml version="1.0" encoding="UTF-8"?>)"
+      R"(<office:document)"
+      R"( xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0")"
+      R"( xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0")"
+      R"( xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0")"
+      R"( xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0")"
+      R"( office:version="1.3")"
+      R"( office:mimetype="application/vnd.oasis.opendocument.text">)"
+      R"(<office:styles><style:style style:name="H" style:family="paragraph">)"
+      R"(<style:text-properties fo:font-weight="bold"/></style:style>)"
+      R"(</office:styles><office:automatic-styles>)"
+      R"(<style:style style:name="D" style:family="paragraph")"
+      R"( style:parent-style-name="H"><style:text-properties)"
+      R"( fo:font-style="italic"/></style:style></office:automatic-styles>)"
+      R"(<office:body><office:text><text:p>a</text:p>)"
+      R"(<text:p text:style-name="H">b</text:p>)"
+      R"(<text:p text:style-name="D">c</text:p>)"
+      R"(</office:text></office:body></office:document>)";
+  for (const bool editable : {true, false}) {
+    HtmlConfig config;
+    config.editable = editable;
+    std::ostringstream out;
+    html::translate(open(File::from_memory(fodt),
+                         DecodeOptions::as(FileType::opendocument_text)),
+                    config)
+        .list_views()
+        .at(0)
+        .write_html(out);
+    const std::string page = std::move(out).str();
+    std::size_t stated = 0;
+    for (std::size_t at = page.find(R"(data-odr-text-style="0")");
+         at != std::string::npos;
+         at = page.find(R"(data-odr-text-style="0")", at + 1)) {
+      ++stated;
+    }
+    EXPECT_EQ(stated, editable ? 2 : 0);
+    EXPECT_EQ(page.find(R"(<x-s style="font-weight:bold;"></x-s>)") !=
+                  std::string::npos,
+              editable);
+  }
+}
+
 TEST(html, a_picture_stands_in_the_middle_of_the_screen) {
   const std::string svg =
       R"(<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>)";
