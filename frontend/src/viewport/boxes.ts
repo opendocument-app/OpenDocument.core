@@ -5,11 +5,12 @@ import { Part } from "../lifecycle.ts";
 import type { Viewport } from "./viewport.ts";
 
 export class Boxes extends Part<Viewport> {
-  // Whether `getBoundingClientRect` carries the zoom applied to the body;
-  // webkit does not. Only decidable while a zoom is applied.
+  // Whether `getBoundingClientRect` carries the zoom applied to the body. WebKit
+  // before 27 takes it out, and the scroll position off only then. Only
+  // decidable while a zoom is applied.
   private rectsZoomed: boolean | null = null;
 
-  // Rect coordinates times this are viewport coordinates.
+  // The zoom that rects leave out.
   private rectFactor(): number {
     const zoom = parseFloat(getComputedStyle(this.owner.body).zoom);
     if (!isFinite(zoom) || zoom <= 0 || zoom === 1) {
@@ -36,8 +37,8 @@ export class Boxes extends Part<Viewport> {
   boxOf(element: Element | Range): ViewportRect {
     const box = element.getBoundingClientRect();
     const factor = this.rectFactor();
-    const left = box.left * factor;
-    const top = box.top * factor;
+    const left = box.left * factor + window.scrollX * (factor - 1);
+    const top = box.top * factor + window.scrollY * (factor - 1);
     const width = box.width * factor;
     const height = box.height * factor;
     return {

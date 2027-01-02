@@ -71,6 +71,9 @@
     if (more && more.dataTransfer) {
       carrying(event, more.dataTransfer);
     }
+    if (more && more.targetRanges) {
+      stating(event, more.targetRanges);
+    }
     (document.querySelector(".odr-text-body") || document.body).dispatchEvent(
       event,
     );

@@ -39,7 +39,7 @@
         var page = Array.from(win.document.querySelectorAll(".odr-page")).find(function (element) {
           return element.getBoundingClientRect().height > 0;
         });
-        var box = page.getBoundingClientRect();
+        var box = win.odr.getViewportRect(page);
         return [
           Math.round(box.top + win.scrollY),
           Math.round(win.innerHeight - box.bottom - win.scrollY),

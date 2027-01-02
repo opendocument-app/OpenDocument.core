@@ -288,9 +288,8 @@
           reach("se", "touch") && !reach("se", "mouse"));
         document.body.style.setProperty("--odr-zoom", "0.5");
         pages.style.zoom = "0.5";
-        check("a handle keeps its size under a zoom",
-          Math.abs(handle("se").getBoundingClientRect().width - 9) < 0.6,
-          handle("se").getBoundingClientRect().width);
+        var wide = handle("se").getBoundingClientRect().width * (unzoomedRects() ? 0.5 : 1);
+        check("a handle keeps its size under a zoom", Math.abs(wide - 9) < 0.6, wide);
         document.body.style.removeProperty("--odr-zoom");
         pages.style.zoom = "";
 

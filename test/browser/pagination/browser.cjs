@@ -26,6 +26,7 @@ async function check(task, { width = 1100, chromiumOnly = false } = {}) {
 }
 
 exports.engine = engine;
+exports.isChromium = isChromium;
 
 exports.run = (task, options) =>
   check(task, options).catch((error) => {

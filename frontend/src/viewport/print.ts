@@ -173,6 +173,12 @@ export class Print extends Part<Viewport> {
           );
           if (document.fonts?.ready) {
             waits.push(document.fonts.ready);
+            // WebKit before 27 can be `ready` while one loads
+            document.fonts.forEach((font) => {
+              if (font.status === "loading") {
+                waits.push(font.loaded.catch(() => {}));
+              }
+            });
           }
           return Promise.all(waits).then(
             () =>

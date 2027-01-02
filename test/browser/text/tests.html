@@ -1632,20 +1632,20 @@
         // a selection the stated range overrides: read instead, it would take
         // the space before "of"
         select(run(72).firstChild, 1);
+        var ranges = [
+          new StaticRange({
+            startContainer: paragraph(70),
+            startOffset: afterFieldIndex() - 1,
+            endContainer: paragraph(70),
+            endOffset: afterFieldIndex(),
+          }),
+        ];
         var stated = new InputEvent("beforeinput", {
           inputType: "deleteContentBackward",
           bubbles: true,
           cancelable: true,
-          targetRanges: [
-            new StaticRange({
-              startContainer: paragraph(70),
-              startOffset: afterFieldIndex() - 1,
-              endContainer: paragraph(70),
-              endOffset: afterFieldIndex(),
-            }),
-          ],
         });
-        document.body.dispatchEvent(stated);
+        document.body.dispatchEvent(stating(stated, ranges));
         check(
           "a stated range over a field is refused",
           stated.defaultPrevented &&

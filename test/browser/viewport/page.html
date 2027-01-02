@@ -91,8 +91,8 @@
           host.appendChild(page);
         }
 
-        // Webkit reports rects in layout coordinates while an applied `zoom`
-        // scales the viewport; dividing it back out reproduces that.
+        // WebKit before 27 takes an applied `zoom` out of a rect, and only then
+        // the scroll position off.
         if (q.get("webkit") === "1") {
           var native = Element.prototype.getBoundingClientRect;
           Element.prototype.getBoundingClientRect = function () {
@@ -101,16 +101,9 @@
             if (!isFinite(z) || z <= 0 || z === 1) {
               return box;
             }
-            return {
-              x: box.x / z,
-              y: box.y / z,
-              left: box.left / z,
-              top: box.top / z,
-              right: box.right / z,
-              bottom: box.bottom / z,
-              width: box.width / z,
-              height: box.height / z,
-            };
+            var left = (box.left + scrollX) / z - scrollX;
+            var top = (box.top + scrollY) / z - scrollY;
+            return new DOMRect(left, top, box.width / z, box.height / z);
           };
         }
 

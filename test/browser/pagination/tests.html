@@ -377,7 +377,8 @@
           var short =
             p.getBoundingClientRect().right -
             Math.max.apply(null, lines.slice(-1).map(function (r) { return r.right; }));
-          return i === parts.length - 1 || Math.abs(short) < 2;
+          // WebKit counts the space that hangs past the margin
+          return i === parts.length - 1 || (short < 2 && short > -8);
         }),
         "a justified line ends at the margin where the paragraph goes on",
       );

@@ -35,7 +35,7 @@
     <script>
       var once = (condition, then) => until(condition).then(then);
       function topOf(id) {
-        return document.getElementById(id).getBoundingClientRect().top;
+        return odr.getViewportRect(document.getElementById(id)).top;
       }
       function frames(count, then) {
         requestAnimationFrame(function () {

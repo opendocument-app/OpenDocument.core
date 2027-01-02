@@ -102,11 +102,13 @@
         return Math.abs(a - b) <= tolerance;
       }
 
-      // Webkit does not carry an applied `body{zoom}` in a rect, so what a host
-      // reads off one is not what `elementFromPoint` takes.
+      // Where a rect has no applied `body{zoom}`, what a host reads off one is not
+      // what `elementFromPoint` takes. `webkit=1` makes a browser do so.
+      var unzoomed = unzoomedRects();
+
       async function rectTest(label, webkit) {
         var win = await load(
-          "content=page&zoom=0.472155&webkit=" + (webkit ? 1 : 0),
+          "content=page&zoom=0.472155&webkit=" + (webkit && !unzoomed ? 1 : 0),
         );
         var doc = win.document;
         scrollTo(win, 2000);
@@ -161,7 +163,7 @@
       // A pinch hands `setZoom` its midpoint, which must stay put. The top of
       // the viewport is where the settling loop converges either way.
       async function pinchTest(label, webkit, focusY) {
-        var win = await load("content=page&zoom=0.5&webkit=" + (webkit ? 1 : 0));
+        var win = await load("content=page&zoom=0.5&webkit=" + (webkit && !unzoomed ? 1 : 0));
         scrollTo(win, 2500);
         await wait(80);
 
@@ -233,12 +235,16 @@
 
       (async function () {
         note("rect space against viewport space");
-        await rectTest("chromium", false);
-        await rectTest("webkit-simulated", true);
+        if (!unzoomed) {
+          await rectTest("zoomed rects", false);
+        }
+        await rectTest("unzoomed rects", true);
 
         note("the pinch focus holds");
-        await pinchTest("chromium", false, 400);
-        await pinchTest("webkit-simulated", true, 400);
+        if (!unzoomed) {
+          await pinchTest("zoomed rects", false, 400);
+        }
+        await pinchTest("unzoomed rects", true, 400);
 
         note("a stated fit holds the reading position");
         await resizeHoldTest("resize");
