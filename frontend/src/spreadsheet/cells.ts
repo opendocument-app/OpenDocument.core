@@ -134,9 +134,29 @@ export class SheetCells {
     return labels?.[place] ?? place;
   }
 
-  // The row @p by further down than @p row as the sheet shows them.
-  rowBeside(row: number, by: number) {
-    return this.rowAt(this.placeOf(row) + by);
+  // The side of the cell at @p at that a step of @p columns and @p rows leaves
+  // it from, which a merged cell has further on.
+  farSide(at: CellPosition, columns: number, rows: number): CellPosition {
+    const cell = this.cellAt(at.column, at.row);
+    return {
+      column: at.column + (columns > 0 ? (cell?.colSpan ?? 1) - 1 : 0),
+      row: at.row + (rows > 0 ? (cell?.rowSpan ?? 1) - 1 : 0),
+    };
+  }
+
+  // Where a step from @p at leads, as the sheet shows the rows. A merged cell
+  // is left at its far side, unless the step @p widens a selection.
+  beside(
+    at: CellPosition,
+    columns: number,
+    rows: number,
+    widens = false,
+  ): CellPosition {
+    const from = widens ? at : this.farSide(at, columns, rows);
+    return {
+      column: from.column + columns,
+      row: rows === 0 ? from.row : this.rowAt(this.placeOf(from.row) + rows),
+    };
   }
 
   // Where a `td` sits, the way an op names it. Null for anything else - a

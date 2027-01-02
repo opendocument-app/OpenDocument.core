@@ -63,6 +63,33 @@
           odr.sheet.cellAt(-1, 0) === null
       );
 
+      // from a cell, the key, and where that leads
+      [
+        [1, 0, "ArrowRight", 3, 0],
+        [1, 0, "Tab", 3, 0],
+        [3, 0, "ArrowLeft", 1, 0],
+        [1, 0, "ArrowLeft", 0, 0],
+        [0, 1, "ArrowDown", 0, 3],
+        [0, 3, "ArrowUp", 0, 1],
+        [1, 0, "ArrowDown", 1, 1],
+      ].forEach(function (c) {
+        odrFrontend.home.parts.sheets.current().pin({ column: c[0], row: c[1] });
+        press(c[2]);
+        var pinned = odr.sheet.pinned();
+        check(c[2] + " from " + c[0] + "," + c[1] + " leaves the merged cell", pinned.column === c[3] && pinned.row === c[4], pinned);
+      });
+      var gap = odr.sheet.cellAt(3, 0);
+      gap.textContent = "";
+      odrFrontend.home.parts.sheets.current().pin({ column: 1, row: 0 });
+      press("ArrowRight", { ctrlKey: true });
+      check("a jump leaves it over a gap", odr.sheet.pinned().column > 2, odr.sheet.pinned());
+      gap.textContent = "d0";
+      odr.editing.enable();
+      odrFrontend.home.parts.editing.editAt(0, 1);
+      press("Enter");
+      check("and so does Enter in the open editor", odr.sheet.pinned().row === 3, odr.sheet.pinned());
+      odr.editing.disable();
+
       var anchors = [];
       [].forEach.call(document.querySelectorAll(".odr-sheet tbody td"), function (td) {
         var at = odr.sheet.positionOf(td);

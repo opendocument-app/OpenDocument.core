@@ -534,7 +534,7 @@ export interface Sheet extends OdrSheet {
   rectOf(columns: [number, number], rows: [number, number]): ScreenRect | null;
   selectedCells(): SelectedCell[];
   selectedRows(): number[];
-  rowBeside(row: number, by: number): number;
+  beside(at: CellPosition, columns: number, rows: number): CellPosition;
   insertRows(row: number, count: number, after?: boolean): TakenRows | null;
   deleteRuns(runs: RowRun[]): TakenRows[] | null;
   restoreRuns(runs: TakenRows[], after?: boolean): void;

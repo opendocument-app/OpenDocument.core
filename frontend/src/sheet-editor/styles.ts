@@ -160,7 +160,6 @@ export function paintCell(
   );
   const runs = cell.querySelectorAll<HTMLElement>("x-s");
   const holders = holdersOf(cell);
-  const shown = styleOf(cell);
   texts.forEach((node) => {
     if (style.bold !== undefined) {
       node.style.fontWeight = style.bold ? "bold" : "normal";
@@ -176,6 +175,8 @@ export function paintCell(
     }
   });
   if (style.underline !== undefined || style.strikethrough !== undefined) {
+    // read only here: between writes it lays the page out for every cell
+    const shown = styleOf(cell);
     const lines: string[] = [];
     if (style.underline ?? shown.underline) {
       lines.push("underline");
