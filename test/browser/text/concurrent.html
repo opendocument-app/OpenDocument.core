@@ -371,6 +371,27 @@
           check("takes back what was removed from it", own.texts().indexOf(text + "|q|") === 0, [text, own.texts()]);
           receive([{ op: "removeElement", id: "9:3" }, { op: "mergeParagraph", paragraph: 10, next: "9:2" }]);
           link.remove();
+
+          note("a restore where the page split");
+          receive([{ op: "removeElement", id: 11 }]);
+          own.getSelection().collapse(paragraph, 0);
+          own.odr.editing.paste({ text: "p\nq" });
+          return wait().then(function () {
+            receive([{ op: "restoreElement", id: 11 }]);
+            check(
+              "goes in as the session has it",
+              own.odr.editing.isConnected() && own.texts().indexOf(text + "p|q|") === 0,
+              [text, own.texts()]
+            );
+            var selection = own.getSelection();
+            check(
+              "and the caret stays by what the page wrote",
+              selection.anchorNode.isConnected &&
+                selection.anchorNode.textContent === "q" &&
+                selection.anchorOffset === 1,
+              [selection.anchorNode.nodeName, selection.anchorNode.textContent, selection.anchorOffset]
+            );
+          });
           function receive(ops) {
             accepted.push(ops);
             own.odr.editing.receive({ type: "transaction", revision: accepted.length, ops: ops });

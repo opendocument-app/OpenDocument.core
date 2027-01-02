@@ -291,6 +291,18 @@ export class Remote extends Part<DocumentEditor> {
     return result;
   }
 
+  /// A restore does not say where it puts the element, which depends on what
+  /// was split, joined or put in there before.
+  readonly needsOrder = (remote: Op[]) => {
+    const own = this.owner.sending.sent.unanswered();
+    const crosses = (ops: Op[], others: Op[]) =>
+      ops.some((op) => op.op === "restoreElement") &&
+      others.some((op) =>
+        /^(insert(?!Text)|split|merge|remove|restore)/.test(op.op),
+      );
+    return crosses(remote, own) || crosses(own, remote);
+  };
+
   /// Applies another participant's transaction to the page, whole or not at
   /// all. The page's own undo history ends there.
   readonly applyRemote = (ops: Op[]): boolean => {

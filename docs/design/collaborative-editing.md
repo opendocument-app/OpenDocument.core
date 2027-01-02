@@ -81,7 +81,8 @@ both ways      {type: "presence", ...}                         // see Presence
 - A pushed transaction that arrives while the page has its own unanswered
   ones is ordered before them: the page transforms both ways and shows the
   result. What a formula reads after two edits of rows or columns depends on
-  which came first, and some edits cannot run after the page's own. There the
+  which came first, as does where a `restoreElement` puts the element next to a
+  split or a merge, and some edits cannot run after the page's own. There the
   page takes its own back, applies the pushed transaction and then its own
   again; one that no longer applies is gone, as the session refuses it too.
 - A refusal takes the page back to where it was ahead of the transaction, by
@@ -302,9 +303,6 @@ reason over our own code; none has one yet.
   acknowledged edit survives a restart and exports without clients.
 - Collaborative undo: a local inverse transformed past what others did since,
   instead of clearing history on a pushed transaction.
-- A `restoreElement` does not say where it puts the element, so the transform
-  sees no conflict with a split or a merge right there, and the two pages can
-  order that place differently.
 - Undo of a list change does not say what an item counted on from, so one that
   continued the list before it starts at 1 on the other pages.
 - Inverses for `deleteRows` and `deleteColumns`, for their undo in a session.
