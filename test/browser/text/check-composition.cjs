@@ -457,6 +457,36 @@ run(
     );
     console.log("PASS a mark on text composed across a save");
 
+    await page.goto("http://127.0.0.1:8734/composition.html");
+    await page.evaluate(() => {
+      flow.innerHTML =
+        '<x-p style="display:block" data-odr-id="20"><x-s data-odr-id="21">abcd</x-s><wbr></x-p>';
+      odr.editing.committed();
+      odr.editing.enable();
+      document.body.focus();
+      window.getSelection().collapse(byId(21).firstChild, 2);
+    });
+    await cdp.send("Input.imeSetComposition", {
+      text: "ni",
+      selectionStart: 2,
+      selectionEnd: 2,
+    });
+    await cdp.send("Input.insertText", { text: "你" });
+    for (const [call, offset] of [
+      ["undo", 2],
+      ["redo", 3],
+    ]) {
+      assert.equal(
+        await page.evaluate((call) => {
+          odr.editing[call]();
+          return window.getSelection().anchorOffset;
+        }, call),
+        offset,
+        call,
+      );
+    }
+    console.log("PASS the caret after undo and redo of composed text");
+
     await checkEditWhileComposing(page, cdp, "a split", () => {
       byId(21).dispatchEvent(
         new InputEvent("beforeinput", {

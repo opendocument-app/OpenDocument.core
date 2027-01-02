@@ -38,9 +38,10 @@ export class SheetSorting {
   private readonly markup: SheetMarkup;
   private readonly cells: SheetCells;
   private readonly selection: CellSelection;
-  // The header's place, the corner being 0.
-  private sortedColumn = -1;
-  private sortedDirection = 0;
+  // The control of the column sorted by. It stays so while an edit has the
+  // column out of the page.
+  private sorted: Element | null = null;
+  private direction = 0;
 
   constructor(
     markup: SheetMarkup,
@@ -80,18 +81,6 @@ export class SheetSorting {
     );
   }
 
-  /// Moves the column sorted by, after @p count columns from @p column on went
-  /// in or out.
-  columnsChanged(column: number, count: number, inserted: boolean) {
-    const sorted = this.sortedColumn - 1;
-    if (sorted >= column + (inserted ? 0 : count)) {
-      this.sortedColumn += inserted ? count : -count;
-    } else if (sorted >= column && !inserted) {
-      this.sortedColumn = -1;
-      this.sortedDirection = 0;
-    }
-  }
-
   private clicked(event: MouseEvent) {
     const control = (event.target as Element).closest(".odr-sheet-sort");
     if (control === null) {
@@ -102,24 +91,18 @@ export class SheetSorting {
 
     const index = (control.parentElement as HTMLTableCellElement).cellIndex;
     const direction =
-      index !== this.sortedColumn ? 1 : this.sortedDirection === 1 ? -1 : 0;
+      control !== this.sorted ? 1 : this.direction === 1 ? -1 : 0;
 
     this.sortBy(index, direction);
 
-    control.classList.remove("odr-sheet-sort-asc", "odr-sheet-sort-desc");
-    if (direction === 1) {
-      control.classList.add("odr-sheet-sort-asc");
-    } else if (direction === -1) {
-      control.classList.add("odr-sheet-sort-desc");
+    this.sorted?.classList.remove("odr-sheet-sort-asc", "odr-sheet-sort-desc");
+    if (direction !== 0) {
+      control.classList.add(
+        direction === 1 ? "odr-sheet-sort-asc" : "odr-sheet-sort-desc",
+      );
     }
-    if (this.sortedColumn !== index && this.sortedColumn >= 0) {
-      this.markup.headerRow.children[this.sortedColumn]
-        .querySelector(".odr-sheet-sort")!
-        .classList.remove("odr-sheet-sort-asc", "odr-sheet-sort-desc");
-    }
-
-    this.sortedColumn = direction === 0 ? -1 : index;
-    this.sortedDirection = direction;
+    this.sorted = direction === 0 ? null : control;
+    this.direction = direction;
   }
 
   // Puts @p rows back into the chunks in their order, each chunk holding as

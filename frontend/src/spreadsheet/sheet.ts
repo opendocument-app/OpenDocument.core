@@ -60,7 +60,6 @@ export class SheetView {
       raised,
       grid,
       selection,
-      sorting,
     );
     const maker = new CellMaker(
       cells,
