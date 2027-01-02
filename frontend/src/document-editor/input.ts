@@ -1,5 +1,6 @@
 // What the reader types, deletes and pastes, turned into steps.
 
+import { browserWrites } from "../dom.ts";
 import type { EditRefusedReason, ListType } from "../../page-api";
 import {
   besideRuns,
@@ -86,7 +87,7 @@ export class Input extends Part<DocumentEditor> {
       );
       return;
     }
-    if (!event.cancelable || event.inputType.includes("Composition")) {
+    if (browserWrites(event)) {
       this.beforeInput(event);
       return;
     }
@@ -139,9 +140,8 @@ export class Input extends Part<DocumentEditor> {
       return;
     }
 
-    // the browser writes these itself, and the `input` after it is recorded;
-    // WebKit may let a composition be cancelled, but it is not an edit we own
-    if (!event.cancelable || type.includes("Composition")) {
+    // the `input` after it is recorded
+    if (browserWrites(event)) {
       this.owner.composition.beforeComposed(event, at);
       return;
     }

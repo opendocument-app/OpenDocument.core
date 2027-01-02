@@ -1,5 +1,6 @@
 // Questions to the DOM and its events that every script asks.
 
+import type { Odr, ViewportRect } from "../page-api";
 import type { Boundary } from "./odr.ts";
 
 /// @p node, or the element around a text; null for neither.
@@ -32,12 +33,78 @@ export function isComposingKey(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
+function matchesMedia(query: string) {
+  return (
+    typeof window.matchMedia === "function" && window.matchMedia(query).matches
+  );
+}
+
 /// Whether the page is used by touch first. An android WebView can deny it.
 export function coarsePointer() {
+  return matchesMedia("(pointer: coarse)");
+}
+
+/// Whether the reader asked for less motion.
+export function reducedMotion() {
+  return matchesMedia("(prefers-reduced-motion: reduce)");
+}
+
+/// Whether the browser paints ranges by name, without elements for them.
+export function paintsHighlights() {
   return (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(pointer: coarse)").matches
+    typeof CSS !== "undefined" &&
+    CSS.highlights !== undefined &&
+    typeof Highlight === "function"
   );
+}
+
+/// The box of @p target in viewport coordinates. Whether its own rect has the
+/// zoom of the body depends on the browser, which `viewport.js` evens out.
+export function viewportRect(
+  api: Partial<Pick<Odr, "getViewportRect">>,
+  target: Element | Range,
+): ViewportRect {
+  return api.getViewportRect?.(target) ?? target.getBoundingClientRect();
+}
+
+/// The range @p event states it changes, undefined where it states none or
+/// the browser cannot tell.
+export function statedRange(
+  event: Partial<Pick<InputEvent, "getTargetRanges">>,
+) {
+  const ranges = event.getTargetRanges?.() ?? [];
+  return ranges.length === 1 ? ranges[0] : undefined;
+}
+
+/// Whether the browser writes what the `beforeinput` @p event announces.
+/// WebKit may let a composition be cancelled, but it is not an edit we own.
+export function browserWrites(event: InputEvent) {
+  return !event.cancelable || event.inputType.includes("Composition");
+}
+
+/// The lines that @p style draws, by name. Older browsers state them in the
+/// shorthand alone.
+export function decorationLines(style: CSSStyleDeclaration) {
+  return style.textDecorationLine || style.textDecoration || "";
+}
+
+/// Whether the computed @p style shows bold, which some browsers give as a
+/// word and others as a number.
+export function isBold(style: CSSStyleDeclaration) {
+  return style.fontWeight === "bold" || Number(style.fontWeight) >= 600;
+}
+
+/// Whether the computed @p style shows italic. An oblique may have an angle.
+export function isItalic(style: CSSStyleDeclaration) {
+  return /^(italic|oblique)/.test(style.fontStyle);
+}
+
+/// Takes the `style` attribute of @p element off where nothing is left in it.
+/// It is read first: Chrome else writes an empty one later.
+export function dropEmptyStyle(element: Element) {
+  if (element.getAttribute("style") === "") {
+    element.removeAttribute("style");
+  }
 }
 
 /// The point of the text under a point of the window, null for none.

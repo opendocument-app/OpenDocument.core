@@ -1,5 +1,6 @@
 // The style of a run and of a paragraph: what it shows, and stating it.
 
+import { decorationLines, isBold, isItalic } from "../dom.ts";
 import { automaticOn, hexOf } from "../colors.ts";
 import { firstFamily } from "../fonts/font-family.ts";
 import type { Alignment, FormatStyle, SelectionStyle } from "../../page-api";
@@ -97,7 +98,7 @@ function firstLineOf(paragraph: HTMLElement) {
 }
 
 /// Puts @p element's `style` attribute back to @p before.
-function restoreStyle(element: Element, before: string | null) {
+export function restoreStyle(element: Element, before: string | null) {
   // Chrome serialises a declaration set through `style` into an empty
   // attribute after a bare `removeAttribute`, so it is stated first
   element.setAttribute("style", before ?? "");
@@ -165,7 +166,7 @@ export function setParagraphStyle(
 function linesOf(element: HTMLElement) {
   const css =
     element.tagName === "A" ? element.style : window.getComputedStyle(element);
-  const lines = css.textDecorationLine || css.textDecoration || "";
+  const lines = decorationLines(css);
   return ["underline", "line-through"].filter((line) => lines.includes(line));
 }
 
@@ -221,8 +222,7 @@ export class Styles extends Part<DocumentEditor> {
   /// wrapper or the paragraph gives it counts.
   styleOf(run: Element): ShownTextStyle {
     const computed = window.getComputedStyle(run);
-    const weight = computed.fontWeight;
-    const lines = computed.textDecorationLine || computed.textDecoration || "";
+    const lines = decorationLines(computed);
     // the size the document states, not the one `odr.setTextScale` shows
     const px =
       parseFloat(computed.fontSize) /
@@ -230,9 +230,8 @@ export class Styles extends Part<DocumentEditor> {
     return {
       font: firstFamily(computed.fontFamily),
       position: positionOf(run),
-      bold: weight === "bold" || weight === "bolder" || Number(weight) >= 600,
-      italic:
-        computed.fontStyle === "italic" || computed.fontStyle === "oblique",
+      bold: isBold(computed),
+      italic: isItalic(computed),
       underline: lines.includes("underline"),
       strikethrough: lines.includes("line-through"),
       highlight: hexOf(computed.backgroundColor),

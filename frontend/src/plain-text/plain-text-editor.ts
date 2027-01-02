@@ -1,6 +1,7 @@
 // The editing of a plain text: what is typed and composed, undo, and the edits
 // of the other participants.
 
+import { browserWrites, statedRange } from "../dom.ts";
 import type { Op, SentLog, ShownSelection } from "../odr.ts";
 import type { EditSelection, FileTextSelection } from "../../page-api";
 import { Installed } from "../lifecycle.ts";
@@ -130,9 +131,7 @@ export class PlainTextEditor extends Installed {
     this.context.listen(this.textBody, "beforeinput", (event) => {
       if (
         this.api.editing.isEnabled() &&
-        (!event.cancelable ||
-          event.isComposing ||
-          event.inputType.includes("Composition"))
+        (event.isComposing || browserWrites(event))
       ) {
         this.watch();
         return;
@@ -211,7 +210,7 @@ export class PlainTextEditor extends Installed {
 
   /// Selects what @p event says it changes, if it says so.
   private selectTarget(event: InputEvent) {
-    const target = event.getTargetRanges()[0];
+    const target = statedRange(event);
     if (target === undefined) {
       return;
     }
@@ -226,7 +225,7 @@ export class PlainTextEditor extends Installed {
   /// code points, as a family or a flag. Only within a line: past its end
   /// browsers state different ranges.
   private selectCharacter(event: InputEvent) {
-    const target = event.getTargetRanges()[0];
+    const target = statedRange(event);
     if (
       target !== undefined &&
       target.startContainer === target.endContainer &&
@@ -242,7 +241,7 @@ export class PlainTextEditor extends Installed {
   /// the next line, so no more than that is taken.
   private selectToLineEnd(event: InputEvent) {
     const selection = window.getSelection()!;
-    const target = event.getTargetRanges()[0];
+    const target = statedRange(event);
     if (
       selection.rangeCount !== 1 ||
       !selection.isCollapsed ||

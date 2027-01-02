@@ -1,7 +1,7 @@
 // How a cell looks: reading its style, and painting one.
 
 import { automaticOn, hexOf } from "../colors.ts";
-import { setOrRemove } from "../dom.ts";
+import { decorationLines, isBold, isItalic, setOrRemove } from "../dom.ts";
 import type { FormatStyle } from "../../page-api";
 import { darkFill } from "./dark-fill.ts";
 
@@ -55,12 +55,11 @@ export function styleOf(cell: HTMLElement): CellStyle {
     node !== null;
     node = node.parentElement
   ) {
-    lines += ` ${getComputedStyle(node).textDecorationLine}`;
+    lines += ` ${decorationLines(getComputedStyle(node))}`;
     if (node === cell) {
       break;
     }
   }
-  const weight = computed.fontWeight;
   const px = parseFloat(computed.fontSize);
   // the dark sheet paints `--odr-dark-fill`, and `--odr-fill` keeps the
   // colour it stands for
@@ -68,8 +67,8 @@ export function styleOf(cell: HTMLElement): CellStyle {
   const stated = cellStyle.getPropertyValue("--odr-fill").trim();
   const align = getComputedStyle(holdersOf(cell)[0]).textAlign;
   return {
-    bold: weight === "bold" || Number(weight) >= 600,
-    italic: computed.fontStyle === "italic" || computed.fontStyle === "oblique",
+    bold: isBold(computed),
+    italic: isItalic(computed),
     underline: lines.includes("underline"),
     strikethrough: lines.includes("line-through"),
     color: hexOf(computed.color),

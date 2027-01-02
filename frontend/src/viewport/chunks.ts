@@ -5,6 +5,25 @@ import { Part } from "../lifecycle.ts";
 import { runChunkScript } from "./chunk-script.ts";
 import type { Viewport } from "./viewport.ts";
 
+/// Tells @p observed what comes within a screen of @p root, null where the
+/// browser cannot. The document is stated as the root, because a frame from
+/// another origin ignores the margin of the implicit one; a browser that takes
+/// no document there gets the implicit one.
+function observerNear(
+  root: Element | Document,
+  observed: IntersectionObserverCallback,
+) {
+  if (typeof IntersectionObserver !== "function") {
+    return null;
+  }
+  const rootMargin = "100% 0px";
+  try {
+    return new IntersectionObserver(observed, { root, rootMargin });
+  } catch {
+    return new IntersectionObserver(observed, { rootMargin });
+  }
+}
+
 export class Chunks extends Part<Viewport> {
   readonly all = this.context.root.getElementsByClassName(
     "odr-chunk",
@@ -88,21 +107,10 @@ export class Chunks extends Part<Viewport> {
   };
 
   start() {
-    if (typeof IntersectionObserver === "function") {
-      // The document as the root, because a frame from another origin ignores the
-      // margin of the implicit one; a browser that takes no document as a root
-      // takes the implicit one.
-      try {
-        this.near = new IntersectionObserver(this.observed, {
-          root: this.context.port.scroller ?? document,
-          rootMargin: "100% 0px",
-        });
-      } catch {
-        this.near = new IntersectionObserver(this.observed, {
-          rootMargin: "100% 0px",
-        });
-      }
-    }
+    this.near = observerNear(
+      this.context.port.scroller ?? document,
+      this.observed,
+    );
     this.context.own(() => {
       if (this.near !== null) {
         this.near.disconnect();

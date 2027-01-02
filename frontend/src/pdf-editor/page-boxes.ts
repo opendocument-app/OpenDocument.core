@@ -1,5 +1,6 @@
 // The pages on screen, and points on them.
 
+import { viewportRect } from "../dom.ts";
 import { turnTransform, unturned } from "./geometry.ts";
 import type { Point, Size } from "./types.ts";
 import { Part } from "../lifecycle.ts";
@@ -122,11 +123,11 @@ export class PageBoxes extends Part<Annotations> {
   /// of a rect while an event carries it; a chromium one reports both alike.
   /// Read once per event, not per sample: each call costs two layouts.
   layoutScale(page: HTMLElement | undefined): number {
-    if (!page || !this.api.getViewportRect) {
+    if (!page) {
       return 1;
     }
-    const drawn = this.api.getViewportRect(page);
+    const drawn = viewportRect(this.api, page);
     const raw = page.getBoundingClientRect();
-    return drawn?.width && raw.width ? raw.width / drawn.width : 1;
+    return drawn.width && raw.width ? raw.width / drawn.width : 1;
   }
 }
