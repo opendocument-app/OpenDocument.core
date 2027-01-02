@@ -3896,6 +3896,9 @@ TEST(html, a_span_draws_no_line_that_a_run_in_it_goes_without) {
       R"(<text:p><text:span text:style-name="U">a)"
       R"(<text:span text:style-name="N">b</text:span></text:span></text:p>)"
       R"(<text:p><text:span text:style-name="U">c</text:span></text:p>)"
+      R"(<text:p><text:span text:style-name="U"><text:ruby><text:ruby-base>)"
+      R"(<text:span text:style-name="N">d</text:span>)"
+      R"(</text:ruby-base></text:ruby></text:span></text:p>)"
       R"(</office:text></office:body></office:document>)";
   std::ostringstream out;
   html::translate(open(File::from_memory(fodt),
@@ -3912,6 +3915,8 @@ TEST(html, a_span_draws_no_line_that_a_run_in_it_goes_without) {
                       "b</x-s></x-s></x-s>"),
             std::string::npos);
   EXPECT_NE(page.find(both + both + "c</x-s></x-s>"), std::string::npos);
+  EXPECT_NE(page.find(through + through + through + "d</x-s></x-s></x-s>"),
+            std::string::npos);
 
   // its runs state nothing: the span alone draws the line
   EXPECT_NE(render_markdown("~~a~~").find(through + "<x-s>a</x-s></x-s>"),

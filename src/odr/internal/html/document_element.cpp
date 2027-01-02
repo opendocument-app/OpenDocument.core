@@ -817,6 +817,10 @@ namespace {
 /// others state theirs.
 TextStyle without_denied_lines(const Element &element, TextStyle style) {
   for (const Element child : element.children()) {
+    if (!style.font_underline.value_or(false) &&
+        !style.font_line_through.value_or(false)) {
+      break;
+    }
     if (const Text text = child.as_text()) {
       const TextStyle own = text.style();
       if (!own.font_underline.value_or(true)) {
@@ -825,7 +829,9 @@ TextStyle without_denied_lines(const Element &element, TextStyle style) {
       if (!own.font_line_through.value_or(true)) {
         style.font_line_through.reset();
       }
-    } else if (child.as_span() || child.as_link()) {
+    } else if (const ElementType type = child.type();
+               type == ElementType::span || type == ElementType::link ||
+               type == ElementType::group) {
       style = without_denied_lines(child, std::move(style));
     }
   }
