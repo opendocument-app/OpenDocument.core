@@ -298,8 +298,6 @@ until a renderer connects.
 
 - Formatting over a text box refuses as a replace does, although it loses
   nothing.
-- `text-decoration` draws through descendants, so an underline taken off a
-  run inside an underlined span still shows. The saved file is right.
 - pptx: an item the page opens with Enter shows a marker until it holds text,
   and a list made after an `a:buNone` paragraph starts at 1 where core counts
   on.
