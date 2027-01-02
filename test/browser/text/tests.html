@@ -491,12 +491,10 @@
         reset();
         var clipboard = new DataTransfer();
         clipboard.setData("text/plain", "two\nlines");
-        var pasted = new InputEvent("beforeinput", {
-          inputType: "insertFromPaste",
-          dataTransfer: clipboard,
-          bubbles: true,
-          cancelable: true,
-        });
+        var pasted = carrying(
+          new InputEvent("beforeinput", { inputType: "insertFromPaste", bubbles: true, cancelable: true }),
+          clipboard
+        );
         select(run(11).firstChild, 5);
         document.body.dispatchEvent(pasted);
         check("pasting two lines is taken", pasted.defaultPrevented === true);
@@ -898,7 +896,7 @@
       check(
         "a font over a run is taken",
         odr.editing.format({ font: "Liberation Mono" }) === true &&
-          run(12).style.fontFamily === '"Liberation Mono"'
+          run(12).style.fontFamily.replace(/"/g, "") === "Liberation Mono"
       );
       document.dispatchEvent(new Event("selectionchange"));
       check(
@@ -1606,15 +1604,18 @@
         paragraph(70).textContent
       );
       select(run(71).firstChild, 3, field.firstChild.firstChild, 1);
-      check(
-        "as is one that ends in it",
-        // the same refusal twice within two seconds is reported once
-        input("deleteContentBackward") !== null &&
-          prevented === true &&
-          paragraph(70).textContent === "Page 5 of" &&
-          ops().length === 0,
-        paragraph(70).textContent
-      );
+      // WebKit ends such a selection before the field
+      if (field.contains(window.getSelection().focusNode)) {
+        check(
+          "as is one that ends in it",
+          // the same refusal twice within two seconds is reported once
+          input("deleteContentBackward") !== null &&
+            prevented === true &&
+            paragraph(70).textContent === "Page 5 of" &&
+            ops().length === 0,
+          paragraph(70).textContent
+        );
+      }
       selectRuns(71, 3, 72, 2);
       check(
         "and one over it",
@@ -1631,20 +1632,20 @@
         // a selection the stated range overrides: read instead, it would take
         // the space before "of"
         select(run(72).firstChild, 1);
+        var ranges = [
+          new StaticRange({
+            startContainer: paragraph(70),
+            startOffset: afterFieldIndex() - 1,
+            endContainer: paragraph(70),
+            endOffset: afterFieldIndex(),
+          }),
+        ];
         var stated = new InputEvent("beforeinput", {
           inputType: "deleteContentBackward",
           bubbles: true,
           cancelable: true,
-          targetRanges: [
-            new StaticRange({
-              startContainer: paragraph(70),
-              startOffset: afterFieldIndex() - 1,
-              endContainer: paragraph(70),
-              endOffset: afterFieldIndex(),
-            }),
-          ],
         });
-        document.body.dispatchEvent(stated);
+        document.body.dispatchEvent(stating(stated, ranges));
         check(
           "a stated range over a field is refused",
           stated.defaultPrevented &&

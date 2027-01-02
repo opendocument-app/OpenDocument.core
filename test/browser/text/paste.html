@@ -56,17 +56,13 @@
         getSelection().setBaseAndExtent(text, offset, text, end ?? offset);
       }
       function paste(html, text) {
-        const data = new DataTransfer();
-        data.setData("text/plain", text ?? "plain");
-        if (html) {
-          data.setData("text/html", html);
-        }
-        const event = new InputEvent("beforeinput", {
-          inputType: "insertFromPaste",
-          dataTransfer: data,
-          bubbles: true,
-          cancelable: true,
-        });
+        // WebKit rewrites what a `DataTransfer` is given, and hangs on large spans
+        const given = { "text/plain": text ?? "plain", "text/html": html };
+        const data = { getData: (type) => given[type] || "", files: [], items: [], types: [] };
+        const event = carrying(
+          new InputEvent("beforeinput", { inputType: "insertFromPaste", bubbles: true, cancelable: true }),
+          data
+        );
         document.body.dispatchEvent(event);
         return event.defaultPrevented;
       }
@@ -220,7 +216,7 @@
       );
       check(
         "Word: the styles of its sheet",
-        look("Title").fontSize === `${(16 * 4) / 3}px`.slice(0, look("Title").fontSize.length - 2) + "px" &&
+        Math.abs(parseFloat(look("Title").fontSize) - (16 * 4) / 3) < 0.01 &&
           look("Title").color === "rgb(47, 84, 150)" &&
           look("bold").fontFamily.includes("Calibri"),
         [look("Title").fontSize, look("bold").fontFamily]

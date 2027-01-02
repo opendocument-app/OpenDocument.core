@@ -1,9 +1,6 @@
 const assert = require("node:assert/strict");
-const { chromium, firefox } = require(
-  process.env.PLAYWRIGHT_MODULE || "playwright",
-);
+const { engine, isChromium } = require("../pagination/browser.cjs");
 (async () => {
-  const engine = process.env.BROWSER === "firefox" ? firefox : chromium;
   const browser = await engine.launch({
     headless: true,
     executablePath: process.env.BROWSER_EXECUTABLE || undefined,
@@ -102,7 +99,7 @@ const { chromium, firefox } = require(
     console.log(
       "PASS Unicode deletion, paragraph split/merge and cross-fragment formatting",
     );
-    if (engine === chromium) {
+    if (isChromium) {
       const client = await page.context().newCDPSession(page);
       await select(5, 12);
       await client.send("Input.imeSetComposition", {

@@ -107,6 +107,7 @@ export class ListGestures extends Part<DocumentEditor> {
 
   /// Puts the selection back on @p at after its paragraphs moved.
   reselect(at: Span) {
+    this.owner.lists.writeDue();
     if (at.start.run === null || at.end.run === null) {
       this.owner.edits.restore(at.start);
       return;

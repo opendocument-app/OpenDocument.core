@@ -377,7 +377,8 @@
           var short =
             p.getBoundingClientRect().right -
             Math.max.apply(null, lines.slice(-1).map(function (r) { return r.right; }));
-          return i === parts.length - 1 || Math.abs(short) < 2;
+          // WebKit counts the space that hangs past the margin
+          return i === parts.length - 1 || (short < 2 && short > -8);
         }),
         "a justified line ends at the margin where the paragraph goes on",
       );
@@ -617,14 +618,14 @@
       select(run, splitOffset - 4, splitOffset + 4);
       var transfer = new w.DataTransfer();
       transfer.setData("text/plain", "one\ntwo");
-      d.body.dispatchEvent(
-        new w.InputEvent("beforeinput", {
-          bubbles: true,
-          cancelable: true,
-          inputType: "insertFromPaste",
-          dataTransfer: transfer,
-        }),
-      );
+      var pasted = new w.InputEvent("beforeinput", {
+        bubbles: true,
+        cancelable: true,
+        inputType: "insertFromPaste",
+      });
+      // WebKit leaves it out of an event a script creates
+      Object.defineProperty(pasted, "dataTransfer", { value: transfer });
+      d.body.dispatchEvent(pasted);
       check(
         source.querySelectorAll("x-p").length === 2 &&
           source.textContent ===

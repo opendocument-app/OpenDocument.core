@@ -117,6 +117,37 @@ export function caretAt(x: number, y: number): Boundary | null {
   return range ? [range.startContainer, range.startOffset] : null;
 }
 
+/// How many places @p node has past its first.
+function lengthOf(node: Node) {
+  return node.nodeType === 1
+    ? node.childNodes.length
+    : (node as CharacterData).length;
+}
+
+/// The selection of the window. WebKit may state a place past the end of a node
+/// an edit took children from; it is put to the end.
+export function windowSelection(): Selection | null {
+  const selection = window.getSelection();
+  const anchor = selection?.anchorNode;
+  const focus = selection?.focusNode;
+  if (selection && anchor && focus) {
+    const anchorEnd = lengthOf(anchor);
+    const focusEnd = lengthOf(focus);
+    if (
+      selection.anchorOffset > anchorEnd ||
+      selection.focusOffset > focusEnd
+    ) {
+      selection.setBaseAndExtent(
+        anchor,
+        Math.min(selection.anchorOffset, anchorEnd),
+        focus,
+        Math.min(selection.focusOffset, focusEnd),
+      );
+    }
+  }
+  return selection;
+}
+
 /// The points @p event covers; a synthetic one coalesces none and is its own.
 export function samplesOf(event: PointerEvent): PointerEvent[] {
   const samples = event.getCoalescedEvents?.() ?? [];

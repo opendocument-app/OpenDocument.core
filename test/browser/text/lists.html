@@ -116,6 +116,8 @@
         outline(flow) === "before (1.{} 2.{a (a){x})} 3.{b} 4.{c}) after",
         outline(flow)
       );
+      check("with the caret before the text", window.getSelection().focusNode === run(7).firstChild &&
+        window.getSelection().focusOffset === 0);
 
       // Backspace at the start of an item takes its marker away, and a
       // second one merges it into the paragraph before

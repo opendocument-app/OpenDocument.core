@@ -249,6 +249,12 @@ export class Lists extends Part<DocumentEditor> {
   /// Writes the markers a gesture left to its end.
   settle() {
     this.held = false;
+    this.writeDue();
+  }
+
+  /// Writes the markers asked for so far, for a caret about to be placed:
+  /// WebKit moves one at an item's start into a marker written later.
+  writeDue() {
     if (this.due) {
       this.due = false;
       this.writeMarkers();

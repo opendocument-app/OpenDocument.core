@@ -94,6 +94,34 @@
     );
   };
 
+  /// @p event with @p data as what it carries: WebKit leaves `dataTransfer` out
+  /// of an input event a script creates.
+  window.carrying = function (event, data) {
+    Object.defineProperty(event, "dataTransfer", { value: data });
+    return event;
+  };
+
+  /// @p event with @p ranges as what it changes, which WebKit before 27 leaves
+  /// out as well.
+  window.stating = function (event, ranges) {
+    event.getTargetRanges = function () {
+      return ranges;
+    };
+    return event;
+  };
+
+  /// Whether this browser leaves an applied `zoom` out of a rect, as WebKit
+  /// before 27 does.
+  window.unzoomedRects = function () {
+    var outer = document.body.appendChild(document.createElement("div"));
+    outer.style.zoom = "0.5";
+    var inner = outer.appendChild(document.createElement("div"));
+    inner.style.width = "100px";
+    var width = inner.getBoundingClientRect().width;
+    outer.remove();
+    return width > 75;
+  };
+
   // `run.cjs` reads it: a page that waits is not done.
   window.waiting = 0;
   function waited(promise) {

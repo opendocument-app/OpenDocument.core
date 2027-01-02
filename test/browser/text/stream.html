@@ -248,6 +248,8 @@
           select(run("9:1").firstChild, 2, joined, joined.childNodes.length);
           var button = document.body.appendChild(document.createElement("button"));
           button.focus();
+          // WebKit drops the selection with the focus
+          var kept = window.getSelection().anchorNode !== null;
           odr.editing.receive({
             type: "transaction",
             revision: 21,
@@ -257,7 +259,7 @@
             "and a split into the paragraph it took brings that one back",
             texts() === "helloXYworld!|new" &&
               document.querySelectorAll('x-p[data-odr-id="9:2"]').length === 1 &&
-              window.getSelection().anchorNode === run("9:1").firstChild,
+              (!kept || window.getSelection().anchorNode === run("9:1").firstChild),
             texts()
           );
           check("and leaves the focus where it is", document.activeElement === button, document.activeElement.tagName);

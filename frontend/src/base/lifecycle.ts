@@ -1,7 +1,7 @@
 // A document in the DOM: what the scripts install into it, and what ends with
 // it. See `docs/design/page-lifecycle.md`.
 
-import { dropEmptyStyle, setOrRemove } from "../dom.ts";
+import { dropEmptyStyle, setOrRemove, windowSelection } from "../dom.ts";
 import type { Odr } from "../../page-api";
 import type { KeyClass, Page, PageEvents, Parts } from "../odr.ts";
 import { Port } from "./port.ts";
@@ -151,7 +151,7 @@ export class Context {
 
   /// The selection of the window, null where another document holds it.
   selection(): Selection | null {
-    const selection = window.getSelection();
+    const selection = windowSelection();
     return selection === null ||
       this.whole ||
       selection.anchorNode === null ||
