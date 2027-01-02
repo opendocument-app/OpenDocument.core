@@ -72,6 +72,9 @@
   metric-compatible stand-ins.
 - [Read-aloud](read-aloud.md): the page picks the blocks to read and
   highlights the spoken word; the host's native voice speaks them.
+- [Native rendering](native-rendering.md) (proposed, an experiment): core
+  writes a page as a display list and the platform draws it without HTML, pdf
+  first.
 
 ## Diagrams
 
