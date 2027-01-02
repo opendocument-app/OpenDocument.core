@@ -14,6 +14,178 @@ generated list already. A breaking change says **Breaking** first.
 The release run writes these entries here under the version and deletes the
 files. A release with no entries is refused.
 
+## v7.20.0 - 2027-01-02
+
+### Bindings
+
+- Swift and Objective-C refuse text with half an emoji, as Java does.
+  `setContent` wrote an empty text and reported success.
+- Java's `DecodedFile.editableContent` keeps the document it is given alive
+  during the call.
+- Java's `Text.setStyle`, and the cell, row and column styles of a `Sheet`,
+  refuse a text style that states `hidden`, as the other bindings do. They
+  ignored the field.
+
+### Editing
+
+- Where two people change the same text, only that edit is taken back, not what
+  you typed elsewhere since.
+- Typing Japanese, Chinese or Korean on a selected cell of a spreadsheet no
+  longer loses what is typed.
+- When another person splits or joins the paragraph you type in, your cursor
+  stays in your text, and a word you are composing is not cut off.
+- Deleting a word or a line works where the browser does not say what goes, as
+  on some Android devices, and Ctrl+K on a Mac leaves the next paragraph.
+- Text typed after a line break takes the look of the text before it. It was
+  plain.
+- An empty line between two line breaks takes Enter, Shift+Enter, a paste, an
+  inserted picture or table, and a style such as bold for what is typed next.
+  All were refused.
+- Enter, Shift+Enter and a paste of several lines right before a line break
+  leave the caret and the text before it. They went past it.
+- A table whose file states another number of columns than its rows have cells
+  refuses new and removed rows and columns with `unsupportedEdit`. The page took
+  them, and the save failed.
+- `odr.editing.connect` answers false on a page that cannot be edited.
+- Removing or moving several slides calls `onEditChange` once, and its undo
+  puts the selection back.
+- In a plain text file, Backspace removes a joined emoji or a flag whole, typing
+  over a selection is one undo, and the page follows the caret.
+- Enter followed by Backspace, or text typed and deleted again, no longer
+  counts as a change to save.
+- Joined paragraphs look the same on the page and in the saved file: as in
+  LibreOffice, the text keeps formatting its paragraph states itself and takes
+  the look of the style of the paragraph it joins.
+- The caret stays in place when another participant types into the same text
+  while a search highlights something in it. It jumped to the start of the text.
+- The caret stays in its place when another participant types in the same
+  stretch of text.
+- Two people who edit the same paragraph at the same time no longer end up with
+  different texts.
+- On iPhone, iPad and Mac, Backspace in a text with nothing in it no longer
+  removes the whole text from the page.
+- Cutting, deleting a word or a line and Shift+Enter work in a plain text file.
+- A session no longer disconnects where it refuses deleted rows or columns that
+  another participant's edit crossed, or a change of lists.
+- Formulas read the same rows on every page after two participants inserted or
+  deleted rows at the same time.
+- Text brought back into a paragraph that was joined and parted again no longer
+  goes to the paragraph before it on the other pages.
+- A refused join of paragraphs no longer puts text into the wrong paragraph.
+- Redoing and undoing the removal of a paragraph between two lists puts it back
+  in its place.
+- Underline and strikethrough can be removed from text that had them in the
+  file.
+- Text that one participant brings back where another splits or joins paragraphs
+  goes to the same place on every page, as does a slide next to one that moves.
+- In a shared document, text taken from the end of a paragraph comes back in the
+  same place for everyone after a join there was undone.
+- Undoing the removal of the last list no longer ends the session of the others.
+- Rows and columns can be inserted and deleted through a merged cell of a
+  spreadsheet, which grows or shrinks.
+- Redo of text typed with an input method leaves the caret behind it. It went to
+  the start.
+- A sheet column that an undo brings back can be sorted the other way with one
+  click.
+- Text that runs over the next cell is cut right in a row below the screen that
+  an insert above it moved.
+- An empty line between two line breaks takes text. Typing there did nothing.
+- Undoing an edit over several list items no longer moves text to another item
+  for the people you share the document with.
+- In Safari, a new list item no longer shows the caret before its number or bullet.
+- In Safari, a zoomed and scrolled page keeps its place, and a host gets the right boxes from `odr.getViewportRect`.
+- In Safari, a print waits for the fonts that still load.
+- In Safari, a shared document no longer stops following the others after some edits of theirs.
+
+### Text documents and presentations
+
+- Each cell of a table in a `.doc` starts on a line of its own.
+- Inserted and moved text, fields and smart tags of a `.docx` and fields of a
+  `.pptx` are shown.
+- Undoing a merge of two paragraphs leaves a field at the end of the first one
+  there. It moved to the second one.
+
+### PDF
+
+- Text made only of characters HTML cannot hold no longer reads memory outside
+  the text.
+- A page with thousands of clipped paths no longer hangs Firefox.
+- An image or a masked graphic that blends with the page does so also where it is clipped.
+- Fonts that bring their own character encoding show the right glyphs, and
+  selected text matches them. Some quotes and ligatures were other letters.
+- Type 1 fonts with an unusual glyph scale are drawn at the right size.
+- A page whose gradient or colour stores its function values as references is
+  shown, not left out.
+- Transparent images whose mask is a JBIG2 image with shared symbols keep their
+  transparency.
+- AES-128 encrypted files that do not repeat the key length open.
+- Undo, redo and the eraser are fast on a page with many marks.
+
+### Pages
+
+- A line of a text file that holds only a form feed is an empty line. It had no
+  height, and its number covered the next one.
+- A paginated text shows in a viewport of less than a third of a page, such as
+  that of a phone held sideways. Its page stayed empty.
+- `odr.readAloud.previous()` no longer stops a reading that is still starting.
+- A page loads one more script, `base.js`, ahead of its others, which need it.
+  It is among the resources of a view, so a host that loads those in their
+  order changes nothing. One that names the scripts itself has to add it.
+- `odr.getPage()` and `onPageChange` follow a pinch zoom: the current page is the
+  one on screen, not the one at the top of the window around it. An edit of the
+  current slide no longer takes one the reader has zoomed away from.
+- `odr.preparePrint({page})` prints the one page of a paginated text document
+  too. It printed the whole document.
+- `odr.preparePrint({page, keep: true})` prints the one page until the next
+  `preparePrint`. Without `keep`, an Android web view printed every page once
+  another paper was chosen in the print dialog.
+- In Safari and other WebKit browsers, a page no longer starts with an empty line
+  where the page before it ends at a line break, and it takes as many lines as
+  fit.
+- A page that ends between blank lines of one paragraph no longer grows to hold
+  all the text that follows.
+
+### Spreadsheets
+
+- Formulas in a sheet too wide to show in full read the rows added to it.
+- Cells can be justified, and xlsx cells that are show it.
+- In a shared sheet, undoing an alignment on a justified cell justifies it again
+  for the others too.
+- Pictures of a `.xlsx` that are anchored to one cell, as openpyxl writes them,
+  are shown. `Frame::anchor_cell` names the cell, which `x` and `y` of such a
+  frame count from.
+- A `.xlsx` whose elements carry a namespace prefix (`<x:sheet>`), as the Open
+  XML SDK writes them, opens. It failed with `null identifier`. A `.docx` or
+  `.pptx` with other prefixes than the usual ones shows its content too. A
+  saved part has the usual prefixes.
+- In a shared sheet, undoing an alignment no longer leaves the cell aligned to the left for the others.
+- Scrolling and the up and down keys are fast in a long sheet, most of all on iOS and in Safari.
+- The arrow keys, Tab and Enter move on from a merged cell, and formatting a
+  whole column of a long sheet is fast.
+- Pictures and lines of a `.xlsx` sit at the cell they are anchored to. They
+  were placed by the column widths of Excel, which are not those of the page,
+  so a picture could cover other cells. One that states no size, as openpyxl
+  writes it, is shown. `Frame::x` and `y` count from `Frame::anchor_cell`.
+
+### Rendering
+
+- A justified paragraph that goes on over the next page keeps its last line on the page justified.
+
+### API, files and saving
+
+- `HorizontalAlign` has `justify`, for cells.
+
+### Read-aloud
+
+- The highlight stays, and the page still follows the voice, where a search or an
+  edit cut the text being read.
+- Browsers from before 2021 show what is being read. They showed nothing.
+
+### HTML output
+
+- Text that states no underline or strikethrough no longer shows that of the
+  text around it.
+
 ## v7.19.0 - 2027-01-01
 
 ### Text documents and presentations
