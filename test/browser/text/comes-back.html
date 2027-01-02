@@ -189,6 +189,41 @@
             odr.editing.receive({ type: "refuse", id: sent[1].id });
             check("brings the insertion back", odr.editing.isConnected() && state() === made.replace("14=", "14=Z"), [state(), made]);
           });
+        })
+        .then(function () {
+          note("what another's edits bring back");
+          function runsIn(id) {
+            return Array.from(flow.querySelectorAll('x-p[data-odr-id="' + id + '"] x-s[data-odr-id]'), function (each) {
+              return each.getAttribute("data-odr-id");
+            }).join();
+          }
+          connect();
+          receive([
+            { op: "mergeParagraph", paragraph: 12, next: 13 },
+            { op: "insertRun", after: 14, text: "x", id: "9:1" },
+            { op: "removeElement", id: "9:1" },
+            { op: "splitParagraph", paragraph: 12, id: 13 },
+            { op: "mergeParagraph", paragraph: 12, next: 13 },
+            { op: "restoreElement", id: "9:1" },
+          ]);
+          check("a run taken from joined text comes back behind it", runsIn(12) === "14,9:1", state());
+
+          connect();
+          var listed = { type: "ordered", level: 0, style: "L1" };
+          receive([{ op: "setParagraphList", id: 10, from: listed, list: null }]);
+          receive([{ op: "setParagraphList", id: 10, from: null, list: listed }]);
+          check("an item does after the last list of its style is gone", odr.editing.isConnected() && state().indexOf("* 11=one") > 0, state());
+
+          connect();
+          receive([{ op: "setListLabel", id: 10, from: { format: "decimal", prefix: "", suffix: "." }, label: { format: "roman_upper", prefix: "", suffix: ")" } }]);
+          receive([{ op: "setParagraphList", id: 10, from: listed, list: null }]);
+          receive([{ op: "setParagraphList", id: 10, from: null, list: listed }]);
+          var kept = flow.querySelector("div.odr-list[data-odr-list]");
+          check(
+            "and has the label the list got meanwhile",
+            odr.editing.isConnected() && kept !== null && kept.getAttribute("data-odr-list").indexOf("roman_upper") > 0,
+            kept && kept.outerHTML
+          );
         });
     </script>
   </body>

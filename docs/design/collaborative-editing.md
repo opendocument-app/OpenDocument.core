@@ -303,6 +303,8 @@ reason over our own code; none has one yet.
   acknowledged edit survives a restart and exports without clients.
 - Collaborative undo: a local inverse transformed past what others did since,
   instead of clearing history on a pushed transaction.
+- A split that undoes a merge fails on a page where what followed the paragraph
+  is gone. Core then puts it in as a new split would.
 - Undo of a list change does not say what an item counted on from, so one that
   continued the list before it starts at 1 on the other pages.
 - Inverses for `deleteRows` and `deleteColumns`, for their undo in a session.

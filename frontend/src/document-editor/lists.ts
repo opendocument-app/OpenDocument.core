@@ -357,6 +357,24 @@ export class Lists extends Part<DocumentEditor> {
     return { style: `default:${type}`, levels };
   }
 
+  // the file keeps a list style also after its last list is gone
+  private readonly styles = new Map<string, ListDefinition>();
+
+  /// Notes the list styles the document comes with.
+  noteStyles() {
+    this.owner.model
+      .modelRoot()
+      .querySelectorAll("div.odr-list[data-odr-list]")
+      .forEach((list) => this.noteStyle(list));
+  }
+
+  noteStyle(list: Element) {
+    const definition = definitionOf(list);
+    if (definition !== null) {
+      this.styles.set(definition.style, definition);
+    }
+  }
+
   /// The definition @p paragraph takes for @p list, as the core picks a
   /// style: the one stated, else its own list's of the kind, else a joinable
   /// neighbour's, else the default.
@@ -392,6 +410,8 @@ export class Lists extends Part<DocumentEditor> {
         .modelRoot()
         .querySelectorAll("div.odr-list[data-odr-list]"),
     ).find((each) => styleNameOf(each) === list.style);
-    return named === undefined ? null : definitionOf(named);
+    return named === undefined
+      ? (this.styles.get(list.style) ?? null)
+      : definitionOf(named);
   }
 }

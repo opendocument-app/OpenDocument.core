@@ -189,6 +189,10 @@ export class Restore extends Part<DocumentEditor> {
           });
         });
         undoLog.push(this.owner.styles.takeSharedStyle(moved, paragraph, back));
+        // taken from behind what moves, so it goes along
+        if (moved.length > 0) {
+          this.removed.moveEnds(paragraph, back);
+        }
         // taken from the end of @p paragraph since the merge
         this.removed.elements.forEach((element) => {
           const left = element.odrRemovedFrom!;
