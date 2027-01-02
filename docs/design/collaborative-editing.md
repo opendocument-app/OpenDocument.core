@@ -112,7 +112,8 @@ holds; only the moment the operations cross the boundary changes.
 ### 3b. The final envelope stays, compacted
 
 `odr.editing.getOperations()` returns one version 3 envelope of everything
-since `committed()`, compacted in JavaScript: text changes to one run fold,
+since `committed()`, or while connected since the last edit of another
+participant, compacted in JavaScript: text changes to one run fold,
 style changes to one element fold with later keys winning, an element created
 and removed again drops out with its ops. Old values come from the first op
 and new values from the last, so the result stays invertible. It has no

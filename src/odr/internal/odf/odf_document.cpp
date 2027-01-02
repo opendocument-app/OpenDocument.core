@@ -2144,9 +2144,11 @@ public:
       for (const Run &cell : cell_runs(row.node)) {
         const Merge merge{
             .node = cell.node,
-            .rows = {.begin = row.begin,
+            .rows = {.node = row.node,
+                     .begin = row.begin,
                      .end = row.end - 1 + spanned_(cell.node, true)},
-            .columns = {.begin = cell.begin,
+            .columns = {.node = cell.node,
+                        .begin = cell.begin,
                         .end = cell.end - 1 + spanned_(cell.node, false)}};
         const bool along_rows = edit.axis == formula::Axis::row;
         if (spanned_(cell.node, along_rows) <= 1) {

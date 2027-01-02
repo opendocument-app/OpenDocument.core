@@ -2167,6 +2167,24 @@
         );
       });
 
+      note("a line a span draws around its runs");
+      reset();
+      paragraph(30).innerHTML =
+        '<x-s style="text-decoration:underline"><x-s data-odr-id="31" style="text-decoration:underline">one</x-s><x-s id="bare">two</x-s></x-s><wbr>';
+      var spanned = paragraph(30).innerHTML;
+      var drawn = function (element) {
+        return /underline/.test(getComputedStyle(element).textDecorationLine);
+      };
+      select(run(31).firstChild, 0, run(31).firstChild, 3);
+      odr.editing.toggle("underline");
+      check(
+        "goes from the one run",
+        !drawn(run(31)) && !drawn(run(31).parentNode) && drawn(document.getElementById("bare")),
+        paragraph(30).innerHTML
+      );
+      odr.editing.undo();
+      check("and an undo brings it back", paragraph(30).innerHTML === spanned, paragraph(30).innerHTML);
+
       // Typing over a selected line break replaces it.
       reset();
       lines = paragraph(95);
