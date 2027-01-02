@@ -92,6 +92,7 @@ export class PlainTextEditor extends Installed {
       resolveSelection: (selection: FileTextSelection) =>
         this.shownSelection(selection),
       rebase: this.sent.rebase,
+      drop: (transaction) => this.sent.drop(transaction),
       rollback: (transactions) => {
         const taken = this.sent.rollback(transactions);
         this.parts.editing.changed();

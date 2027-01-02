@@ -149,6 +149,7 @@ export class DocumentEditor extends Installed {
       acknowledged: this.sending.sent.acknowledged,
       awaitsComposition: this.composition.awaited,
       rebase: this.sending.sent.rebase,
+      drop: (transaction) => this.sending.sent.drop(transaction),
       rollback: (transactions) => {
         this.marks.dropPending();
         const taken = this.history.withView(() =>

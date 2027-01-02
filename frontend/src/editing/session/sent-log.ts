@@ -120,6 +120,21 @@ export function sentLog(
         return inverse === null ? null : ops.concat(inverse);
       }, []);
     },
+    /// Forgets @p transaction, and answers the ops that take it back once they
+    /// were rewritten past the ones after it. Null, and nothing, where it did
+    /// more than change texts, styles and values: what puts elements back or
+    /// joins them does not say where among later ones they go.
+    drop(transaction) {
+      const inverse = this.inverses([transaction]);
+      if (
+        inverse === null ||
+        !inverse.every((op) => /^(insertText|deleteText|set.+)$/.test(op.op))
+      ) {
+        return null;
+      }
+      sent = sent.filter((entry) => entry.transaction !== transaction);
+      return inverse;
+    },
     /// Takes back what the refused @p transactions sent, newest first. False
     /// where one has no inverse past another participant's edit.
     rollback(transactions) {
