@@ -97,6 +97,18 @@
     white-space: nowrap;
     user-select: none;
   }
+  /* A chunk that is not near is not drawn, but WebKit still goes through each
+   sticky header on a scroll, and paints the chunk unless it is transparent.
+   `visibility` would keep its text out of a copy. Without the script no chunk
+   is ever near. */
+  @media screen and (scripting: enabled) {
+    .odr-sheet .odr-chunk:not(.odr-chunk-near) {
+      opacity: 0;
+    }
+    .odr-sheet .odr-chunk:not(.odr-chunk-near) th {
+      position: static;
+    }
+  }
   .odr-sheet thead th {
     top: 0;
     z-index: 2;
