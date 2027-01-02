@@ -30,6 +30,7 @@
 #include <limits>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <sstream>
 #include <stdexcept>
@@ -4703,6 +4704,76 @@ TEST(DocumentEdit, odt_joined_text_keeps_what_its_paragraph_states_itself) {
     EXPECT_EQ(looks(document), expected);
     document.merge_paragraph_with_next(first);
     EXPECT_EQ(looks(document), expected);
+  }
+}
+
+TEST(DocumentEdit, odt_text_removed_before_a_merge_comes_back_with_its_look) {
+  const std::string styles =
+      R"(<style:style style:name="D" style:family="paragraph">)"
+      R"(<style:text-properties fo:font-weight="bold"/></style:style>)"
+      R"(<style:style style:name="I" style:family="text">)"
+      R"(<style:text-properties fo:font-style="italic"/></style:style>)";
+  const std::string plain = "<text:p>x</text:p>";
+  const std::string bold =
+      R"(<text:p text:style-name="D">a<text:span text:style-name="I">b)"
+      R"(</text:span>c<text:span text:style-name="I">d</text:span></text:p>)";
+  for (const auto &[body, runs] :
+       std::vector<std::pair<std::string, std::vector<std::uint32_t>>>{
+           {plain + bold, {1}},
+           {plain + bold, {2}},
+           {plain + bold, {3}},
+           {plain + bold, {4}},
+           {plain + bold, {1, 2, 3, 4}},
+           {bold + plain, {0}},
+           {bold + plain, {1}},
+           {bold + plain, {2}},
+           {bold + plain, {0, 1, 2, 3}}}) {
+    SCOPED_TRACE(body + " without " + std::to_string(runs.front()) + " of " +
+                 std::to_string(runs.size()));
+    const Document document = flat_text(styles, body);
+    const Paragraph first = nth_paragraph(document, 0).as_paragraph();
+    const ElementIdentifier next = nth_paragraph(document, 1).identifier();
+    std::vector<Element> removed;
+    for (const std::uint32_t run : runs) {
+      removed.push_back(nth_run(document, run));
+    }
+    for (const Element &run : removed) {
+      document.edit(ops(R"({"op":"removeElement","id":)" + id_of(run) + "}"));
+    }
+    Element last;
+    for (const Element child : first.children()) {
+      last = child;
+    }
+    document.merge_paragraph_with_next(first);
+    static_cast<void>(document.unmerge_paragraph(first, last, next));
+    for (const Element &run : removed | std::views::reverse) {
+      document.edit(ops(R"({"op":"restoreElement","id":)" + id_of(run) + "}"));
+    }
+
+    for (const Document &shown : {document, reopened(document)}) {
+      std::string looks;
+      for (std::uint32_t i = 0; i < 5; ++i) {
+        const Text run = nth_run(shown, i).as_text();
+        looks += run.content();
+        looks += run.style().font_weight == FontWeight::bold ? "*" : "";
+      }
+      EXPECT_EQ(looks, body.starts_with(plain) ? "xa*b*c*d*" : "a*b*c*d*x");
+    }
+  }
+}
+
+TEST(DocumentEdit, odt_joined_text_of_one_look_needs_no_span) {
+  const std::string bold = R"( style:family="paragraph"><style:text-properties)"
+                           R"( fo:font-weight="bold"/></style:style>)";
+  const Document document =
+      flat_text(R"(<style:style style:name="D")" + bold +
+                    R"(<style:style style:name="E")" + bold,
+                R"(<text:p text:style-name="D">a</text:p>)"
+                R"(<text:p text:style-name="E">b</text:p>)");
+  const Paragraph first = nth_paragraph(document, 0).as_paragraph();
+  document.merge_paragraph_with_next(first);
+  for (const Element child : first.children()) {
+    EXPECT_EQ(child.type(), ElementType::text);
   }
 }
 

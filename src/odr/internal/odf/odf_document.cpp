@@ -2679,8 +2679,13 @@ public:
         element_type(next_id) != ElementType::paragraph) {
       throw std::invalid_argument("no paragraph follows the one to merge into");
     }
+    const auto by_text = [](const std::pair<const char *, std::string> &each) {
+      return std::pair<std::string_view, std::string_view>(each);
+    };
     // as in LibreOffice, each part keeps what its paragraph states itself
-    if (own_text_formatting_(element_id) != own_text_formatting_(next_id)) {
+    if (!std::ranges::equal(own_text_formatting_(element_id),
+                            own_text_formatting_(next_id), {}, by_text,
+                            by_text)) {
       text_formatting_to_content_(element_id);
       text_formatting_to_content_(next_id);
     }
@@ -2706,9 +2711,7 @@ public:
     StyleRegistry &styles = m_document->style_registry();
     pugi::xml_node node = get_node(element_id);
     const pugi::xml_node automatic_styles = automatic_styles_of(node);
-    const std::vector<ElementIdentifier> children =
-        m_registry->children_of(element_id);
-    if (!children.empty()) {
+    if (m_registry->holds_any(element_id)) {
       const TreeEditor editor(*m_registry);
       const ElementIdentifier span_id =
           editor.append_new(element_id, "text:span", ElementType::span);
@@ -2723,10 +2726,9 @@ public:
       while (node.first_child() != span) {
         span.append_move(node.first_child());
       }
-      for (const ElementIdentifier child_id : children) {
-        m_registry->unlink_child(child_id);
-        m_registry->append_child(span_id, child_id);
-      }
+      m_registry->unlink_child(span_id);
+      m_registry->move_children(element_id, span_id);
+      m_registry->append_child(element_id, span_id);
     }
     node.attribute("text:style-name")
         .set_value(
