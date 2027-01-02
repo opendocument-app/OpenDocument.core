@@ -20,6 +20,9 @@ concurrency:
 env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 1G
+  # each run installs the NDK anew, and ccache tells compilers apart by their
+  # mtime unless told otherwise
+  CCACHE_COMPILERCHECK: '%compiler% -v'
   CCACHE_KEY_SUFFIX: r1
   CONAN_HOME: ${{ github.workspace }}/.conan2
   CONAN_KEY_SUFFIX: r1
