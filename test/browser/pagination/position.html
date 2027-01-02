@@ -102,6 +102,8 @@
           return (
             run.textContent.indexOf("Paragraph " + paragraph + " ") === 0 &&
             box.height > 0 &&
+            // a page that is not the current one keeps its place, hidden
+            win.getComputedStyle(run).visibility === "visible" &&
             box.top < win.innerHeight &&
             box.bottom > 0
           );
@@ -331,6 +333,7 @@
         await read.odr.setPosition(position);
         await delay(100);
         var place = read.odr.getPosition();
+        var first = top(read);
         var reports = read.reports.length;
         var causes = {
           refresh: function () {
@@ -358,7 +361,7 @@
           await delay(1500);
           check(
             // another size starts the line at another word
-            visible(read, 150) &&
+            visible(read, first) &&
               Math.abs(read.odr.getPosition().text - place.text) < 40,
             layout + ": " + cause + " keeps the place",
             [place, read.odr.getPosition()],
