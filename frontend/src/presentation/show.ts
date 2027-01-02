@@ -2,6 +2,7 @@
 // copy in an overlay outside the body, so the view, its zoom, edits and
 // selection stay as they are.
 
+import { dropEmptyStyle, reducedMotion } from "../dom.ts";
 import type { PresentationState } from "../../page-api";
 import { Part } from "../lifecycle.ts";
 import type { Stop } from "../lifecycle.ts";
@@ -33,10 +34,6 @@ function copy(page: Element): HTMLElement {
   );
   layer.appendChild(clone);
   return layer;
-}
-
-function still(): boolean {
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
 // Typing would edit the view behind the show, where its caret still is. A
@@ -121,9 +118,7 @@ export class Show extends Part<Presentation> {
     this.overlay.remove();
     const page = document.documentElement;
     page.style.overflow = this.overflow;
-    if (page.getAttribute("style") === "") {
-      page.removeAttribute("style");
-    }
+    dropEmptyStyle(page);
     this.context.root.removeAttribute("data-odr-presenting");
   }
 
@@ -248,7 +243,7 @@ export class Show extends Part<Presentation> {
   private build(n: number): number {
     let seconds = 0;
     this.arrange(n);
-    if (still()) {
+    if (reducedMotion()) {
       return seconds;
     }
     this.builds.forEach((build) => {
@@ -304,7 +299,7 @@ export class Show extends Part<Presentation> {
             ? transition.after
             : null;
         const played =
-          forward && from !== null && transition !== null && !still()
+          forward && from !== null && transition !== null && !reducedMotion()
             ? this.play(transition, from, to)
             : Promise.resolve();
         return played.then(() => {

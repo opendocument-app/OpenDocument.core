@@ -1,7 +1,7 @@
 // Points of the source on the pages, and the scroll position held over a
 // layout.
 
-import { caretAt } from "../dom.ts";
+import { caretAt, viewportRect } from "../dom.ts";
 import type { ViewportRect } from "../../page-api";
 import { type Boundary, type SourcePoint } from "../odr.ts";
 import { type Item } from "./pagination.ts";
@@ -15,9 +15,7 @@ interface ReadingPosition {
 
 export class Place extends Part<Pagination> {
   viewportRect(node: Element | Range): ViewportRect {
-    return this.api.getViewportRect
-      ? this.api.getViewportRect(node)!
-      : node.getBoundingClientRect();
+    return viewportRect(this.api, node);
   }
 
   /// Restores the scroll position after layout. With @p anchored, it follows

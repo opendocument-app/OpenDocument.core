@@ -1,7 +1,7 @@
 // A document in the DOM: what the scripts install into it, and what ends with
 // it. See `docs/design/page-lifecycle.md`.
 
-import { setOrRemove } from "../dom.ts";
+import { dropEmptyStyle, setOrRemove } from "../dom.ts";
 import type { Odr } from "../../page-api";
 import type { KeyClass, Page, PageEvents, Parts } from "../odr.ts";
 import { Port } from "./port.ts";
@@ -264,9 +264,7 @@ export class Context {
       const priority = element.style.getPropertyPriority(property);
       return () => {
         element.style.setProperty(property, stated, priority);
-        if (element.getAttribute("style") === "") {
-          element.removeAttribute("style");
-        }
+        dropEmptyStyle(element);
       };
     });
     element.style.setProperty(property, value);

@@ -1,5 +1,6 @@
 // The runs of the selection layer, in a browser that cannot justify them.
 
+import { dropEmptyStyle } from "../dom.ts";
 import { Part } from "../lifecycle.ts";
 import type { Annotations } from "./annotations.ts";
 
@@ -30,9 +31,7 @@ function fitRuns(root: Element) {
 
 function unfit(run: HTMLElement) {
   run.style.letterSpacing = "";
-  if (run.style.length === 0) {
-    run.removeAttribute("style");
-  }
+  dropEmptyStyle(run);
 }
 
 function fitChunk(event: Event) {

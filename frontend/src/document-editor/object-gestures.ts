@@ -1,6 +1,7 @@
 // What the gestures that insert and remove share: whether one may go ahead,
 // the page it takes, and where the caret goes.
 
+import { viewportRect } from "../dom.ts";
 import type { Refusal } from "../odr.ts";
 import { besideRuns, endOfText } from "./caret.ts";
 import { paragraphOf } from "./model.ts";
@@ -43,9 +44,7 @@ export class ObjectGestures extends Part<DocumentEditor> {
     if (page.getClientRects().length === 0) {
       return false;
     }
-    const box = this.api.getViewportRect
-      ? this.api.getViewportRect(page)!
-      : page.getBoundingClientRect();
+    const box = viewportRect(this.api, page);
     const shown = this.context.port.shown;
     return box.bottom > shown.top && box.top < shown.bottom;
   }

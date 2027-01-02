@@ -1,5 +1,6 @@
 // The HTML of a clipboard, read as paragraphs and tables.
 
+import { decorationLines, isBold, isItalic } from "../dom.ts";
 import { hexOf } from "../colors.ts";
 import { firstFamily } from "../fonts/font-family.ts";
 import type { Alignment } from "../../page-api";
@@ -287,7 +288,7 @@ class Reader {
       return;
     }
     const inline = /^(inline|contents|ruby)/.test(style.display);
-    const lines = style.textDecorationLine || style.textDecoration;
+    const lines = decorationLines(style);
     const fill = hexOver(style.backgroundColor, around.fill ?? PAGE);
     const inner: Around = {
       ...around,
@@ -459,7 +460,6 @@ class Reader {
   }
 
   private styleOf(style: CSSStyleDeclaration, around: Around): TextStyle {
-    const weight = style.fontWeight;
     const color = hexOf(style.color);
     const colored = color !== null && color !== UNSTATED.color && !around.link;
     const fill = around.fill;
@@ -467,8 +467,8 @@ class Reader {
       around.highlight ??
       (colored && fill !== null && needsFill(color, fill) ? fill : null);
     const result: TextStyle = {
-      bold: weight === "bold" || Number(weight) >= 600,
-      italic: /^(italic|oblique)/.test(style.fontStyle),
+      bold: isBold(style),
+      italic: isItalic(style),
       underline: around.underline && !around.link,
       strikethrough: around.strikethrough,
       position: around.position,

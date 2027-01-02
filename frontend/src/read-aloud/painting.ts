@@ -1,6 +1,6 @@
 // Where the voice is, drawn over the page and kept in view.
 
-import { elementOf, typingIn } from "../dom.ts";
+import { elementOf, paintsHighlights, typingIn } from "../dom.ts";
 import type { Utterance } from "./utterances.ts";
 import { Part } from "../lifecycle.ts";
 import type { Stop } from "../lifecycle.ts";
@@ -26,10 +26,7 @@ function inView(range: Range, port: Port) {
 }
 
 export class Painting extends Part<ReadAloud> {
-  private readonly tints =
-    typeof CSS !== "undefined" &&
-    CSS.highlights !== undefined &&
-    typeof Highlight === "function";
+  private readonly tints = paintsHighlights();
 
   private layer: HTMLElement | null = null;
   private frame: Stop | null = null;

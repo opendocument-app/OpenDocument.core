@@ -4,7 +4,7 @@
 // records each change after its `input`: an Android keyboard holds one open
 // on the word under the caret for as long as the caret stays there.
 
-import { elementOf } from "../dom.ts";
+import { dropEmptyStyle, elementOf } from "../dom.ts";
 import type { Op } from "../odr.ts";
 import type { ElementId } from "../../page-api";
 import {
@@ -22,7 +22,7 @@ import {
 import type { TextChange } from "./coalesce.ts";
 import {
   idOf,
-  isLineBox,
+  dropLineBoxes,
   paragraphOf,
   refreshLineBox,
   runOf,
@@ -31,6 +31,7 @@ import {
 import type { Place, RunPlace, Span } from "./model.ts";
 import type { StepSelection } from "./step-selection.ts";
 import type { NodePlace } from "./steps.ts";
+import { restoreStyle } from "./styles.ts";
 import type { TextStyle } from "./styles.ts";
 import { Part, type Stop } from "../lifecycle.ts";
 import type { DocumentEditor } from "./document-editor.ts";
@@ -321,20 +322,14 @@ export class Composition extends Part<DocumentEditor> {
       const style = held.element.style;
       if (held.href !== null) {
         held.element.setAttribute("href", held.href);
-        style.cssText = held.style ?? "";
-        // read first: Chrome else writes an empty one later
-        if (held.element.getAttribute("style") === "") {
-          held.element.removeAttribute("style");
-        }
+        restoreStyle(held.element, held.style);
         return;
       }
       style.removeProperty("-webkit-user-modify");
       if (held.element.matches("x-s:empty")) {
         style.removeProperty("display");
       }
-      if (style.length === 0) {
-        held.element.removeAttribute("style");
-      }
+      dropEmptyStyle(held.element);
     });
     this.held = [];
   }
@@ -567,11 +562,7 @@ export class Composition extends Part<DocumentEditor> {
       }
     });
     const paragraph = entry.paragraph;
-    Array.from(paragraph.childNodes)
-      .filter(isLineBox)
-      .forEach((box) => {
-        box.remove();
-      });
+    dropLineBoxes(paragraph);
     refreshLineBox(paragraph);
   }
 
@@ -597,10 +588,8 @@ export class Composition extends Part<DocumentEditor> {
     }
   }
 
-  /// One step for what the browser wrote into the watched runs.
-  readonly recordWritten = () => {
-    const before = this.unrecorded.length ? this.unrecorded[0].selection : null;
-    const changes: RunChange[] = [];
+  /// Puts back every watched run the browser took away.
+  private putRunsBack() {
     let first = null as HTMLElement | null;
     // the last first, as each goes ahead of what followed it
     this.unrecorded
@@ -619,15 +608,18 @@ export class Composition extends Part<DocumentEditor> {
     ) {
       this.caretInEmpty(first);
     }
+  }
+
+  /// One step for what the browser wrote into the watched runs.
+  readonly recordWritten = () => {
+    const before = this.unrecorded.length ? this.unrecorded[0].selection : null;
+    const changes: RunChange[] = [];
+    this.putRunsBack();
     for (const entry of this.unrecorded) {
       const after = entry.run.textContent;
       if (after !== "") {
         // Chrome leaves it where more follows on the line
-        Array.from(entry.run.childNodes)
-          .filter(isLineBox)
-          .forEach((box) => {
-            box.remove();
-          });
+        dropLineBoxes(entry.run);
       }
       if (after === entry.before) {
         continue;

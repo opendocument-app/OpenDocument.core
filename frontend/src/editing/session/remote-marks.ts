@@ -2,7 +2,7 @@
 // never sees them: a tint of ranges and a caret with a label. See
 // `docs/design/collaborative-editing.md`, presence item 5.
 
-import { elementOf } from "../../dom.ts";
+import { elementOf, paintsHighlights, reducedMotion } from "../../dom.ts";
 import { define } from "../../lifecycle.ts";
 import type {
   Edge,
@@ -48,14 +48,7 @@ interface DrawnMark {
 
 const GLIDE = "transform 80ms linear";
 const LABEL_SHOWN = 3000;
-const tints = typeof CSS !== "undefined" && CSS.highlights !== undefined;
-
-function reducedMotion() {
-  return (
-    typeof window.matchMedia === "function" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
-}
+const tints = paintsHighlights();
 
 /// The line box @p caret, a collapsed range, sits on; null where it shows
 /// nothing, as in an element without text.

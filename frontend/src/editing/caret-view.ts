@@ -1,6 +1,6 @@
 // Keeps the caret on the screen.
 
-import { elementOf } from "../dom.ts";
+import { elementOf, viewportRect } from "../dom.ts";
 import type { Context } from "../lifecycle.ts";
 
 /// How far @p from to @p to lies outside @p start to @p end, signed.
@@ -20,9 +20,7 @@ export function revealCaret(context: Context) {
   const node = caret.startContainer;
   // an empty line has no rect of its own
   const measured = caret.getClientRects().length > 0 ? caret : elementOf(node)!;
-  const rect = context.scriptApi.getViewportRect
-    ? context.scriptApi.getViewportRect(measured)!
-    : measured.getBoundingClientRect();
+  const rect = viewportRect(context.scriptApi, measured);
   const port = context.port;
   const shown = port.shown;
   const x = past(rect.left, rect.right, shown.left, shown.right);

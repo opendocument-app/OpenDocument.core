@@ -1,7 +1,7 @@
 // Where the caret and the selection are: a place is a run and an offset into
 // its text, or a paragraph that holds none.
 
-import { elementOf } from "../dom.ts";
+import { elementOf, statedRange } from "../dom.ts";
 import type { Boundary } from "../odr.ts";
 import {
   breaksOf,
@@ -675,12 +675,7 @@ export class Caret extends Part<DocumentEditor> {
   /// The range an event states, or the selection where it states none - which
   /// is what a browser lacking `getTargetRanges` leaves us.
   spanOf(event: RangeSource): Span | null {
-    const ranges =
-      typeof event.getTargetRanges === "function"
-        ? event.getTargetRanges()
-        : [];
-    let range: Range | StaticRange | null | undefined =
-      ranges.length === 1 ? ranges[0] : undefined;
+    let range: Range | StaticRange | null | undefined = statedRange(event);
     if (range === undefined) {
       const selection = this.context.selection();
       if (selection === null || selection.rangeCount === 0) {

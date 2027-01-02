@@ -122,6 +122,15 @@ export function isLineBox(node: Node) {
   );
 }
 
+/// Takes the line boxes right in @p parent away.
+export function dropLineBoxes(parent: Element) {
+  Array.from(parent.childNodes)
+    .filter(isLineBox)
+    .forEach((box) => {
+      box.remove();
+    });
+}
+
 /// The line box @p paragraph ends with, or null.
 export function lineBoxOf(paragraph: Node) {
   const last = paragraph.lastChild;
