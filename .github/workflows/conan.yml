@@ -7,6 +7,8 @@ on:
 env:
   CCACHE_DIR: ${{ github.workspace }}/.ccache
   CCACHE_MAXSIZE: 1G
+  # conan builds odrcore in a folder with a new name each time
+  CCACHE_BASEDIR: ${{ github.workspace }}
   CCACHE_KEY_SUFFIX: r1
   CONAN_HOME: ${{ github.workspace }}/.conan2
   CONAN_KEY_SUFFIX: r1
@@ -45,25 +47,26 @@ jobs:
       - name: get version
         run: echo "VERSION=${GITHUB_REF_NAME:1}" >> "$GITHUB_ENV"
 
-      - name: cache conan
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      # What a tag saves no other run can restore, so this job only takes what
+      # `build-test-downstream` saves on main.
+      - name: restore conan
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
           path: ${{ env.CONAN_HOME }}
-          key: conan-${{ matrix.host_profile }}-${{ env.CONAN_KEY_SUFFIX }}
+          key: conan-downstream-${{ matrix.host_profile }}-${{ env.CONAN_KEY_SUFFIX }}-${{ hashFiles('conanfile.py', 'conan.lock', '.github/config/conan/**') }}
           restore-keys: |
-            conan-${{ matrix.host_profile }}-
             conan-downstream-${{ matrix.host_profile }}-${{ env.CONAN_KEY_SUFFIX }}-
 
       - name: conan config
         run: conan config install .github/config/conan
 
-      - name: cache ccache
-        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
+      - name: restore ccache
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5
         with:
           path: ${{ env.CCACHE_DIR }}
-          key: ccache-${{ matrix.host_profile }}-${{ env.CCACHE_KEY_SUFFIX }}
+          key: ccache-downstream-${{ matrix.host_profile }}-${{ env.CCACHE_KEY_SUFFIX }}-${{ github.run_id }}
           restore-keys: |
-            ccache-${{ matrix.host_profile }}-
+            ccache-downstream-${{ matrix.host_profile }}-${{ env.CCACHE_KEY_SUFFIX }}-
 
       - name: conan install
         run: >
