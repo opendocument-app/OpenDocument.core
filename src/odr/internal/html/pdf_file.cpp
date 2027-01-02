@@ -489,21 +489,67 @@ std::string svg_path_d(const std::vector<pdf::Subpath> &subpaths,
   return std::move(d).str();
 }
 
-/// A painted path as an SVG `<path .../>` fragment in the page viewBox, or ""
-/// when it paints nothing. `clip_id` and `fill_url_id`, when non-empty, name a
-/// `<clipPath>` and a paint server (gradient or tiling pattern) to reference.
+/// Markup in the page viewBox, and what the group around it applies.
+struct SvgFragment {
+  std::string markup{};
+  std::string clip_id{}; ///< the `<clipPath>`, "" for none
+  std::string blend{};   ///< the css blend mode, "" for none
+};
+
+/// Puts fragments behind each other, a run of one clip in one group: Firefox
+/// takes minutes over thousands of paths that are clipped one by one.
+class SvgFragmentWriter {
+public:
+  /// What @p fragment adds to the markup so far.
+  std::string add(const SvgFragment &fragment) {
+    const bool blends = !fragment.blend.empty();
+    std::string result;
+    // a group isolates what is in it, so one that blends does so as a whole
+    if (blends || m_blends || fragment.clip_id != m_clip_id) {
+      result = close();
+      if (blends || !fragment.clip_id.empty()) {
+        result += "<g";
+        if (!fragment.clip_id.empty()) {
+          result += " clip-path=\"url(#" + fragment.clip_id + ")\"";
+        }
+        if (blends) {
+          result += " style=\"mix-blend-mode:" + fragment.blend + '"';
+        }
+        result += '>';
+        m_open = true;
+      }
+      m_clip_id = fragment.clip_id;
+      m_blends = blends;
+    }
+    result += fragment.markup;
+    return result;
+  }
+
+  /// Closes the group that is open, if any.
+  std::string close() {
+    const bool open = std::exchange(m_open, false);
+    m_clip_id.clear();
+    m_blends = false;
+    return open ? "</g>" : "";
+  }
+
+private:
+  bool m_open{false};
+  bool m_blends{false};
+  std::string m_clip_id;
+};
+
+/// A painted path as an SVG `<path .../>` in the page viewBox, or "" when it
+/// paints nothing. `fill_url_id`, when non-empty, names a paint server
+/// (gradient or tiling pattern) to reference.
 std::string svg_path_fragment(const pdf::PathElement &path,
                               const util::math::Transform2D &to_box,
-                              const std::string &clip_id,
                               const std::string &fill_url_id) {
   if ((!path.fill && !path.stroke) || path.subpaths.empty()) {
     return {};
   }
   std::ostringstream f;
   f << "<path d=\"" << svg_path_d(path.subpaths, to_box) << '"';
-  if (!clip_id.empty()) {
-    f << " clip-path=\"url(#" << clip_id << ")\"";
-  }
 
   if (path.fill) {
     if (!fill_url_id.empty()) {
@@ -554,11 +600,6 @@ std::string svg_path_fragment(const pdf::PathElement &path,
         f << " stroke-dashoffset=\"" << round2(path.dash_phase) << '"';
       }
     }
-  }
-
-  if (const std::string blend = blend_mode_to_css(path.blend_mode);
-      !blend.empty()) {
-    f << " style=\"mix-blend-mode:" << blend << '"';
   }
 
   f << "/>";
@@ -623,11 +664,9 @@ private:
 };
 
 /// Emits an image in the flipped unit square (ISO 32000-1 8.10.5), or empty.
-/// Apply clip_id to a wrapper so clipping stays in page coordinates.
 /// @p mask_id names the `<mask>` holding a JPEG's alpha; empty for none.
 std::string svg_image_fragment(const pdf::ImageElement &image,
                                const util::math::Transform2D &to_box,
-                               const std::string &clip_id,
                                const std::string &mask_id,
                                ImageRegistry &images) {
   if (image.data.empty()) {
@@ -638,9 +677,6 @@ std::string svg_image_fragment(const pdf::ImageElement &image,
   const util::math::Transform2D m = flip * image.transform * to_box;
 
   std::ostringstream f;
-  if (!clip_id.empty()) {
-    f << "<g clip-path=\"url(#" << clip_id << ")\">";
-  }
   f << R"(<image width="1" height="1" preserveAspectRatio="none" transform=")"
     << svg_matrix(m) << '"';
   if (image.alpha < 1) {
@@ -649,14 +685,7 @@ std::string svg_image_fragment(const pdf::ImageElement &image,
   if (!mask_id.empty()) {
     f << " mask=\"url(#" << mask_id << ")\"";
   }
-  if (const std::string blend = blend_mode_to_css(image.blend_mode);
-      !blend.empty()) {
-    f << " style=\"mix-blend-mode:" << blend << '"';
-  }
   f << " href=\"" << xml::escape_attribute(images.url(image)) << "\"/>";
-  if (!clip_id.empty()) {
-    f << "</g>";
-  }
   return std::move(f).str();
 }
 
@@ -853,26 +882,19 @@ public:
 };
 
 /// An `sh` shading flood as an SVG `<rect>` spanning the page box, filled with
-/// `gradient_id`; `clip_id` (and the gradient's own extent) bound the paint.
+/// `gradient_id`; the clip (and the gradient's own extent) bound the paint.
 /// "" when the shading produced no gradient.
 std::string svg_shading_fragment(const std::string &gradient_id,
-                                 const std::string &clip_id, const double width,
-                                 const double height, const double alpha,
-                                 const std::string &blend_mode) {
+                                 const double width, const double height,
+                                 const double alpha) {
   if (gradient_id.empty()) {
     return {};
   }
   std::ostringstream f;
   f << "<rect x=\"0\" y=\"0\" width=\"" << round2(width) << "\" height=\""
     << round2(height) << "\" fill=\"url(#" << gradient_id << ")\"";
-  if (!clip_id.empty()) {
-    f << " clip-path=\"url(#" << clip_id << ")\"";
-  }
   if (alpha < 1) {
     f << " opacity=\"" << round2(alpha) << '"';
-  }
-  if (const std::string blend = blend_mode_to_css(blend_mode); !blend.empty()) {
-    f << " style=\"mix-blend-mode:" << blend << '"';
   }
   f << "/>";
   return std::move(f).str();
@@ -907,6 +929,7 @@ public:
     // Tile content is laid out in pattern space (identity page transform); the
     // y-flip and placement live in `patternTransform`.
     std::ostringstream tile;
+    SvgFragmentWriter writer;
     for (const pdf::PageElement &element :
          pdf::extract_page(pattern.content, *pattern.resources, logger)) {
       if (const auto *path = std::get_if<pdf::PathElement>(&element)) {
@@ -915,12 +938,16 @@ public:
           painted.fill_color = fill_color;
           painted.stroke_color = fill_color;
         }
-        tile << svg_path_fragment(painted, util::math::Transform2D(), "", "");
+        tile << writer.add({.markup = svg_path_fragment(
+                                painted, util::math::Transform2D(), ""),
+                            .blend = blend_mode_to_css(painted.blend_mode)});
       } else if (const auto *image = std::get_if<pdf::ImageElement>(&element)) {
-        tile << svg_image_fragment(*image, util::math::Transform2D(), "", "",
-                                   images);
+        tile << writer.add({.markup = svg_image_fragment(
+                                *image, util::math::Transform2D(), "", images),
+                            .blend = blend_mode_to_css(image->blend_mode)});
       }
     }
+    tile << writer.close();
 
     m_defs << "<pattern id=\"" << id
            << "\" patternUnits=\"userSpaceOnUse\" x=\""
@@ -950,11 +977,11 @@ public:
 class MaskRegistry;
 
 /// One graphic page element as an SVG fragment in the page viewBox,
-/// registering any clip, gradient, pattern or soft mask it needs. "" for a text
-/// element or one that paints nothing. A `GroupElement`'s children are wrapped
-/// in a single `<g>` so the group composites as a unit before its
+/// registering any clip, gradient, pattern or soft mask it needs. No markup for
+/// a text element or one that paints nothing. A `GroupElement`'s children are
+/// wrapped in a single `<g>` so the group composites as a unit before its
 /// opacity/blend/mask apply.
-std::string render_graphic_fragment(
+SvgFragment render_graphic_fragment(
     const pdf::PageElement &element, const util::math::Transform2D &to_box,
     double width, double height, ClipRegistry &clips,
     GradientRegistry &gradients, PatternRegistry &patterns, MaskRegistry &masks,
@@ -977,11 +1004,16 @@ public:
     // A fresh `SoftMask` is built for every `gs`, but many are identical (one
     // drop-shadow across a run of glyphs); dedupe on the rendered body.
     std::ostringstream body;
+    SvgFragmentWriter writer;
     for (const pdf::PageElement &element : mask.group) {
-      body << render_graphic_fragment(element, to_box, width, height, clips,
-                                      gradients, patterns, *this, images,
-                                      logger);
+      if (const SvgFragment fragment = render_graphic_fragment(
+              element, to_box, width, height, clips, gradients, patterns, *this,
+              images, logger);
+          !fragment.markup.empty()) {
+        body << writer.add(fragment);
+      }
     }
+    body << writer.close();
     std::string signature = mask.type == pdf::SoftMask::Type::alpha ? "A" : "L";
     if (mask.backdrop.has_value()) {
       signature += rgb_to_css(*mask.backdrop);
@@ -1102,7 +1134,7 @@ std::string mark_attributes(const pdf::AnnotationMark &annotation_mark,
          xml::escape_attribute(mark.dump()) + '"';
 }
 
-std::string render_graphic_fragment(
+SvgFragment render_graphic_fragment(
     const pdf::PageElement &element, const util::math::Transform2D &to_box,
     const double width, const double height, ClipRegistry &clips,
     GradientRegistry &gradients, PatternRegistry &patterns, MaskRegistry &masks,
@@ -1125,8 +1157,12 @@ std::string render_graphic_fragment(
                                               path->pattern_transform * to_box,
                                               path->fill_color, images, logger);
     }
-    return wrap_mask(svg_path_fragment(*path, to_box, clip_id, fill_url_id),
-                     path->soft_mask);
+    return {
+        .markup = wrap_mask(svg_path_fragment(*path, to_box, fill_url_id),
+                            path->soft_mask),
+        .clip_id = clip_id,
+        .blend = blend_mode_to_css(path->blend_mode),
+    };
   }
   if (const auto *shading = std::get_if<pdf::ShadingElement>(&element)) {
     if (shading->shading == nullptr) {
@@ -1135,9 +1171,13 @@ std::string render_graphic_fragment(
     const std::string clip_id = clips.register_clip(shading->clip, to_box);
     const std::string gradient_id = gradients.register_gradient(
         *shading->shading, shading->transform * to_box);
-    return wrap_mask(svg_shading_fragment(gradient_id, clip_id, width, height,
-                                          shading->alpha, shading->blend_mode),
-                     shading->soft_mask);
+    return {
+        .markup = wrap_mask(
+            svg_shading_fragment(gradient_id, width, height, shading->alpha),
+            shading->soft_mask),
+        .clip_id = clip_id,
+        .blend = blend_mode_to_css(shading->blend_mode),
+    };
   }
   if (const auto *image = std::get_if<pdf::ImageElement>(&element)) {
     const std::string clip_id = clips.register_clip(image->clip, to_box);
@@ -1145,32 +1185,42 @@ std::string render_graphic_fragment(
                                     ? ""
                                     : masks.register_image_mask(images.url(
                                           image->alpha_mask, "image/png"));
-    return wrap_mask(
-        svg_image_fragment(*image, to_box, clip_id, mask_id, images),
-        image->soft_mask);
+    return {
+        .markup = wrap_mask(svg_image_fragment(*image, to_box, mask_id, images),
+                            image->soft_mask),
+        .clip_id = clip_id,
+        .blend = blend_mode_to_css(image->blend_mode),
+    };
   }
   if (const auto *group = std::get_if<pdf::GroupElement>(&element)) {
     if (group->children == nullptr) {
       return {};
     }
     std::string inner;
+    SvgFragmentWriter writer;
     for (const pdf::PageElement &child : group->children->elements) {
-      inner +=
-          render_graphic_fragment(child, to_box, width, height, clips,
-                                  gradients, patterns, masks, images, logger);
+      if (const SvgFragment fragment = render_graphic_fragment(
+              child, to_box, width, height, clips, gradients, patterns, masks,
+              images, logger);
+          !fragment.markup.empty()) {
+        inner += writer.add(fragment);
+      }
     }
+    inner += writer.close();
     if (const pdf::Annotation *annotation = group->annotation;
         annotation != nullptr && annotation->mark.has_value()) {
-      return inner.empty()
-                 ? inner
-                 : "<g" +
-                       mark_attributes(*annotation->mark,
-                                       annotation->object_reference, to_box) +
-                       '>' + inner + "</g>";
+      if (inner.empty()) {
+        return {};
+      }
+      return {.markup = "<g" +
+                        mark_attributes(*annotation->mark,
+                                        annotation->object_reference, to_box) +
+                        '>' + inner + "</g>"};
     }
-    return wrap_effects(std::move(inner), group->alpha, group->soft_mask,
-                        group->blend_mode, to_box, width, height, clips,
-                        gradients, patterns, masks, images, logger);
+    return {.markup =
+                wrap_effects(std::move(inner), group->alpha, group->soft_mask,
+                             group->blend_mode, to_box, width, height, clips,
+                             gradients, patterns, masks, images, logger)};
   }
   return {};
 }
@@ -1697,7 +1747,7 @@ public:
     std::vector<VisRunOut> runs;
   };
   struct PathOut {
-    std::string svg;
+    SvgFragment svg;
   };
   /// Visual-layer paint-order item: a glyph line block, or an SVG fragment.
   using VisItem = std::variant<VisLineOut, PathOut>;
@@ -1956,7 +2006,7 @@ public:
         if (handle_graphic_element(
                 element, to_box, width, height, clips, gradients, patterns,
                 masks, images, m_logger, [&] { vis_close_line(); },
-                [&](std::string frag) {
+                [&](SvgFragment frag) {
                   page_out.vis_items.push_back(PathOut{std::move(frag)});
                 })) {
           continue;
@@ -2523,7 +2573,7 @@ public:
     std::vector<SingleRunOut> runs;
   };
   struct SinglePathOut {
-    std::string svg;
+    SvgFragment svg;
   };
   using SingleItem = std::variant<SingleLineOut, SinglePathOut>;
 
@@ -2697,7 +2747,7 @@ public:
         if (handle_graphic_element(
                 element, to_box, width, height, clips, gradients, patterns,
                 masks, images, m_logger, [&] { close_line(); },
-                [&](std::string frag) {
+                [&](SvgFragment frag) {
                   page_out.items.push_back(SinglePathOut{std::move(frag)});
                 })) {
           continue;
@@ -3222,9 +3272,10 @@ public:
       out.write_raw("</defs></svg>");
     }
     bool svg_open = false;
+    SvgFragmentWriter writer;
     const auto close_svg = [&] {
       if (svg_open) {
-        out.write_raw("</svg>");
+        out.write_raw(writer.close() + "</svg>");
         svg_open = false;
       }
     };
@@ -3237,7 +3288,7 @@ public:
           out.write_raw(std::move(open).str());
           svg_open = true;
         }
-        out.write_raw(path->svg);
+        out.write_raw(writer.add(path->svg));
       } else {
         close_svg();
         write_line(std::get<LineT>(item));
@@ -3644,10 +3695,10 @@ public:
     if (std::holds_alternative<pdf::TextElement>(element)) {
       return false;
     }
-    std::string frag =
+    SvgFragment frag =
         render_graphic_fragment(element, to_box, width, height, clips,
                                 gradients, patterns, masks, images, logger);
-    if (!frag.empty()) {
+    if (!frag.markup.empty()) {
       close_line();
       push_svg(std::move(frag));
     }

@@ -520,6 +520,49 @@ TEST(html, a_pdf_text_clip_is_drawn_in_the_embedded_font) {
   EXPECT_NE(page.find("clip-path=\"url(#" + id + ")\""), std::string::npos);
 }
 
+TEST(html, pdf_paths_of_one_clip_share_a_group) {
+  const std::string pdf =
+      test::pdf::PdfFileBuilder()
+          .object("<< /Type /Catalog /Pages 2 0 R >>")
+          .object("<< /Type /Pages /Kids [3 0 R] /Count 1 >>")
+          .object("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 99 99] "
+                  "/Contents 4 0 R "
+                  "/Resources << /ExtGState << /M << /BM /Multiply >> >> >> >>")
+          .stream_object("", "0 0 9 9 re f "
+                             "q 0 0 50 50 re W n 1 1 2 2 re f 3 3 2 2 re f "
+                             "/M gs 5 5 2 2 re f 6 6 2 2 re f Q "
+                             "0 0 60 60 re W n 7 7 2 2 re f")
+          .trailer("/Root 1 0 R")
+          .build_classic();
+  std::ostringstream out;
+  html::translate(open(File::from_memory(pdf)), {})
+      .list_views()
+      .at(0)
+      .write_html(out);
+  const std::string page = std::move(out).str();
+
+  const std::size_t begin = page.find("<svg class=\"s\"");
+  ASSERT_NE(begin, std::string::npos);
+  std::string shape;
+  for (std::size_t at = begin; at < page.find("</svg>", begin); ++at) {
+    const std::string_view rest = std::string_view(page).substr(at);
+    if (rest.starts_with("<path")) {
+      shape += 'p';
+    } else if (rest.starts_with("<g clip-path=\"url(#c1_1)\">")) {
+      shape += "1(";
+    } else if (rest.starts_with("<g clip-path=\"url(#c1_1)\" "
+                                "style=\"mix-blend-mode:multiply\">")) {
+      shape += "1m(";
+    } else if (rest.starts_with("<g clip-path=\"url(#c1_2)\">")) {
+      shape += "2(";
+    } else if (rest.starts_with("</g>")) {
+      shape += ')';
+    }
+  }
+  // what blends keeps a group of its own, which would isolate it otherwise
+  EXPECT_EQ(shape, "p1(pp)1m(p)1m(p)2(p)");
+}
+
 // Reflowed to the viewport there is no page box to inset the text.
 TEST(html, flowing_text_is_inset_from_the_screen_edge) {
   HtmlConfig config;
