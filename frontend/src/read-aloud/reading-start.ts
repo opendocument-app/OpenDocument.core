@@ -1,6 +1,5 @@
 // What is read, and where reading starts.
 
-import { elementOf } from "../dom.ts";
 import { hidden, walker } from "../text-blocks.ts";
 import { atom, pending, readable, reject } from "./blocks.ts";
 import { Part } from "../lifecycle.ts";
@@ -13,19 +12,6 @@ interface Shown {
   left: number;
   bottom: number;
   right: number;
-}
-
-/// A slide, which a presentation reads one at a time. A pdf page or a
-/// sheet is not in `.odr-pages`.
-export function slideOf(node: Node) {
-  const element = elementOf(node);
-  const page = element?.closest(".odr-page") ?? null;
-  return page !== null &&
-    page.parentElement !== null &&
-    page.parentElement.classList.contains("odr-pages") &&
-    !page.parentElement.classList.contains("odr-pagination-column")
-    ? page
-    : null;
 }
 
 /// What of the port shows content. A sheet's headers stick over its cells,
@@ -97,9 +83,17 @@ export class ReadingStart extends Part<ReadAloud> {
     );
   }
 
+  /// The node reading @p from starts at, null for the start of the text.
+  nodeFor(root: Element, from?: "selection" | "view" | "start") {
+    return from === "start"
+      ? null
+      : ((from === "selection" ? this.selected(root) : null) ??
+          this.firstInView(root));
+  }
+
   /// The node reading from the selection starts at: a sheet's pinned cell,
   /// or where the selection starts, in the source of a paginated view.
-  selected(root: Element): Node | null {
+  private selected(root: Element): Node | null {
     const sheet = this.sheetShown();
     if (sheet !== null) {
       const pin = sheet.pinned();
@@ -142,7 +136,7 @@ export class ReadingStart extends Part<ReadAloud> {
 
   /// The first text in reading order that shows, or a chunk in view that has
   /// not loaded; else the page shown, else the first text after the view.
-  firstInView(root: Element): Node | null {
+  private firstInView(root: Element): Node | null {
     const view = this.parts.fragments;
     const paginated =
       view !== undefined && view.active() && view.source === root;

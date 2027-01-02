@@ -1,39 +1,14 @@
 // Where the voice is, drawn over the page and kept in view.
 
-import { typingIn } from "../dom.ts";
-import type { Boundary } from "../odr.ts";
-import type { UtterancePiece, Utterance } from "./utterances.ts";
+import { elementOf, typingIn } from "../dom.ts";
+import type { Utterance } from "./utterances.ts";
 import { Part } from "../lifecycle.ts";
 import type { Stop } from "../lifecycle.ts";
 import type { Port } from "../base/port.ts";
 import type { ReadAloud } from "./read-aloud.ts";
 
-interface PlacedRect {
-  rect: DOMRect;
-  outline: boolean;
-}
-
 // the reader's own scroll wins over following the voice for this long
 const SCROLLED_AWAY = 5000;
-
-function cellOf(utterance: Utterance) {
-  const owner = utterance.block.owners[0];
-  return owner !== null && owner.closest(".odr-sheet") !== null
-    ? owner.closest("td")
-    : null;
-}
-
-function paint(name: string, ranges: Range[]) {
-  if (ranges.length === 0) {
-    CSS.highlights.delete(name);
-    return;
-  }
-  const highlight = new Highlight();
-  ranges.forEach((range) => {
-    highlight.add(range);
-  });
-  CSS.highlights.set(name, highlight);
-}
 
 function inView(range: Range, port: Port) {
   const rects = range.getClientRects();
@@ -57,60 +32,55 @@ export class Painting extends Part<ReadAloud> {
     typeof Highlight === "function";
 
   private layer: HTMLElement | null = null;
-  private readonly boxes: HTMLElement[] = [];
   private frame: Stop | null = null;
-  private styled = false;
   private scrolledAt = -Infinity;
 
-  /// Where the pages a paginated view projects show a point of its source,
+  /// Where the pages a paginated view projects show @p range of its source,
   /// null where they do not yet.
-  private shown(node: Node, offset: number): Boundary | null {
+  private shown(range: Range): Range | null {
     const view = this.parts.fragments;
-    if (view === undefined || !view.active() || !view.source.contains(node)) {
-      return [node, offset];
+    if (!view?.active() || !view.source.contains(range.startContainer)) {
+      return range;
     }
-    const point = view.sourcePoint(node, offset);
-    return point === null ? null : view.viewPoint(point);
-  }
-
-  private edge(piece: UtterancePiece, at: number) {
-    const node = piece.node!;
-    if (node.nodeType === Node.TEXT_NODE) {
-      return this.shown(node, piece.offset + at - piece.begin);
+    const start = view.sourcePoint(range.startContainer, range.startOffset);
+    const end = view.sourcePoint(range.endContainer, range.endOffset);
+    const from = start && view.viewPoint(start);
+    const to = end && view.viewPoint(end);
+    if (!from || !to) {
+      return null;
     }
-    const parent = node.parentNode!;
-    const index = Array.prototype.indexOf.call(parent.childNodes, node);
-    return this.shown(parent, at > piece.begin ? index + 1 : index);
+    const result = document.createRange();
+    result.setStart(from[0], from[1]);
+    result.setEnd(to[0], to[1]);
+    return result;
   }
 
   /// The DOM ranges `[begin, end)` of @p utterance covers, as shown: one
   /// for each node it came from, so what lies between, a list's marker or
   /// the space between two lines, is not painted.
-  rangesOf(utterance: Utterance, begin: number, end: number) {
+  private rangesOf(utterance: Utterance, begin: number, end: number) {
+    const from = utterance.from + begin;
+    const to = Math.min(utterance.from + end, utterance.to);
     const ranges: Range[] = [];
-    utterance.pieces.forEach((piece) => {
-      if (
-        piece.node === null ||
-        !piece.node.isConnected ||
-        piece.end <= begin ||
-        piece.begin >= end
-      ) {
-        return;
-      }
-      const start = this.edge(piece, Math.max(begin, piece.begin));
-      const stop = this.edge(piece, Math.min(end, piece.end));
-      if (start === null || stop === null) {
+    utterance.block.pieces.forEach((piece) => {
+      const node = piece.node;
+      if (!node?.isConnected || piece.end <= from || piece.begin >= to) {
         return;
       }
       const range = document.createRange();
-      try {
-        range.setStart(start[0], start[1]);
-        range.setEnd(stop[0], stop[1]);
-      } catch {
-        // an edit took the offset away
-        return;
+      if (node.nodeType === Node.TEXT_NODE) {
+        // a search or an edit may have cut it since
+        const at = (offset: number) =>
+          Math.min(offset - piece.begin, node.nodeValue!.length);
+        range.setStart(node, at(Math.max(from, piece.begin)));
+        range.setEnd(node, at(Math.min(to, piece.end)));
+      } else {
+        range.selectNode(node);
       }
-      ranges.push(range);
+      const shown = this.shown(range);
+      if (shown !== null) {
+        ranges.push(shown);
+      }
     });
     return ranges;
   }
@@ -122,99 +92,84 @@ export class Painting extends Part<ReadAloud> {
       : `odr-read-${this.context.id}-${key}`;
   }
 
-  private ensureStyle() {
-    if (this.styled) {
-      return;
+  private ensureLayer(): HTMLElement {
+    if (this.layer !== null) {
+      return this.layer;
     }
-    this.styled = true;
     const style = document.createElement("style");
     style.textContent =
       `@media screen{::highlight(${this.nameOf("block")}){background-color:rgba(255,213,0,.25)}` +
       `::highlight(${this.nameOf("word")}){background-color:rgba(255,170,0,.55)}}` +
       "@media print{.odr-read-layer{display:none}}" +
-      ".odr-read-box{position:absolute;left:0;top:0;box-sizing:border-box;border-radius:2px}";
+      ".odr-read-layer{position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;overflow:hidden;z-index:2147483645}" +
+      ".odr-read-box{position:absolute;box-sizing:border-box;border-radius:2px;background:rgba(255,213,0,.25)}" +
+      ".odr-read-box.odr-read-cell{background:none;border:2px solid rgb(255,170,0)}";
     document.head.appendChild(style);
     this.context.own(() => style.remove());
-  }
-
-  private ensureLayer() {
-    if (this.layer !== null) {
-      return;
-    }
     // past `<body>`, the editable root, and fixed, so a scroll only moves
     // what is placed in it
-    this.layer = document.createElement("div");
-    this.layer.className = "odr-read-layer";
-    this.layer.setAttribute("aria-hidden", "true");
-    this.layer.style.cssText =
-      "position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:2147483645";
-    document.documentElement.appendChild(this.layer);
-    this.context.own(() => this.layer!.remove());
+    const layer = document.createElement("div");
+    layer.className = "odr-read-layer";
+    layer.setAttribute("aria-hidden", "true");
+    document.documentElement.appendChild(layer);
+    this.context.own(() => layer.remove());
+    return (this.layer = layer);
   }
 
-  /// Boxes over @p rects: a sheet's cell, outlined as a selection is, and
-  /// the block where the browser paints no highlight.
-  private place(rects: PlacedRect[]) {
-    this.context.port.clip(this.layer!);
-    let used = 0;
-    rects.forEach((given) => {
-      const rect = given.rect;
-      if (rect.width === 0 && rect.height === 0) {
-        return;
-      }
-      let box = this.boxes[used];
-      if (box === undefined) {
-        box = document.createElement("div");
-        box.className = "odr-read-box";
-        this.layer!.appendChild(box);
-        this.boxes.push(box);
-      }
-      box.style.border = given.outline ? "2px solid rgb(255,170,0)" : "none";
-      box.style.background = given.outline ? "none" : "rgba(255,213,0,.25)";
-      box.style.width = `${rect.width}px`;
-      box.style.height = `${rect.height}px`;
-      box.style.transform = `translate(${rect.left}px,${rect.top}px)`;
-      box.style.display = "";
-      ++used;
-    });
-    for (let i = used; i < this.boxes.length; ++i) {
-      this.boxes[i].style.display = "none";
+  private paint(key: string, ranges: Range[]) {
+    if (ranges.length === 0) {
+      CSS.highlights.delete(this.nameOf(key));
+      return;
     }
+    const highlight = new Highlight();
+    ranges.forEach((range) => highlight.add(range));
+    CSS.highlights.set(this.nameOf(key), highlight);
   }
 
+  private place(rect: DOMRect, clazz: string) {
+    if (rect.width === 0 && rect.height === 0) {
+      return;
+    }
+    const box = document.createElement("div");
+    box.className = clazz;
+    box.style.left = `${rect.left}px`;
+    box.style.top = `${rect.top}px`;
+    box.style.width = `${rect.width}px`;
+    box.style.height = `${rect.height}px`;
+    this.layer!.appendChild(box);
+  }
+
+  /// Paints the block and the word. A sheet's cell is outlined as a selection
+  /// is, and the block boxed where the browser paints no highlight.
   private readonly draw = () => {
     this.frame = null;
-    this.ensureStyle();
-    const utterance =
-      this.owner.state === null ? null : this.owner.state.current;
-    const block =
-      utterance === null
-        ? []
-        : this.rangesOf(utterance, 0, utterance.text.length);
-    const word =
-      utterance === null || utterance.stale || utterance.word === null
-        ? []
-        : this.rangesOf(utterance, utterance.word[0], utterance.word[1]);
+    const utterance = this.owner.reading?.current;
+    if (!utterance) {
+      return;
+    }
+    const layer = this.ensureLayer();
+    const block = this.rangesOf(utterance, 0, utterance.text.length);
+    const cell = utterance.block.owners[0].closest(".odr-sheet td");
+    const rects = this.tints
+      ? []
+      : block.map((range) => Array.from(range.getClientRects()));
+    const outline = cell?.getBoundingClientRect();
+    this.context.port.clip(layer);
+    layer.textContent = "";
     if (this.tints) {
-      paint(this.nameOf("block"), block);
-      paint(this.nameOf("word"), word);
+      const word = utterance.word;
+      this.paint("block", block);
+      this.paint(
+        "word",
+        word === null ? [] : this.rangesOf(utterance, ...word),
+      );
     }
-    const rects: PlacedRect[] = [];
-    const cell = utterance === null ? null : cellOf(utterance);
-    if (cell !== null) {
-      rects.push({ rect: cell.getBoundingClientRect(), outline: true });
+    if (outline) {
+      this.place(outline, "odr-read-box odr-read-cell");
     }
-    if (!this.tints) {
-      block.forEach((range) => {
-        Array.from(range.getClientRects()).forEach((rect) => {
-          rects.push({ rect, outline: false });
-        });
-      });
-    }
-    if (rects.length > 0 || this.layer !== null) {
-      this.ensureLayer();
-      this.place(rects);
-    }
+    rects.forEach((each) => {
+      each.forEach((rect) => this.place(rect, "odr-read-box"));
+    });
   };
 
   schedule() {
@@ -227,11 +182,11 @@ export class Painting extends Part<ReadAloud> {
       this.frame = null;
     }
     if (this.tints) {
-      CSS.highlights.delete(this.nameOf("block"));
-      CSS.highlights.delete(this.nameOf("word"));
+      this.paint("block", []);
+      this.paint("word", []);
     }
     if (this.layer !== null) {
-      this.place([]);
+      this.layer.textContent = "";
     }
   }
 
@@ -241,33 +196,25 @@ export class Painting extends Part<ReadAloud> {
     }
   };
 
-  /// Brings the first of @p ranges into view, turning to its page, unless
-  /// the reader scrolled away a moment ago. One in view stays where it is.
-  follow(ranges: Range[]) {
-    const range = ranges.length === 0 ? null : ranges[0];
-    if (range === null || Date.now() - this.scrolledAt < SCROLLED_AWAY) {
+  /// Brings `[begin, end)` of @p utterance into view, turning to its page,
+  /// unless the reader scrolled away a moment ago.
+  follow(utterance: Utterance, begin: number, end: number) {
+    if (Date.now() - this.scrolledAt < SCROLLED_AWAY) {
       return;
     }
-    if (inView(range, this.context.port)) {
+    const range = this.rangesOf(utterance, begin, end)[0];
+    if (range === undefined || inView(range, this.context.port)) {
       return;
     }
     const node = range.startContainer;
-    let element: Node | null =
-      node.nodeType === Node.ELEMENT_NODE
-        ? node.childNodes[range.startOffset] || node
-        : node;
-    if (element.nodeType !== Node.ELEMENT_NODE) {
-      element = element.parentElement;
-    }
+    const element = elementOf(node.childNodes[range.startOffset] ?? node);
     if (element === null) {
       return;
     }
     // a page a single-page layout hides, or a chunk not laid out
-    if (this.parts.chunks !== undefined) {
-      this.parts.chunks.show(element as Element);
-    }
+    this.parts.chunks?.show(element);
     if (!inView(range, this.context.port)) {
-      this.context.port.reveal(element as Element, {
+      this.context.port.reveal(element, {
         block: "center",
         inline: "nearest",
       });
@@ -276,7 +223,7 @@ export class Painting extends Part<ReadAloud> {
 
   // the text moved under the highlight
   private readonly moved = () => {
-    if (this.owner.state !== null) {
+    if (this.owner.reading !== null) {
       this.schedule();
     }
   };
@@ -312,7 +259,7 @@ export class Painting extends Part<ReadAloud> {
       window,
       "scroll",
       () => {
-        if (this.boxes.length > 0) {
+        if (this.layer?.firstChild) {
           this.schedule();
         }
       },

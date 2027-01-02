@@ -87,6 +87,7 @@
           );
           check("then the last paragraph, and no header or footer", texts[12] === "The end.", texts[12]);
           check("the end is a null", host.last() === null);
+          check("after which there is nothing to step to", !odr.readAloud.previous() && !odr.readAloud.next());
           var utterances = host.sent.filter(function (detail) {
             return detail !== null;
           });
@@ -126,6 +127,12 @@
         .then(function () {
           check("the block is highlighted", host.highlight("odr-read-block") === "Title", host.highlight("odr-read-block"));
           note("a block that a search has split since it was sent");
+          odr.search("e");
+          return frames();
+        })
+        .then(function () {
+          check("what is left of it stays highlighted", host.highlight("odr-read-block") === "Titl", host.highlight("odr-read-block"));
+          odr.resetSearch();
           odr.search("paragraph");
           var count = host.sent.length;
           odr.readAloud.done(odr.readAloud.current().id);
