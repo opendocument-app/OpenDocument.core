@@ -234,6 +234,8 @@ class Reader {
   /// How many blocks the walk is in. At 0 the space at either end is copied
   /// text, not what a block collapses.
   private depth = 0;
+  /// Whether a picture was left out since the last paragraph closed.
+  private leftOut = false;
 
   constructor(pictures: string[], takes: Takes) {
     this.pictures = pictures;
@@ -274,6 +276,8 @@ class Reader {
     if (element.dataset.picture !== undefined) {
       if (this.takes.pictures) {
         this.picture(element, style, around);
+      } else {
+        this.leftOut = true;
       }
       return;
     }
@@ -385,7 +389,9 @@ class Reader {
 
   private close() {
     const paragraph = this.current;
+    const leftOut = this.leftOut;
     this.current = null;
+    this.leftOut = false;
     if (paragraph === null) {
       return;
     }
@@ -407,6 +413,10 @@ class Reader {
       inlines[0].text === "\xa0"
     ) {
       inlines.pop();
+    }
+    // it held nothing but the picture
+    if (leftOut && inlines.length === 0) {
+      this.blocks.pop();
     }
   }
 
@@ -573,7 +583,13 @@ class Reader {
     if (this.takes.tables && rows.length <= MAX_ROWS && width <= MAX_COLUMNS) {
       this.blocks.push({ kind: "table", cells: grid });
     } else {
-      this.blocks.push(...grid.map(flattened));
+      const held = grid.filter(
+        (row, r) =>
+          this.takes.pictures ||
+          row.some((cell) => cell.length > 0) ||
+          rows[r].querySelector("[data-picture]") === null,
+      );
+      this.blocks.push(...held.map(flattened));
     }
   }
 }

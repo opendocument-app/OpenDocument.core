@@ -497,6 +497,11 @@
         shape(byId(21)) === "s|*i|h\twide\t|tall\ta/b\tx|\tin\tner\t",
         shape(byId(21))
       );
+      for (const only of [`<div><img src="${gif}"><br></div>`, `<table><tr><td><img src="${gif}"></td></tr><tr><td><img src="${gif}"></td></tr></table>`]) {
+        reset(true);
+        put(22, 0);
+        check("a picture alone is refused there", !odr.editing.paste({ html: only, text: "" }) && ops().length === 0, ops());
+      }
 
       reset();
       document.body.setAttribute("data-odr-formats", "bold list level");
