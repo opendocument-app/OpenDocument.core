@@ -53,9 +53,10 @@ and `insertRows` / `deleteRows` / `insertColumns` / `deleteColumns`.
  "value": {"type": "number", "number": 12.5, "text": "12.5"}}
 ```
 
-A style op's `color` is what the cell states (null for automatic), not what a
-fill or dark mode shows. No document stamp is needed: a position means the
-same against any decode of the file.
+In the `from` of a style op, `color` and `align` are what the cell states, not
+what it shows: a null color is automatic, a null alignment follows the type of
+the value. No document stamp is needed: a position means the same against any
+decode of the file.
 
 ### 3. Editing is a browser mode, not markup
 
