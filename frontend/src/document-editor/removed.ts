@@ -153,13 +153,16 @@ export class Removed extends Part<DocumentEditor> {
   }
 
   removeElement(element: HTMLElement): Step {
-    const parent = element.parentNode!;
+    // noted as it goes: a redo of a list change before makes other boxes
+    let parent: Node;
+    let at: Node | null;
     const styled = styledLineOf(element);
-    const at = styled === null ? element.nextSibling : styled.nextSibling;
     const paragraph = element.nodeName === "BR" ? paragraphOf(element) : null;
     return {
       ops: [{ op: "removeElement", id: idOf(element) }],
       apply: () => {
+        parent = element.parentNode!;
+        at = (styled ?? element).nextSibling;
         leaving(element);
         this.took(idOf(element), element);
         parent.removeChild(element);

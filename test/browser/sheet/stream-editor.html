@@ -159,6 +159,36 @@
           check("a refused row moves it back", editor() !== null && editor().value === "half");
           press("Enter");
           check("with its cell", odr.sheet.cellAt(2, 1).textContent === "half", odr.sheet.cellAt(2, 1).textContent);
+          return wait();
+        })
+        .then(function () {
+          note("rows another's edit crosses");
+          odr.editing.receive({ type: "ack", id: sent[sent.length - 1].id, revision: ++revision });
+          odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
+          odr.editing.deleteRows();
+          return wait();
+        })
+        .then(function () {
+          receive([{ op: "setCell", sheet: 0, column: 1, row: 0, from: { type: "empty" }, value: text("theirs") }]);
+          odr.editing.receive({ type: "refuse", id: sent[sent.length - 1].id });
+          check(
+            "a refused delete puts them back, and keeps what the other wrote",
+            odr.editing.isConnected() && shownRows().indexOf("1  theirs |2 4 x half|") === 0,
+            shownRows()
+          );
+          write(2, 0, "=SUM(A2:A3)");
+          return wait();
+        })
+        .then(function () {
+          odr.editing.receive({ type: "ack", id: sent[sent.length - 1].id, revision: ++revision });
+          odrFrontend.home.parts.sheets.current().pin({ column: 0, row: 1 });
+          odr.editing.deleteRows();
+          return wait();
+        })
+        .then(function () {
+          receive([{ op: "insertRows", sheet: 0, row: 2, count: 1 }]);
+          var formula = odr.sheet.cellAt(2, 0).getAttribute("data-odr-formula");
+          check("a formula reads the rows it does in the session's order", formula === "of:=SUM([.A2:.A3])", formula);
         });
     </script>
   </body>

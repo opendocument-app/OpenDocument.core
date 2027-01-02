@@ -2,7 +2,7 @@
 // session.
 
 import type { Op } from "../odr.ts";
-import { isStrokeOp } from "./ops.ts";
+import { isStrokeOp, STRUCTURE_OPS } from "./ops.ts";
 import { Part } from "../lifecycle.ts";
 import type { WorkbookEditor } from "./workbook-editor.ts";
 
@@ -49,13 +49,23 @@ export class Remote extends Part<WorkbookEditor> {
     } catch {
       applied = false;
     }
-    if (!applied) {
-      while (this.history.entries.length > start) {
-        this.history.entries.pop()!.undo();
+    const made = this.history.entries.slice(start);
+    const takeBack = () => {
+      for (const entry of made.reverse()) {
+        entry.undo();
+        // a save since left it off the history
+        const entries = this.history.entries;
+        if (entries[entries.length - 1] === entry) {
+          entries.pop();
+        }
       }
+    };
+    if (!applied) {
+      takeBack();
     }
     this.history.applyingRemote = false;
     if (applied) {
+      this.history.sent.applied(takeBack);
       this.history.floor = this.history.entries.length;
       this.history.undone = [];
     }
@@ -65,14 +75,31 @@ export class Remote extends Part<WorkbookEditor> {
     return applied;
   };
 
-  /// Takes back the page's own @p transactions; false where it cannot.
-  readonly rollback = (transactions: number[]) => {
-    const ops = this.history.sent.inverses(transactions);
+  /// What a formula refers to after two edits of rows or columns depends on
+  /// which came first.
+  readonly needsOrder = (remote: Op[]) => {
+    const moves = (op: Op) => STRUCTURE_OPS[op.op] !== undefined;
+    return remote.some(moves) && this.history.sent.unanswered().some(moves);
+  };
+
+  readonly reorder = (moved: Op[]) =>
+    this.rewinding(moved, () => this.history.sent.reorder());
+
+  /// Runs @p change, which takes edits back and others again; in all it does
+  /// @p ops, null for what has none.
+  private rewinding<T>(ops: Op[] | null, change: () => T) {
     const resume = this.suspendAll(ops);
-    const taken = this.history.sent.rollback(transactions);
+    const result = change();
     this.owner.editors.repaintAll();
     this.parts.editing.changed();
     resume(ops);
-    return taken;
+    return result;
+  }
+
+  /// Takes back the page's own transactions from @p first on; false where it
+  /// cannot.
+  readonly rollback = (first: number) => {
+    const sent = this.history.sent;
+    return this.rewinding(sent.inverses(first), () => sent.rollback(first));
   };
 }

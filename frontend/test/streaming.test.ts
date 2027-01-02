@@ -16,7 +16,11 @@ function log() {
   const sent = sentLog(
     invert,
     (ops) => {
-      events.push("apply " + names(ops));
+      const name = ops.map((op) => op.name).join();
+      events.push("apply " + name);
+      sent.applied(() => {
+        events.push("back again " + name);
+      });
       return true;
     },
     (ops) => {
@@ -28,12 +32,28 @@ function log() {
       );
     },
   );
+  const own = new Map<number, Op[]>();
   const remember = (transaction: number, name: string) => {
-    sent.remember(transaction, [{ op: "edit", name }], () => {
+    const op = { op: "edit", name };
+    own.set(transaction, (own.get(transaction) ?? []).concat(op));
+    sent.remember(transaction, [op], () => {
       events.push("back " + name);
     });
   };
-  return { sent, events, remember };
+  /// Another's edit lands, @p before each transaction as named there.
+  const lands = (name: string, before: Record<number, string>) => {
+    for (const transaction of Object.keys(before).map(Number)) {
+      sent.rebase({
+        transaction,
+        ops: own.get(transaction) ?? [{ op: "deleteRows" }],
+        remote: [{ op: "edit", name: before[transaction] }],
+      });
+    }
+    sent.applied(() => {
+      events.push("back " + name);
+    });
+  };
+  return { sent, events, remember, lands };
 }
 
 test("a refusal takes back the newest first, and nothing answered", () => {
@@ -42,25 +62,129 @@ test("a refusal takes back the newest first, and nothing answered", () => {
   remember(2, "b");
   remember(3, "c");
   sent.acknowledged(1);
-  assert.equal(sent.rollback([1, 2, 3]), true);
-  assert.deepEqual(events, ["back c", "moved c", "back b", "moved b"]);
+  assert.equal(sent.rollback(2), true);
+  assert.deepEqual(events, ["back c", "back b", "moved c,b"]);
 });
 
-test("past another's edit a transaction is taken back by its inverse", () => {
+test("the page takes another's edit again without what it takes back", () => {
+  const { sent, events, remember, lands } = log();
+  remember(1, "a");
+  remember(1, "b");
+  remember(2, "c");
+  lands("x", { 1: "x1", 2: "x2" });
+  sent.acknowledged(1);
+  lands("y", { 2: "y2" });
+  remember(3, "d");
+  events.length = 0;
+  assert.equal(sent.rollback(2), true);
+  assert.deepEqual(events, [
+    "back d",
+    "back y",
+    "back x",
+    "back c",
+    "apply x2",
+    "apply y2",
+    "moved d,c",
+  ]);
+});
+
+test("a refusal leaves what is before it", () => {
+  const { sent, events, remember, lands } = log();
+  remember(1, "a");
+  remember(2, "b");
+  lands("x", { 1: "x1", 2: "x2" });
+  events.length = 0;
+  sent.rollback(2);
+  assert.deepEqual(events, ["back x", "back b", "apply x2", "moved b"]);
+  events.length = 0;
+  sent.rollback(1);
+  assert.deepEqual(events, ["back again x2", "back a", "apply x1", "moved a"]);
+});
+
+test("an op without an inverse is taken back past another's edit", () => {
+  const { sent, events, lands } = log();
+  sent.remember(1, [{ op: "deleteRows" }], () => {
+    events.push("back rows");
+  });
+  lands("x", { 1: "x1" });
+  events.length = 0;
+  assert.equal(sent.drop(1), null);
+  assert.equal(sent.rollback(1), true);
+  assert.deepEqual(events, ["back x", "back rows", "apply x1"]);
+});
+
+test("another's edit goes ahead of what is unanswered", () => {
+  const { sent, events, remember, lands } = log();
+  remember(1, "a");
+  remember(2, "b");
+  lands("x", { 1: "x1", 2: "x2" });
+  sent.rebase({
+    transaction: 1,
+    ops: [{ op: "edit", name: "a1" }],
+    remote: [{ op: "edit", name: "y1" }],
+  });
+  events.length = 0;
+  assert.deepEqual(sent.reorder(), { taken: true, lost: null });
+  assert.deepEqual(events, [
+    "back x",
+    "back b",
+    "back a",
+    "apply x1",
+    "apply y1",
+    "apply a1",
+    "apply b",
+  ]);
+  events.length = 0;
+  sent.rollback(2);
+  assert.deepEqual(events, ["back again b", "moved b"]);
+  events.length = 0;
+  sent.rollback(1);
+  assert.deepEqual(events, ["back again a1", "moved a1"]);
+});
+
+test("what does not go after another's edit is gone", () => {
+  const takes = new Set(["x", "a"]);
+  const sent = sentLog(
+    invert,
+    ([op]) => takes.has(op.name),
+    () => {},
+  );
+  ["a", "b", "c"].forEach((name, i) => {
+    const op = { op: "edit", name };
+    sent.remember(i + 1, [op], () => {});
+    sent.rebase({
+      transaction: i + 1,
+      ops: [op],
+      remote: [{ op: "", name: "x" }],
+    });
+  });
+  assert.deepEqual(sent.reorder(), { taken: true, lost: 2 });
+  assert.deepEqual(sent.unanswered(), [{ op: "edit", name: "a" }]);
+});
+
+test("only what leaves the elements in place is dropped on its own", () => {
+  const dropped = (op: string) => {
+    const same = (each: Op) => each;
+    const sent = sentLog(
+      same,
+      () => true,
+      () => {},
+    );
+    sent.remember(1, [{ op }], () => {});
+    return sent.drop(1) !== null;
+  };
+  assert.ok(["insertText", "setCell", "setParagraphStyle"].every(dropped));
+  assert.ok(!["restoreElement", "setParagraphList"].some(dropped));
+});
+
+test("the ops of a transaction are what they became", () => {
   const { sent, events, remember } = log();
   remember(1, "a");
   remember(1, "b");
-  sent.rebase({ transaction: 1, ops: [{ op: "edit", name: "c" }] });
-  assert.deepEqual(sent.unanswered(), [{ op: "edit", name: "c" }]);
-  assert.equal(sent.rollback([1]), true);
-  assert.deepEqual(events, ["a,b now c", "apply c", "moved c"]);
-});
-
-test("an op without an inverse cannot be taken back past another's edit", () => {
-  const { sent } = log();
-  sent.remember(1, [{ op: "deleteRows" }], () => {});
-  sent.rebase({ transaction: 1, ops: [{ op: "deleteRows" }] });
-  assert.equal(sent.rollback([1]), false);
+  const now: Op[] = [{ op: "edit", name: "c" }];
+  sent.rebase({ transaction: 1, ops: now, remote: [] });
+  assert.deepEqual(sent.unanswered(), now);
+  assert.deepEqual(events, ["a,b now c"]);
 });
 
 test("an element is put in until its transaction is answered", () => {

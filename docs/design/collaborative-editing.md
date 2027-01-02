@@ -80,12 +80,17 @@ both ways      {type: "presence", ...}                         // see Presence
   broadcasts.
 - A pushed transaction that arrives while the page has its own unanswered
   ones is ordered before them: the page transforms both ways and shows the
-  result. A refusal takes back the transaction by the inverse of its ops as
-  rewritten: an edit of both may leave nothing to take back. The ones queued
-  after it stay where it only changed texts, styles or values: its inverse goes
-  ahead of them, and they follow it as they follow another's edit. Otherwise
-  they are taken back too.
-  Where the page's transform finds a conflict it takes the work back at once
+  result. What a formula reads after two edits of rows or columns depends on
+  which came first, and some edits cannot run after the page's own. There the
+  page takes its own back, applies the pushed transaction and then its own
+  again; one that no longer applies is gone, as the session refuses it too.
+- A refusal takes the page back to where it was ahead of the transaction, by
+  the exact undo of each step since, another's too. The page then applies again
+  what the others did since. Every edit can be taken back like this, also one
+  without an inverse. The ones queued after it stay where it only changed texts,
+  styles or values: its inverse goes ahead of them, and they follow it as they
+  follow another's edit. Otherwise they are taken back too.
+- Where the page's transform finds a conflict it takes the work back at once
   and reports `EditConflict`; an acknowledgement then means page and session
   disagree, and ends the connection.
 - Created ids are `"<client>:<n>"` and never renamed: the session maps them
@@ -138,8 +143,8 @@ Ops have no side effects beyond what they carry: removing a sheet leaves
 formulas naming it as written (`#REF!` until it is restored); an implicit
 cleanup is recorded in the op's old value or dropped.
 
-Inverses serve refusal rollback, atomic apply in core (invert on failure),
-undo in a shared session and rebasing pending work. Convergence itself uses
+Inverses serve atomic apply in core (invert on failure), undo in a shared
+session and rebasing pending work. Convergence itself uses
 transform, not inversion. `deleteRows` and `deleteColumns` have no inverse
 yet, nor does a `setListStart` that joins a first item to another list: an
 envelope that fails after one leaves the document changed, and undoing one
@@ -302,7 +307,7 @@ reason over our own code; none has one yet.
   order that place differently.
 - Undo of a list change does not say what an item counted on from, so one that
   continued the list before it starts at 1 on the other pages.
-- Inverses for `deleteRows` and `deleteColumns`.
+- Inverses for `deleteRows` and `deleteColumns`, for their undo in a session.
 - Tests of disconnects, lost acknowledgements and incompatible clients;
   native WebView and browser in one session; self-hosting, upgrade and
   retention limits measured on realistic documents.

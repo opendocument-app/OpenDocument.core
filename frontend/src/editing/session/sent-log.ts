@@ -2,15 +2,26 @@
 
 import type { Op, SentLog } from "../../odr.ts";
 
-interface SentEntry {
+/// A transaction the session has not answered yet.
+interface Pending {
   transaction: number;
-  takeBack: (() => void) | null;
+  /// Rewritten past each edit of another participant that lands after it.
   ops: Op[];
   /// Whether every op has an inverse, which a rewritten one does not tell.
   invertible: boolean;
+  /// What landed after it, as it runs on the page without this transaction and
+  /// the ones after it.
+  since: Op[][];
 }
 
-function opsOf(entries: SentEntry[]) {
+/// A change of the page, by a transaction or, where that is null, by another
+/// participant.
+interface Change {
+  transaction: number | null;
+  takeBack(): void;
+}
+
+function opsOf(entries: Pending[]) {
   return entries.reduce<Op[]>((ops, entry) => ops.concat(entry.ops), []);
 }
 
@@ -28,50 +39,68 @@ export function inverseOf(ops: Op[], invert: (op: Op) => Op | null) {
   return inverse;
 }
 
-/// What an editor sent and the session has not answered yet, oldest first,
-/// each with how to take it back should the session refuse it: `takeBack`
-/// puts the page back, until another participant's edit lands after it; then
-/// the inverse of `ops`, which are rewritten past that edit. @p invert answers
-/// the op that takes one back, or null; @p apply runs ops on the page and
-/// answers whether it could; @p takenBack hears of the ops a rollback took
-/// back, @p rewritten of ops and what they became.
+/// What an editor sent and the session has not answered yet, oldest first. A
+/// refused transaction is taken back exactly: the page goes back to where it
+/// was ahead of it, and takes again what the others did since. @p invert answers
+/// the op that takes one back, or null; @p apply runs another participant's ops
+/// on the page and answers whether it could; @p takenBack hears of the ops a
+/// rollback took back, @p rewritten of ops and what they became.
 export function sentLog(
   invert: (op: Op) => Op | null,
   apply: (ops: Op[]) => boolean,
   takenBack: (inverse: Op[]) => void,
   rewritten: (before: Op[], now: Op[]) => void = () => {},
 ): SentLog {
-  let sent: SentEntry[] = [];
-  const inverseNow = (entry: SentEntry) =>
-    entry.invertible ? inverseOf(entry.ops, invert) : null;
-  /// Takes @p ops back one by one, as an inverse may depend on what the page
-  /// shows then. Answers what it ran.
-  const undoOps = (ops: Op[]) => {
-    const ran: Op[] = [];
-    for (let i = ops.length - 1; i >= 0; --i) {
-      const op = invert(ops[i]);
-      if (op === null || !apply([op])) {
-        break;
-      }
-      ran.push(op);
-    }
-    return ran;
+  let sent: Pending[] = [];
+  /// What the page did from the first of `sent` on.
+  let changes: Change[] = [];
+  const find = (transaction: number) =>
+    sent.find((entry) => entry.transaction === transaction);
+  const from = (first: number) =>
+    sent.filter((entry) => entry.transaction >= first);
+  const inverseOfAll = (entries: Pending[]) =>
+    entries.every((entry) => entry.invertible)
+      ? inverseOf(opsOf(entries), invert)
+      : null;
+  /// Takes back `changes` from @p at on, last first.
+  const rewind = (at: number) => {
+    const gone = changes.splice(at);
+    gone.reverse().forEach((change) => {
+      change.takeBack();
+    });
+  };
+  const forgetAnswered = () => {
+    const first = changes.findIndex(
+      (change) => change.transaction === sent[0]?.transaction,
+    );
+    changes = sent.length === 0 ? [] : changes.slice(first);
   };
   return {
     clear() {
       sent = [];
+      changes = [];
     },
     /// Nothing where @p transaction is null: the page is not connected.
     remember(transaction, ops, takeBack) {
       if (transaction === null) {
         return;
       }
-      sent.push({
-        transaction,
-        takeBack,
-        ops,
-        invertible: inverseOf(ops, invert) !== null,
-      });
+      changes.push({ transaction, takeBack });
+      const invertible = inverseOf(ops, invert) !== null;
+      const entry = find(transaction);
+      if (entry === undefined) {
+        sent.push({ transaction, ops: ops.slice(), invertible, since: [] });
+      } else {
+        entry.ops.push(...ops);
+        entry.invertible &&= invertible;
+      }
+    },
+    /// Notes that the page applied another participant's ops, which
+    /// @p takeBack takes back.
+    applied(takeBack) {
+      if (sent.length > 0) {
+        changes.push({ transaction: null, takeBack });
+      }
     },
     unanswered() {
       return opsOf(sent);
@@ -86,76 +115,80 @@ export function sentLog(
     },
     acknowledged(transaction) {
       sent = sent.filter((entry) => entry.transaction > transaction);
+      forgetAnswered();
     },
-    /// One take-back for what @p event's transaction sent: the inverse of its
-    /// ops as rewritten, as some of them may do nothing any more.
     rebase(event) {
-      const transaction = event.transaction;
-      const at = sent.findIndex((entry) => entry.transaction === transaction);
-      if (at === -1) {
+      const entry = find(event.transaction);
+      if (entry === undefined) {
         return;
       }
-      const invertible = sent.every(
-        (entry) => entry.transaction !== transaction || entry.invertible,
-      );
-      rewritten(
-        opsOf(sent.filter((entry) => entry.transaction === transaction)),
-        event.ops,
-      );
-      sent = sent.filter((entry) => entry.transaction !== transaction);
-      sent.splice(at, 0, {
-        transaction,
-        takeBack: null,
-        ops: event.ops,
-        invertible,
-      });
+      rewritten(entry.ops, event.ops);
+      entry.ops = event.ops;
+      entry.since.push(event.remote);
     },
-    /// The ops `rollback` of @p transactions runs, null where one has none.
-    inverses(transactions) {
-      return sent.reduceRight<Op[] | null>((ops, entry) => {
-        if (ops === null || !transactions.includes(entry.transaction)) {
-          return ops;
-        }
-        const inverse = inverseNow(entry);
-        return inverse === null ? null : ops.concat(inverse);
-      }, []);
+    /// The ops that take back the transactions from @p first on, null where one
+    /// has none.
+    inverses(first) {
+      return inverseOfAll(from(first));
     },
     /// Forgets @p transaction, and answers the ops that take it back once they
     /// were rewritten past the ones after it. Null, and nothing, where it did
     /// more than change texts, styles and values: what puts elements back or
-    /// joins them does not say where among later ones they go.
+    /// joins them does not say where among later ones they go, and a paragraph
+    /// may not find back into its list.
     drop(transaction) {
-      const inverse = this.inverses([transaction]);
+      const inverse = inverseOfAll(
+        sent.filter((entry) => entry.transaction === transaction),
+      );
       if (
         inverse === null ||
-        !inverse.every((op) => /^(insertText|deleteText|set.+)$/.test(op.op))
+        !inverse.every((op) =>
+          /^(insertText|deleteText|set(?!ParagraphList|List).+)$/.test(op.op),
+        )
       ) {
         return null;
       }
       sent = sent.filter((entry) => entry.transaction !== transaction);
+      forgetAnswered();
       return inverse;
     },
-    /// Takes back what the refused @p transactions sent, newest first. False
-    /// where one has no inverse past another participant's edit.
-    rollback(transactions) {
-      let taken = true;
-      for (let i = sent.length - 1; i >= 0; --i) {
-        const entry = sent[i];
-        if (transactions.includes(entry.transaction)) {
-          sent.splice(i, 1);
-          let inverse: Op[] | null;
-          if (entry.takeBack !== null) {
-            inverse = inverseNow(entry);
-            entry.takeBack();
-          } else {
-            inverse = entry.invertible ? undoOps(entry.ops) : [];
-            taken =
-              taken && entry.invertible && inverse.length === entry.ops.length;
-          }
-          if (inverse !== null) {
-            takenBack(inverse);
-          }
-        }
+    /// Puts the page into the order of the session: what the others did, which
+    /// `rebase` was told of, ahead of every unanswered transaction.
+    reorder() {
+      const since = sent[0].since;
+      rewind(0);
+      if (!since.every(apply)) {
+        return { taken: false, lost: null };
+      }
+      changes = [];
+      const lost = sent.find((entry) => {
+        entry.since = [];
+        const at = changes.length;
+        const taken = apply(entry.ops);
+        changes.slice(at).forEach((change) => {
+          change.transaction = entry.transaction;
+        });
+        return !taken;
+      });
+      if (lost === undefined) {
+        return { taken: true, lost: null };
+      }
+      sent = sent.slice(0, sent.indexOf(lost));
+      return { taken: true, lost: lost.transaction };
+    },
+    /// Takes back the unanswered transactions from @p first on. False where the
+    /// page cannot take again what the others did since.
+    rollback(first) {
+      const entry = find(first);
+      if (entry === undefined) {
+        return true;
+      }
+      const inverse = this.inverses(first);
+      sent = sent.filter((each) => each.transaction < first);
+      rewind(changes.findIndex((change) => change.transaction === first));
+      const taken = entry.since.every(apply);
+      if (inverse !== null) {
+        takenBack(inverse);
       }
       return taken;
     },

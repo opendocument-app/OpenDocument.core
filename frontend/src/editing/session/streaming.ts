@@ -77,11 +77,12 @@ export class Streaming extends Part<Editing> {
         continue;
       }
       pending[i].ops = mine.ops!;
-      remote = theirs.ops!;
       this.editor?.rebase?.({
         transaction: pending[i].id,
         ops: pending[i].ops,
+        remote,
       });
+      remote = theirs.ops!;
     }
     return { ops: remote, dropped, conflict: -1, reason: why };
   }
@@ -111,16 +112,35 @@ export class Streaming extends Part<Editing> {
             .map((transaction) => transaction.id);
     const gone = remote.dropped.concat(rest);
     this.forget(gone);
-    return rest.length > 0 && !this.rollback(rest) ? null : gone;
+    return rest.length > 0 && !this.rollback(rest[0]) ? null : gone;
   }
 
-  /// Takes back @p transactions, newest first; false where the editor could
+  /// Takes back the transactions from @p first on; false where the editor could
   /// not, which ends the connection.
-  private rollback(transactions: number[]) {
+  private rollback(first: number) {
     return (
-      (this.editor?.rollback?.(transactions) ?? true) ||
-      this.fail("unnameableEdit")
+      (this.editor?.rollback?.(first) ?? true) || this.fail("unnameableEdit")
     );
+  }
+
+  /// Puts another participant's edit ahead of the unanswered transactions,
+  /// and takes back those that do not go after it, which the session refuses
+  /// too. @p moved is the edit rewritten to run after them.
+  private reorder(moved: Op[]) {
+    const pending = this.outbox.unanswered().map((each) => each.id);
+    if (pending.length === 0 || this.editor?.reorder === undefined) {
+      return false;
+    }
+    const reordered = this.editor.reorder(moved);
+    const lost = reordered.lost;
+    if (lost !== null) {
+      this.forget(pending.slice(pending.indexOf(lost)));
+      this.owner.callbacks.refuse("EditConflict", {
+        transaction: lost,
+        detail: null,
+      });
+    }
+    return reordered.taken;
   }
 
   /// Tells the host that the page left the state of the session, and ends the
@@ -278,7 +298,11 @@ export class Streaming extends Part<Editing> {
     }
     // it is answered already
     this.session.refused.splice(this.session.refused.indexOf(message.id), 1);
-    if (remote.ops.length > 0 && !this.editor?.applyRemote?.(remote.ops)) {
+    if (
+      remote.ops.length > 0 &&
+      !this.editor?.applyRemote?.(remote.ops) &&
+      !this.reorder(remote.ops)
+    ) {
       return this.fail("unnameableEdit");
     }
     this.owner.presence.movePeers(remote.ops);
@@ -320,7 +344,11 @@ export class Streaming extends Part<Editing> {
         return false;
       }
     }
-    if (!this.editor?.applyRemote?.(remote.ops)) {
+    if (
+      (this.editor?.needsOrder?.(message.ops) ||
+        !this.editor?.applyRemote?.(remote.ops)) &&
+      !this.reorder(remote.ops)
+    ) {
       return this.fail("unnameableEdit");
     }
     if (this.outbox.session === null) {

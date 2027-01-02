@@ -124,6 +124,11 @@ export class Remote extends Part<DocumentEditor> {
         const paragraph = this.removed.byId(op.paragraph);
         const after =
           op.after === undefined ? null : this.removed.byId(op.after);
+        if (after !== null && !paragraph.contains(after)) {
+          throw new Error(
+            `paragraph ${op.paragraph} does not hold ${op.after}`,
+          );
+        }
         const back = this.removed.elements.get(String(op.id));
         return back === undefined
           ? this.owner.paragraphs.splitParagraph(paragraph, after, op.id)
@@ -273,6 +278,11 @@ export class Remote extends Part<DocumentEditor> {
     this.owner.composition.composedMark = null;
     return this.owner.history.withView(() => {
       const applied: Step[] = [];
+      const takeBack = () => {
+        for (const step of applied.reverse()) {
+          this.keepingSelection(step.revert.bind(step));
+        }
+      };
       try {
         for (const op of ops) {
           this.owner.sending.follow(op);
@@ -283,11 +293,10 @@ export class Remote extends Part<DocumentEditor> {
           }
         }
       } catch {
-        for (let j = applied.length - 1; j >= 0; --j) {
-          applied[j].revert();
-        }
+        takeBack();
         return false;
       }
+      this.owner.sending.sent.applied(takeBack);
       this.owner.history.done.length = 0;
       this.owner.history.undone.length = 0;
       this.owner.emptyFrames.mark();

@@ -6,7 +6,8 @@
   </head>
   <body>
     <!-- Two pages of one document take random gestures of every kind, and a
-         session passes their edits on late. In the end both show the same.
+         session passes their edits on late, or refuses them. In the end both
+         show the same.
          Needs `ODR_PAGE_WASM` for `serve`. -->
     <div id="pages"></div>
     <div id="report"></div>
@@ -19,6 +20,8 @@
       var FIRST = Number(asked.get("seed")) || 19;
       var RUNS = Number(asked.get("runs")) || (asked.has("seed") ? 1 : 60);
       var GESTURES = 40;
+      // as often, of a transaction
+      var REFUSED = 0.1;
       var transform = null;
 
       // mulberry32: a failure names the seed that reproduces it
@@ -42,8 +45,9 @@
         });
       }
 
-      /// Orders what the pages of @p pages submit, as `HtmlEditSession` does.
-      function sessionOf(pages) {
+      /// Orders what the pages of @p pages submit, as `HtmlEditSession` does, and
+      /// refuses some as @p refusing has it.
+      function sessionOf(pages, refusing) {
         var accepted = [];
         var sent = pages.map(function () {
           return [];
@@ -62,8 +66,8 @@
         function take(i, message) {
           var since = [].concat.apply([], accepted.slice(message.base));
           var moved = transform(JSON.stringify(message.ops), JSON.stringify(since), true);
-          if (moved.conflict) {
-            pages[i].odr.editing.receive({ type: "refuse", id: message.id, reason: moved.conflict });
+          if (refusing() < REFUSED || moved.conflict) {
+            pages[i].odr.editing.receive({ type: "refuse", id: message.id, reason: moved.conflict || "no" });
             return;
           }
           accepted.push(moved.ops);
@@ -136,7 +140,7 @@
       async function play(seed) {
         var random = generator(seed);
         var pages = [await open(), await open()];
-        var session = sessionOf(pages);
+        var session = sessionOf(pages, generator(seed + 777777));
         // a page that cannot transform yet leaves at an edit that crosses
         await Promise.all(
           pages.map(function (page) {
@@ -174,7 +178,7 @@
         var seeds = Array.from({ length: RUNS }, (_, i) => FIRST + i);
         if (!asked.has("seed")) {
           // what a refused merge parts again lies next to what the other put in
-          seeds = [1051, 1280, 1389, 1618].concat(seeds);
+          seeds = [1051, 1280, 1389, 1618, 9901, 9924].concat(seeds);
         }
         for (var seed of seeds) {
           var wrong = await play(seed);
