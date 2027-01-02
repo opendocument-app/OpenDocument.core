@@ -35,7 +35,7 @@ export class ColumnWash {
 
   // The ruler reacts harder than the cells: it is the label being followed.
   paint() {
-    this.style.textContent =
+    const rules =
       this.columnRule(this.hovered, "var(--odr-sheet-wash)", "") +
       this.columnRule(this.pinnedColumn, "var(--odr-sheet-wash-pinned)", "") +
       this.columnRule(this.hovered, "var(--odr-sheet-wash-ruler)", "thead ") +
@@ -44,6 +44,10 @@ export class ColumnWash {
         "var(--odr-sheet-wash-ruler)",
         "thead ",
       );
+    // the same rules written again restyle every cell in WebKit
+    if (rules !== this.style.textContent) {
+      this.style.textContent = rules;
+    }
   }
 
   // What the wash paints: the cell's place among the ones written beside it,

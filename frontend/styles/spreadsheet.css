@@ -97,6 +97,17 @@
     white-space: nowrap;
     user-select: none;
   }
+  /* Each sticky header costs on every scroll, in WebKit a second for 33,000
+   rows. A chunk that is not near shows none. */
+  .odr-sheet .odr-chunk:not(.odr-chunk-near) th {
+    position: static;
+  }
+  /* without the script no chunk is ever near */
+  @media (scripting: none) {
+    .odr-sheet .odr-chunk:not(.odr-chunk-near) th {
+      position: sticky;
+    }
+  }
   .odr-sheet thead th {
     top: 0;
     z-index: 2;

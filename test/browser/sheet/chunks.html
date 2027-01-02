@@ -121,8 +121,13 @@
 
       note("a far chunk");
       var last = chunks[chunks.length - 1];
+      var headerPosition = function () {
+        return getComputedStyle(last.querySelector("th")).position;
+      };
+      check("the row headers of a near chunk stick", headerPosition() === "sticky", headerPosition());
       last.classList.remove("odr-chunk-near");
       var far = odr.sheet.cellAt(1, 4);
+      check("those of a far one cost no scroll anything", headerPosition() === "static", headerPosition());
       odrFrontend.home.parts.sheets.current().showValue(1, 4, "a string far too long for its cell");
       check("a write into a far chunk waits with its spill", far.style.clipPath === "");
       last.classList.add("odr-chunk-near");
