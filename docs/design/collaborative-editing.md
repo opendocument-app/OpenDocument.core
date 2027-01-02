@@ -300,6 +300,8 @@ reason over our own code; none has one yet.
 - A `restoreElement` does not say where it puts the element, so the transform
   sees no conflict with a split or a merge right there, and the two pages can
   order that place differently.
+- Undo of a list change does not say what an item counted on from, so one that
+  continued the list before it starts at 1 on the other pages.
 - Inverses for `deleteRows` and `deleteColumns`.
 - Tests of disconnects, lost acknowledgements and incompatible clients;
   native WebView and browser in one session; self-hosting, upgrade and

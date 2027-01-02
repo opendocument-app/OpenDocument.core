@@ -8,10 +8,11 @@ import type { CellOverlay } from "./overlay.ts";
 import type { SelectionReport } from "./selection-report.ts";
 import {
   TOGGLES,
-  internedColors,
+  internedStyles,
   paintCell,
   restore,
   snapshot,
+  statedAlign,
   statedColor,
   styleOf,
   valid,
@@ -110,13 +111,14 @@ export class Formatting {
     }
     const ops: Op[] = [];
     const interned =
-      style.color === undefined
+      style.color === undefined && style.align === undefined
         ? null
-        : internedColors(this.sheet.page.context.styles());
+        : internedStyles(this.sheet.page.context.styles());
     const before = (cell: HTMLElement) => {
       const shown = styleOf(cell);
       if (interned !== null) {
         shown.color = statedColor(cell, interned);
+        shown.align = statedAlign(cell, interned);
       }
       return shown;
     };
