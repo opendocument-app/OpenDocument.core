@@ -1077,6 +1077,44 @@
         );
         odr.editing.disconnect();
 
+        note("another participant's Enter over items, and its undo");
+        reset();
+        odr.editing.disable();
+        flow.innerHTML =
+          '<div class="odr-list" role="list" data-odr-list=\'{"style":"L1","levels":[{"format":"decimal","label":"%1.","start":1}]}\'>' +
+          ["a", "b", "", "d"].map(function (text, i) {
+            return '<div class="odr-list-item" role="listitem" data-odr-count=\'{"counter":"L1#1","level":0,"format":"decimal","label":"%1.","start":1}\'>' +
+              '<x-p style="display:block" data-odr-id="' + (10 * i + 10) + '">' +
+              (text === "" ? "<br>" : '<x-s data-odr-id="' + (10 * i + 11) + '">' + text + "</x-s><wbr>") +
+              "</x-p></div>";
+          }).join("") + "</div>";
+        odr.editing.enable();
+        odr.editing.connect({ client: 1, revision: 1, submit: function () {} });
+        odr.editing.receive({ type: "transaction", revision: 2, ops: [
+          { op: "deleteText", id: 11, offset: 0, text: "a" },
+          { op: "removeElement", id: 21 },
+          { op: "mergeParagraph", paragraph: 10, next: 20 },
+          { op: "mergeParagraph", paragraph: 10, next: 30 },
+          { op: "splitParagraph", paragraph: 10, after: 11, id: "2:1" },
+        ] });
+        odr.editing.receive({ type: "transaction", revision: 3, ops: [
+          { op: "mergeParagraph", paragraph: 10, next: "2:1" },
+          { op: "splitParagraph", paragraph: 10, after: 11, id: 30 },
+          { op: "splitParagraph", paragraph: 10, after: 11, id: 20 },
+          { op: "restoreElement", id: 21 },
+          { op: "insertText", id: 11, offset: 0, text: "a" },
+        ] });
+        check(
+          "each text is back in its item",
+          Array.from(flow.querySelectorAll("x-p"), function (each) {
+            return Array.from(each.querySelectorAll("[data-odr-id]"), function (run) {
+              return run.textContent;
+            }).join("");
+          }).join("|") === "a|b||d",
+          outline(flow)
+        );
+        odr.editing.disconnect();
+
         note("an item without a paragraph of its own");
         reset();
         var bare = run(17).closest(".odr-list-item").cloneNode(false);
