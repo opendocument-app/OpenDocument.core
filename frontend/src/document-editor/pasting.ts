@@ -16,7 +16,7 @@ import {
   showsNothing,
 } from "./caret.ts";
 import type { Place, Span } from "./model.ts";
-import { readHtml, withoutPictures, withoutTables } from "./clipboard-html.ts";
+import { readHtml } from "./clipboard-html.ts";
 import type {
   PastedBlock,
   PastedInline,
@@ -59,11 +59,10 @@ export class Pasting extends Part<DocumentEditor> {
     const narrow = this.api.editing.scope() === "paragraph";
     const paragraph = at.start.paragraph;
     if (request.html && !narrow && paragraph.closest("x-annotation") === null) {
-      const all = readHtml(request.html);
-      const read = this.takesTable(paragraph) ? all : withoutTables(all);
-      const blocks = this.takesPicture(paragraph)
-        ? read
-        : withoutPictures(read);
+      const blocks = readHtml(request.html, {
+        tables: this.takesTable(paragraph),
+        pictures: this.takesPicture(paragraph),
+      });
       const splits = blocks.length > 1 || blocks[0]?.kind === "table";
       if (
         blocks.length > 0 &&

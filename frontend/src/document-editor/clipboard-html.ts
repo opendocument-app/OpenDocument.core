@@ -32,6 +32,13 @@ export interface PastedTable {
 
 export type PastedBlock = PastedParagraph | PastedTable;
 
+/// What the place of a paste can hold. A table it cannot is read as text, and
+/// a picture is left out.
+export interface Takes {
+  tables: boolean;
+  pictures: boolean;
+}
+
 const DROPPED =
   "audio,base,canvas,embed,head,iframe,input,link,math,meta,noscript,object," +
   "option,script,select,style,svg,template,textarea,title,video,xml," +
@@ -202,72 +209,35 @@ function sameStyle(a: TextStyle, b: TextStyle) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/// @p table as paragraphs, one per row with a tab between the cells.
-function flattened(table: PastedTable) {
-  return table.cells.map((row): PastedParagraph => {
-    const inlines: PastedInline[] = [];
-    row.forEach((cell, column) => {
-      if (column > 0) {
-        inlines.push({ kind: "text", text: "\t", style: {} });
+/// A @p row of a table as a paragraph, with a tab between the cells.
+function flattened(row: PastedParagraph[][]): PastedParagraph {
+  const inlines: PastedInline[] = [];
+  row.forEach((cell, column) => {
+    if (column > 0) {
+      inlines.push({ kind: "text", text: "\t", style: {} });
+    }
+    cell.forEach((paragraph, index) => {
+      if (index > 0) {
+        inlines.push({ kind: "break" });
       }
-      cell.forEach((paragraph, index) => {
-        if (index > 0) {
-          inlines.push({ kind: "break" });
-        }
-        inlines.push(...paragraph.inlines);
-      });
+      inlines.push(...paragraph.inlines);
     });
-    return { kind: "paragraph", inlines, list: null };
   });
-}
-
-/// @p blocks with every table flattened.
-export function withoutTables(blocks: PastedBlock[]) {
-  const result: PastedParagraph[] = [];
-  for (const block of blocks) {
-    if (block.kind === "table") {
-      result.push(...flattened(block));
-    } else {
-      result.push(block);
-    }
-  }
-  return result;
-}
-
-/// @p blocks with no picture, nor a paragraph that held nothing else.
-export function withoutPictures(blocks: PastedBlock[]) {
-  const strip = (paragraphs: PastedParagraph[]) =>
-    paragraphs
-      .map((paragraph) => ({
-        ...paragraph,
-        inlines: paragraph.inlines.filter((each) => each.kind !== "picture"),
-        emptied: paragraph.inlines.some((each) => each.kind === "picture"),
-      }))
-      .filter((each) => each.inlines.length > 0 || !each.emptied);
-  const result: PastedBlock[] = [];
-  for (const block of blocks) {
-    if (block.kind === "table") {
-      result.push({
-        ...block,
-        cells: block.cells.map((row) => row.map(strip)),
-      });
-    } else {
-      result.push(...strip([block]));
-    }
-  }
-  return result;
+  return { kind: "paragraph", inlines, list: null };
 }
 
 class Reader {
   private readonly blocks: PastedBlock[] = [];
   private current: PastedParagraph | null = null;
   private readonly pictures: string[];
+  private readonly takes: Takes;
   /// How many blocks the walk is in. At 0 the space at either end is copied
   /// text, not what a block collapses.
   private depth = 0;
 
-  constructor(pictures: string[]) {
+  constructor(pictures: string[], takes: Takes) {
     this.pictures = pictures;
+    this.takes = takes;
   }
 
   read(element: Element) {
@@ -302,7 +272,9 @@ class Reader {
       return;
     }
     if (element.dataset.picture !== undefined) {
-      this.picture(element, style, around);
+      if (this.takes.pictures) {
+        this.picture(element, style, around);
+      }
       return;
     }
     if (element.tagName === "TABLE") {
@@ -564,6 +536,7 @@ class Reader {
       return;
     }
     const cells: PastedParagraph[][][] = rows.map(() => []);
+    const inCell = { ...this.takes, tables: false };
     rows.forEach((row, r) => {
       let column = 0;
       for (const cell of Array.from(row.cells)) {
@@ -584,7 +557,9 @@ class Reader {
             cells[below][at] = [];
           }
         }
-        cells[r][column] = withoutTables(new Reader(this.pictures).read(cell));
+        cells[r][column] = new Reader(this.pictures, inCell).read(
+          cell,
+        ) as PastedParagraph[];
         column = end;
       }
     });
@@ -592,16 +567,13 @@ class Reader {
     if (width === 0) {
       return;
     }
-    const made: PastedTable = {
-      kind: "table",
-      cells: cells.map((row) =>
-        Array.from({ length: width }, (_, column) => row[column] ?? []),
-      ),
-    };
-    if (rows.length > MAX_ROWS || width > MAX_COLUMNS) {
-      this.blocks.push(...withoutTables([made]));
+    const grid = cells.map((row) =>
+      Array.from({ length: width }, (_, column) => row[column] ?? []),
+    );
+    if (this.takes.tables && rows.length <= MAX_ROWS && width <= MAX_COLUMNS) {
+      this.blocks.push({ kind: "table", cells: grid });
     } else {
-      this.blocks.push(made);
+      this.blocks.push(...grid.map(flattened));
     }
   }
 }
@@ -711,15 +683,15 @@ function trimFragment(body: Element) {
 /// The paragraphs and tables of @p html. The browser lays a safe copy of it
 /// out of sight, which is what resolves its style sheets. Nothing where it
 /// cannot be read: a field named `style` hides that property of its form.
-export function readHtml(html: string): PastedBlock[] {
+export function readHtml(html: string, takes: Takes): PastedBlock[] {
   try {
-    return read(html);
+    return read(html, takes);
   } catch {
     return [];
   }
 }
 
-function read(html: string): PastedBlock[] {
+function read(html: string, takes: Takes): PastedBlock[] {
   const source = new DOMParser().parseFromString(html, "text/html");
   const host = document.createElement("div");
   if (typeof host.attachShadow !== "function") {
@@ -741,7 +713,7 @@ function read(html: string): PastedBlock[] {
   // not in the body, which is what is edited
   document.documentElement.appendChild(host);
   try {
-    return new Reader(pictures).read(body);
+    return new Reader(pictures, takes).read(body);
   } finally {
     host.remove();
   }
