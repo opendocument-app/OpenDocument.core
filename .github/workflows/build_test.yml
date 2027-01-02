@@ -333,8 +333,16 @@ jobs:
         run: |
           shards=$(nproc)
           pids=()
+          mkdir -p output
           for ((i = 0; i < shards; i++)); do
-            GTEST_TOTAL_SHARDS=$shards GTEST_SHARD_INDEX=$i ./odr_test > "shard-$i.log" 2>&1 &
+            # Tests write files of the same name, so only the output is shared.
+            mkdir -p "shard-$i/tmp"
+            ln -s ../output "shard-$i/output"
+            (
+              cd "shard-$i"
+              export TMPDIR="$PWD/tmp" GTEST_TOTAL_SHARDS=$shards GTEST_SHARD_INDEX=$i
+              exec ../odr_test
+            ) > "shard-$i.log" 2>&1 &
             pids+=($!)
           done
           failed=0
