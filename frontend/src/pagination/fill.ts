@@ -120,7 +120,12 @@ export class Fill extends Part<Pagination> {
     let high = map.length;
     while (low < high) {
       const middle = (low + high) >> 1;
-      if (this.boxOf(map, 0, middle + 1).bottom <= limit + 0.1) {
+      // the box of more than a break leaves out the breaks, which have no width
+      const bottom = Math.max(
+        this.boxOf(map, 0, middle + 1).bottom,
+        this.boxOf(map, middle, middle + 1).bottom,
+      );
+      if (bottom <= limit + 0.1) {
         low = middle + 1;
       } else {
         high = middle;

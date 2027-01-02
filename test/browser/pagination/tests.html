@@ -349,6 +349,26 @@
         "and a line before a break is not stretched",
       );
       api.setOptions({ enabled: false });
+      var blank = d.createElement("x-p");
+      blank.setAttribute("data-odr-id", "3002");
+      blank.style.cssText = "height:auto;font:16px/20px sans-serif";
+      blank.append("start");
+      for (line = 0; line < 20; ++line) {
+        blank.append(d.createElement("br"));
+      }
+      blank.append("end");
+      fill(blank);
+      api.setOptions({ enabled: true });
+      await until(function () {
+        w.scrollTo(0, 100000);
+        w.dispatchEvent(new Event("scroll"));
+        return api.getState().complete;
+      });
+      filled = Array.from(d.querySelectorAll(".odr-pagination-body"), function (body) {
+        return body.firstElementChild.querySelectorAll("br").length;
+      });
+      check(filled.join() === "15,5", "a page ends between blank lines", filled);
+      api.setOptions({ enabled: false });
       var paragraph = d.createElement("x-p");
       paragraph.setAttribute("data-odr-id", "3001");
       paragraph.style.cssText =
