@@ -151,9 +151,11 @@ export class ListChanges extends Part<DocumentEditor> {
     const before = list.getAttribute("data-odr-list");
     list.setAttribute("data-odr-list", JSON.stringify(definition));
     definitions.delete(list);
+    this.owner.lists.noteStyle(list);
     this.listLog!.push(() => {
       list.setAttribute("data-odr-list", before!);
       definitions.delete(list);
+      this.owner.lists.noteStyle(list);
     });
   }
 

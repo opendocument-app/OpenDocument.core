@@ -115,6 +115,7 @@ export class DocumentEditor extends Installed {
     this.context.own(() => this.emptyFrames.unmark());
     this.context.own(() => this.composition.release());
     this.listen();
+    this.lists.noteStyles();
     this.parts.editing.attach({
       enable: () => {
         this.model.root.setAttribute("contenteditable", "true");
